@@ -103,6 +103,17 @@ test('buildHistory', () => {
   assert.equal(out[0].episodeId, 'e59')
 })
 
+test('buildHistory: the same episode id under two library items stays two entries', () => {
+  const out = buildHistory([
+    session('e', { libraryItemId: 'show-a', currentTime: 98, updatedAt: 2 }),
+    session('e', { libraryItemId: 'show-b', currentTime: 10, updatedAt: 1 }),
+  ], new Set())
+  assert.deepEqual(
+    out.map(h => [h.itemId, h.episodeId, h.outcome]),
+    [['show-a', 'e', 'played'], ['show-b', 'e', 'stopped']],
+  )
+})
+
 test('isLive and isSweepCandidate', () => {
   const live = { episodeId: 'a', lastSync: NOW - 90_000 }
   assert.equal(isLive(live, 'a', NOW), true)

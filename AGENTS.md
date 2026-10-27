@@ -10,7 +10,8 @@ src/
     ha.ts              — typed HA entity list (id, label, section, type, format)
                          add/remove entities here; nothing else needs to change
     library.ts         — library constants: PLAYED_THRESHOLD (0.975), LIVE_SESSION_MS,
-                         SWEEP_MS; shared by client and server
+                         HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS;
+                         shared by client and server
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates (+ library.test.ts)
@@ -113,7 +114,8 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 
 ## Pi
 
-- **Host**: `florence@192.168.4.161`
+- **Host**: `florence@<pi-ip>`: the address varies, so it is not written down here;
+  pass it to `npm run deploy -- <pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
 - **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi
 - **Backlight**: `/sys/class/backlight/panel_backlight@1/brightness` (max 31)
