@@ -199,7 +199,7 @@ const s: Record<string, React.CSSProperties> = {
   deleteArmed: {
     width: '22vw', height: '100%', gap: 'var(--s-1)',
     fontSize: 'var(--t-lg)',
-    background: 'var(--amber)', color: 'var(--bg)', opacity: 1,
+    background: 'var(--amber)', color: 'var(--bg)', opacity: 'var(--o-full)',
   },
   deleteLabel: { fontSize: 'var(--t-md)' },
   historyRow: {
