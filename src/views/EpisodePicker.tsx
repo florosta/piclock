@@ -71,14 +71,24 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
   const empty = list.length === 0 && shownHistory.length === 0 && !loading && !error
 
   return (
-    <Sheet title="Episodes" onClose={onClose}>
+    <Sheet
+      title="Episodes"
+      onClose={onClose}
+      actions={
+        // The icon says on or off; the word says what is on.
+        <Touchable
+          onClick={() => setShowAll(v => !v)}
+          style={{ ...s.toggle, opacity: showAll ? 'var(--o-full)' : 'var(--o-secondary)' }}
+          aria-label="Show all"
+        >
+          <Icon name={showAll ? 'toggleOn' : 'toggleOff'} />
+          <span style={s.toggleLabel}>All</span>
+        </Touchable>
+      }
+    >
       <Scroller style={s.list}>
         {/* Rows are separated by the gap between raised fills, not by rules. */}
         <div style={s.rows}>
-          <Touchable onClick={() => setShowAll(v => !v)} active={showAll} style={s.toggle}>
-            Show all
-          </Touchable>
-
           {loading && <div style={sheet.status}>Loading…</div>}
           {error && <div style={sheet.status}>{error}</div>}
           {empty && (
@@ -275,11 +285,12 @@ const s: Record<string, React.CSSProperties> = {
     padding: '0 var(--s-4) var(--s-4)',
   },
   rows: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
+  // Sized and bare like the header's IconButtons, widened for its label.
   toggle: {
-    alignSelf: 'flex-start', flexShrink: 0,
-    height: '9vw', padding: '0 var(--s-3)',
-    fontSize: 'var(--t-sm)',
+    ...sheet.iconBtn,
+    width: 'auto', padding: '0 var(--s-2)', gap: 'var(--s-1)',
   },
+  toggleLabel: { fontSize: 'var(--t-sm)', letterSpacing: 'var(--track-label)' },
   // The row and what its slide reveals share one clipped, rounded box. Vertical
   // drags stay with the list; only a sideways one is the row's.
   swipe: {
