@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Express } from 'express'
 import {
-  cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, registerLibrary, type Abs, type SweepDeps,
+  cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
+  type Abs, type SweepDeps,
 } from './library.ts'
 import type { Episode } from '../src/types.ts'
 
@@ -229,4 +230,42 @@ test('close: forwards duration with position and time listened', async () => {
     url: 'http://abs.test/api/session/s1/close',
     body: { currentTime: 600, timeListened: 30, duration: 600 },
   }])
+})
+
+test('seg: a hostile id becomes one segment', () => {
+  assert.equal(seg('../../api/me/x'), '..%2F..%2Fapi%2Fme%2Fx')
+  assert.equal(seg('a/b?c#d'), 'a%2Fb%3Fc%23d')
+})
+
+test('isSafeId: rejects ids that are exactly . or .., and non-strings', () => {
+  assert.equal(isSafeId('.'), false)
+  assert.equal(isSafeId('..'), false)
+  assert.equal(isSafeId(undefined), false)
+  assert.equal(isSafeId(42), false)
+  assert.equal(isSafeId('ep1'), true)
+  assert.equal(isSafeId('...'), true)
+  assert.equal(isSafeId('../x'), true) // seg encodes the slash, so this stays one segment
+})
+
+test('routes: a . or .. id gets 400 and no ABS call', async () => {
+  const { find } = stubLibrary()
+  const calls: string[] = []
+  const cases: [string, string, unknown][] = [
+    ['post', '/api/listen/open', { body: { itemId: '..', episodeId: 'e' } }],
+    ['post', '/api/listen/open', { body: { itemId: 'i', episodeId: '.' } }],
+    ['post', '/api/listen/sync', { body: { sessionId: '..' } }],
+    ['post', '/api/listen/close', { body: { sessionId: '.' } }],
+    ['delete', '/api/episodes/:itemId/:episodeId', { params: { itemId: '..', episodeId: 'e' } }],
+    ['delete', '/api/episodes/:itemId/:episodeId', { params: { itemId: 'i', episodeId: '..' } }],
+    ['post', '/api/episodes/:itemId/:episodeId/finish', { params: { itemId: '.', episodeId: 'e' }, body: { duration: 10 } }],
+    ['post', '/api/episodes/:itemId/:episodeId/finish', { params: { itemId: 'i', episodeId: '..' }, body: { duration: 10 } }],
+  ]
+  await withFetch(async url => { calls.push(String(url)); return new Response('{}') }, async () => {
+    for (const [method, path, req] of cases) {
+      const res = stubRes()
+      await find(method, path)(req, res, () => {})
+      assert.equal(res.statusCode, 400, `${method} ${path} ${JSON.stringify(req)}`)
+    }
+  })
+  assert.deepEqual(calls, [])
 })

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { spawn, execSync } from 'child_process'
 import { randomUUID } from 'crypto'
-import { loadEpisodes, registerLibrary } from './library.ts'
+import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -387,7 +387,8 @@ app.get('/api/episodes', async (_req, res) => {
 
 app.patch('/api/abs-progress/:itemId/:episodeId', async (req, res) => {
   const { itemId, episodeId } = req.params
-  const r = await fetch(`${ABS}/api/me/progress/${itemId}/${episodeId}`, {
+  if (!isSafeId(itemId) || !isSafeId(episodeId)) return res.status(400).json({ ok: false })
+  const r = await fetch(`${ABS}/api/me/progress/${seg(itemId)}/${seg(episodeId)}`, {
     method: 'PATCH',
     headers: absHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(req.body),
@@ -397,7 +398,8 @@ app.patch('/api/abs-progress/:itemId/:episodeId', async (req, res) => {
 
 app.get('/api/stream/:itemId/:ino', async (req, res) => {
   const { itemId, ino } = req.params
-  const url = `${ABS}/api/items/${itemId}/file/${ino}`
+  if (!isSafeId(itemId) || !isSafeId(ino)) return res.status(400).json({ ok: false })
+  const url = `${ABS}/api/items/${seg(itemId)}/file/${seg(ino)}`
   const headers = absHeaders(req.headers.range ? { Range: req.headers.range } : {})
   const upstream = await fetch(url, { headers })
   res.status(upstream.status)

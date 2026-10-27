@@ -11,7 +11,11 @@ export type Abs = {
 type FetchFn = typeof fetch
 
 // Every id that goes into an ABS URL is one path segment, never a path.
-const seg = encodeURIComponent
+export const seg = encodeURIComponent
+
+// `.` and `..` survive seg unchanged and would still walk the ABS path, so every
+// route that takes an id refuses them (400, no ABS call).
+export const isSafeId = (id: unknown): id is string => typeof id === 'string' && id !== '.' && id !== '..'
 
 export const sessionUrl = (abs: Abs, sessionId: string, action: 'sync' | 'close') =>
   `${abs.base}/api/session/${seg(sessionId)}/${action}`
@@ -133,7 +137,7 @@ export function registerLibrary(
 
   app.post('/api/listen/open', async (req, res) => {
     const { itemId, episodeId } = req.body ?? {}
-    if (typeof itemId !== 'string' || typeof episodeId !== 'string') return res.status(400).json({ ok: false })
+    if (!isSafeId(itemId) || !isSafeId(episodeId)) return res.status(400).json({ ok: false })
     try {
       const r = await postJson(abs, `${abs.base}/api/items/${seg(itemId)}/play/${seg(episodeId)}`, PLAY_BODY)
       if (!r.ok) return res.status(502).json({ ok: false })
@@ -149,7 +153,7 @@ export function registerLibrary(
 
   app.post('/api/listen/sync', async (req, res) => {
     const { sessionId, currentTime, timeListened, duration } = req.body ?? {}
-    if (typeof sessionId !== 'string') return res.status(400).json({ ok: false })
+    if (!isSafeId(sessionId)) return res.status(400).json({ ok: false })
     lastSyncAt = Date.now()
     try {
       const r = await postJson(abs, sessionUrl(abs, sessionId, 'sync'), { currentTime, timeListened, duration })
@@ -162,7 +166,7 @@ export function registerLibrary(
 
   app.post('/api/listen/close', async (req, res) => {
     const { sessionId, currentTime, timeListened, duration } = req.body ?? {}
-    if (typeof sessionId !== 'string') return res.status(400).json({ ok: false })
+    if (!isSafeId(sessionId)) return res.status(400).json({ ok: false })
     if (live?.sessionId === sessionId) live = null
     try {
       const r = await postJson(abs, sessionUrl(abs, sessionId, 'close'), { currentTime, timeListened, duration })
@@ -173,11 +177,13 @@ export function registerLibrary(
   })
 
   app.delete('/api/episodes/:itemId/:episodeId', async (req, res) => {
+    if (!isSafeId(req.params.itemId) || !isSafeId(req.params.episodeId)) return res.status(400).json({ ok: false })
     const result = await cleanupEpisode(abs, req.params.itemId, req.params.episodeId)
     res.status(result.ok ? 200 : 502).json(result)
   })
 
   app.post('/api/episodes/:itemId/:episodeId/finish', async (req, res) => {
+    if (!isSafeId(req.params.itemId) || !isSafeId(req.params.episodeId)) return res.status(400).json({ ok: false })
     const duration = Number(req.body?.duration)
     if (!Number.isFinite(duration) || duration <= 0) return res.status(400).json({ ok: false })
     const result = await finishEpisode(abs, req.params.itemId, req.params.episodeId, duration)
