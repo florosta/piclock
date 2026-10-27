@@ -9,10 +9,19 @@ src/
   config/
     ha.ts              — typed HA entity list (id, label, section, type, format)
                          add/remove entities here; nothing else needs to change
+    library.ts         — library constants: PLAYED_THRESHOLD (0.975), LIVE_SESSION_MS,
+                         SWEEP_MS; shared by client and server
+  lib/
+    library.ts         — pure decisions: played?, unplayed list, default episode,
+                         history from sessions, sweep candidates (+ library.test.ts)
+    listenTracker.ts   — client for the ABS listening-session routes (+ test)
   hooks/
-    usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer
+    usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
+                         listening sessions; settle() on every stop finishes the
+                         episode at or past 97.5%, and the 30s PATCH only saves position
                          currentEpisodeRef mirrors state to avoid stale closure in play() — do not remove
-    useEpisodes.ts     — ABS episode fetching
+    useEpisodes.ts     — ABS episode fetching; unplayed on-device list, plus
+                         listening history from /api/history
     useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
     useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
     useVolume.ts       — system volume; throttled writes, falls back to the <audio>
@@ -35,16 +44,19 @@ src/
     ClockView.tsx      — primary UI: conditions/date line, clock, podcast controls,
                          alarm/house buttons. Entities in the line above the clock
                          are whatever config/ha.ts marks `clock: true`
-    EpisodePicker.tsx  — bottom-sheet episode list
+    EpisodePicker.tsx  — bottom-sheet episode list: unplayed episodes, new marks,
+                         Show all (history), two-tap delete (disarms after 4s)
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
                          reports, grouped by HA area. Nothing about the house is
                          written down in this repo
-  types.ts             — canonical shared types: Episode, Alarm
+  types.ts             — canonical shared types: Episode, Alarm, history/session types
   App.tsx              — thin orchestration; wires hooks to views, nothing else
 
 server/index.ts        — Express: ABS proxy, alarm store, scheduler, SSE, backlight, HA proxy
+server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
+                         gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, not committed)
 sounds/alarm.mp3       — placeholder two-tone alarm (ffmpeg-generated, committed)
 deploy.sh              — build → rsync → restart server → reload Chromium
@@ -110,7 +122,7 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - **Server**: `restart.sh` → `tsx server/index.ts` with `NODE_ENV=production`
 - **Kiosk**: Chromium at `http://localhost:3000`
 - **Autostart**: `~/.config/labwc/autostart`
-- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE` — never commit
+- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `SWEEP_DELETE` — never commit
 
 ## Audiobookshelf (ABS)
 
@@ -127,6 +139,20 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - One-off alarms (empty `days[]`) auto-disable after firing
 - Snooze: 9 min default, re-fires via server-side setTimeout
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
+
+## Library
+
+- A stop at or beyond 97.5% (`PLAYED_THRESHOLD`) finishes the episode: the server marks
+  it finished in ABS and hard-deletes its file. The picker lists only unplayed episodes
+  that are still on the device
+- A delete removes the file, but ABS keeps the listening sessions; they feed "Show all"
+  (`GET /api/history`)
+- The 30-second progress `PATCH` (`/api/abs-progress`) still owns position
+- The cleanup sweep (every 5 min) only logs what it would delete unless `SWEEP_DELETE=1`
+  is set in the Pi's `.env`. It never runs while a sync arrived in the last 90 s
+  (`LIVE_SESSION_MS`)
+- ABS's hard-delete response echoes the podcast's private feed URL: server code must
+  never log or return ABS response bodies
 
 ## Home Assistant
 
@@ -149,7 +175,13 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/episodes` | ABS episodes, all libraries, sorted newest first |
+| GET | `/api/episodes` | ABS episodes, all libraries, newest first; includes finished ones (`isFinished`, `lastUpdate`), the client filters |
+| DELETE | `/api/episodes/:itemId/:episodeId` | Hard-delete the episode's file in ABS |
+| POST | `/api/episodes/:itemId/:episodeId/finish` | Mark finished `{duration}`, then hard-delete the file |
+| POST | `/api/listen/open` | Open an ABS listening session |
+| POST | `/api/listen/sync` | Sync the open session |
+| POST | `/api/listen/close` | Close the open session |
+| GET | `/api/history` | Listened-to episodes no longer on the device, from ABS sessions |
 | GET | `/api/stream/:itemId/:ino` | ABS audio stream proxy (range-aware) |
 | GET | `/api/brightness` | Read backlight value |
 | POST | `/api/brightness` | Set backlight value `{value: 0–31}` |
@@ -168,5 +200,6 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
+npm test         # unit tests (node:test via tsx): src/lib and server
 npm run deploy -- <pi-ip>  # build → rsync → restart Pi server → reload Chromium
 ```
