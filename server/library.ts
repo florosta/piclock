@@ -29,15 +29,24 @@ const PLAY_BODY = {
   supportedMimeTypes: ['audio/mpeg', 'audio/mp4', 'audio/aac'],
 }
 
-export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
-  const [libRes, meRes] = await Promise.all([
-    fetch(`${abs.base}/api/libraries`, { headers: abs.headers() }),
-    fetch(`${abs.base}/api/me`, { headers: abs.headers() }),
-  ])
-  const { libraries } = await libRes.json() as { libraries: { id: string; mediaType: string }[] }
-  const me = await meRes.json() as {
-    mediaProgress?: { episodeId?: string; currentTime: number; isFinished: boolean; lastUpdate?: number }[]
+// A non-ok answer throws rather than parsing as data; the error carries the
+// status only, never the body.
+export async function getJson<T>(abs: Abs, path: string): Promise<T> {
+  const res = await fetch(`${abs.base}${path}`, { headers: abs.headers() })
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {})
+    throw new Error(`ABS answered ${res.status}`)
   }
+  return await res.json() as T
+}
+
+export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
+  const [{ libraries }, me] = await Promise.all([
+    getJson<{ libraries: { id: string; mediaType: string }[] }>(abs, '/api/libraries'),
+    getJson<{
+      mediaProgress?: { episodeId?: string; currentTime: number; isFinished: boolean; lastUpdate?: number }[]
+    }>(abs, '/api/me'),
+  ])
 
   const progressByEpisode = new Map(
     (me.mediaProgress ?? [])
@@ -47,18 +56,16 @@ export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
 
   const episodes: Episode[] = []
   for (const lib of libraries.filter(l => l.mediaType === 'podcast')) {
-    const itemsRes = await fetch(`${abs.base}/api/libraries/${lib.id}/items`, { headers: abs.headers() })
-    const { results } = await itemsRes.json() as { results: { id: string }[] }
+    const { results } = await getJson<{ results: { id: string }[] }>(abs, `/api/libraries/${lib.id}/items`)
 
     for (const item of results) {
-      const detail = await fetch(`${abs.base}/api/items/${item.id}?expanded=1`, { headers: abs.headers() })
-      const data = await detail.json() as {
+      const data = await getJson<{
         id: string
         media: {
           metadata: { title: string; imageUrl: string }
           episodes: { id: string; title: string; duration: number; publishedAt: number; audioTrack: { ino: string } }[]
         }
-      }
+      }>(abs, `/api/items/${item.id}?expanded=1`)
       for (const ep of data.media.episodes) {
         const prog = progressByEpisode.get(ep.id)
         // Exactly the Episode fields: the raw ABS episode carries enclosure URLs and file paths.
@@ -97,17 +104,21 @@ export async function cleanupEpisode(
   }
 }
 
+// A failed PATCH must not stop the cleanup, but it is logged (status code only)
+// so an episode deleted without being marked finished can be traced.
 export async function finishEpisode(
-  abs: Abs, itemId: string, episodeId: string, duration: number, fetchFn: FetchFn = fetch,
+  abs: Abs, itemId: string, episodeId: string, duration: number,
+  fetchFn: FetchFn = fetch, log: (message: string) => void = console.log,
 ): Promise<{ ok: boolean }> {
   try {
-    await fetchFn(`${abs.base}/api/me/progress/${seg(itemId)}/${seg(episodeId)}`, {
+    const res = await fetchFn(`${abs.base}/api/me/progress/${seg(itemId)}/${seg(episodeId)}`, {
       method: 'PATCH',
       headers: abs.headers(JSON_HEADERS),
       body: JSON.stringify({ currentTime: duration, duration, progress: 1, isFinished: true }),
     })
+    if (!res.ok) log(`[finish] progress PATCH for episode ${seg(episodeId)} answered ${res.status}`)
   } catch {
-    // a failed PATCH must not stop the cleanup
+    log(`[finish] progress PATCH for episode ${seg(episodeId)} got no answer`)
   }
   return cleanupEpisode(abs, itemId, episodeId, fetchFn)
 }
@@ -197,13 +208,12 @@ export function registerLibrary(
 
   app.get('/api/history', async (_req, res) => {
     try {
-      const [sessionsRes, episodes] = await Promise.all([
-        fetch(`${abs.base}/api/me/listening-sessions?itemsPerPage=500`, { headers: abs.headers() }),
+      // A non-ok answer throws in getJson rather than reading as an empty history;
+      // the client keeps what it has.
+      const [{ sessions }, episodes] = await Promise.all([
+        getJson<{ sessions?: ListenSession[] }>(abs, '/api/me/listening-sessions?itemsPerPage=500'),
         loadEpisodes(abs),
       ])
-      // A non-ok answer must not read as an empty history; the client keeps what it has.
-      if (!sessionsRes.ok) return res.status(502).json({ ok: false })
-      const { sessions } = await sessionsRes.json() as { sessions?: ListenSession[] }
       const onDevice = new Set(episodes.map(ep => ep.id))
       res.json(buildHistory(sessions ?? [], onDevice))
     } catch {

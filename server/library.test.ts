@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Express } from 'express'
 import {
-  cleanupEpisode, finishEpisode, loadEpisodes, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
+  cleanupEpisode, finishEpisode, getJson, loadEpisodes, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
   type Abs, type SweepDeps,
 } from './library.ts'
 import type { Episode } from '../src/types.ts'
@@ -317,4 +317,60 @@ test('history: 502 when ABS answers the sessions request non-ok', async () => {
       assert.deepEqual(res.body, { ok: false })
     })
   }
+})
+
+test('finishEpisode: a failed PATCH logs its status code and nothing of the body', async () => {
+  const logged: string[] = []
+  await finishEpisode(abs, 'i', 'e', 600, async (_url, init) =>
+    init?.method === 'PATCH' ? new Response('{"secret":"feed?token=x"}', { status: 500 }) : new Response('{}'),
+  m => logged.push(m))
+  assert.equal(logged.length, 1)
+  assert.match(logged[0], /500/)
+  assert.doesNotMatch(logged[0], /secret|token/)
+})
+
+test('finishEpisode: a PATCH that throws is logged without its error', async () => {
+  const logged: string[] = []
+  await finishEpisode(abs, 'i', 'e', 600, async (_url, init) => {
+    if (init?.method === 'PATCH') throw new Error('http://abs.test/secret')
+    return new Response('{}')
+  }, m => logged.push(m))
+  assert.equal(logged.length, 1)
+  assert.doesNotMatch(logged[0], /secret/)
+})
+
+test('finishEpisode: a good PATCH logs nothing', async () => {
+  const logged: string[] = []
+  await finishEpisode(abs, 'i', 'e', 600, async () => new Response('{}'), m => logged.push(m))
+  assert.deepEqual(logged, [])
+})
+
+test('getJson: GETs base + path with the ABS headers and parses the answer', async () => {
+  const seen: { url: string; headers: unknown }[] = []
+  await withFetch(async (url, init) => {
+    seen.push({ url: String(url), headers: init?.headers })
+    return Response.json({ a: 1 })
+  }, async () => {
+    assert.deepEqual(await getJson(abs, '/api/me'), { a: 1 })
+  })
+  assert.deepEqual(seen, [{ url: 'http://abs.test/api/me', headers: { Authorization: 'Bearer t' } }])
+})
+
+test('getJson: a non-ok answer throws with its status and none of its body', async () => {
+  await withFetch(async () => new Response('{"feedUrl":"http://private?token=x"}', { status: 503 }), async () => {
+    await assert.rejects(getJson(abs, '/api/me'), (err: Error) => {
+      assert.match(err.message, /503/)
+      assert.doesNotMatch(err.message, /token|private/)
+      return true
+    })
+  })
+})
+
+test('loadEpisodes: a non-ok /api/me answer fails the load instead of reading as no progress', async () => {
+  await withFetch(async url => {
+    if (new URL(String(url)).pathname === '/api/me') return Response.json({}, { status: 500 })
+    return absFixture(String(url))
+  }, async () => {
+    await assert.rejects(loadEpisodes(abs))
+  })
 })
