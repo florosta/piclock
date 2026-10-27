@@ -8,6 +8,7 @@ import { useHouse } from './hooks/useHouse'
 import { useVolume } from './hooks/useVolume'
 import { useSettings } from './hooks/useSettings'
 import { CLOCK_ENTITIES } from './config/ha'
+import { pickDefaultEpisode } from './lib/library'
 import ClockView from './views/ClockView'
 import EpisodePicker from './views/EpisodePicker'
 import AlarmManager from './views/AlarmManager'
@@ -17,8 +18,8 @@ import SettingsSheet from './views/SettingsSheet'
 import VolumeSheet from './views/VolumeSheet'
 
 export default function App() {
-  const player = usePlayer()
   const episodes = useEpisodes()
+  const player = usePlayer(() => episodes.refresh())
   const alarms = useAlarms()
   const ha = useHA()
   const house = useHouse()
@@ -32,10 +33,14 @@ export default function App() {
   const [showVolume, setShowVolume] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
 
+  // When a list arrives and nothing is selected (first load, or the selected episode
+  // was finished or deleted), select the default without playing it. Keyed on the
+  // list alone: picking as soon as the selection clears would pick from the list
+  // that still holds the episode just removed.
   useEffect(() => {
-    if (episodes.episodes.length > 0 && !player.currentEpisode) {
-      player.select(episodes.episodes[0])
-    }
+    if (player.currentEpisode) return
+    const next = pickDefaultEpisode(episodes.episodes, Date.now())
+    if (next) player.select(next)
   }, [episodes.episodes])
 
   return (

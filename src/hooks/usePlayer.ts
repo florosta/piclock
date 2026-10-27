@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Episode } from '../types'
+import { isPlayed } from '../lib/library'
+import { createListenTracker } from '../lib/listenTracker'
 
 export interface PlayerState {
   audioRef: React.RefObject<HTMLAudioElement | null>
@@ -12,17 +14,37 @@ export interface PlayerState {
   select: (episode: Episode) => void   // load without playing
   play: () => void                     // play current episode
   stop: () => void                     // pause
+  unload: () => void                   // stop without finishing, then select nothing
   skip: (seconds: number) => void
   seekTo: (ratio: number) => void
   setSleepTimer: (minutes: number) => void
   cancelSleepTimer: () => void
 }
 
-export function usePlayer(): PlayerState {
+const postJson = (path: string, body: unknown) =>
+  fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+function reportProgress(ep: Episode, currentTime: number, duration: number) {
+  if (!duration) return
+  // Position only: an episode is finished solely by settle(), via the finish route.
+  fetch(`/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentTime, duration, progress: currentTime / duration }),
+  }).catch(() => {})
+}
+
+// onRemoved runs after a stop past the played threshold has finished an episode
+// and the server has deleted its file.
+export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null)
   // Ref mirrors state so play() can read the current episode without a stale closure.
-  // Both must be updated together in select(). Do not remove the ref.
+  // Both must be updated together in select() and clear(). Do not remove the ref.
   const currentEpisodeRef = useRef<Episode | null>(null)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -32,6 +54,52 @@ export function usePlayer(): PlayerState {
   const [sleepTimer, setSleepTimerDisplay] = useState<number | null>(null)
   // Desired seek position to apply once duration is known after a src change
   const startTimeRef = useRef(0)
+  const [tracker] = useState(() => createListenTracker(postJson))
+  // The listening session opened by play(), or null once settle() has run.
+  // Holding the open() promise lets close() wait for a session still opening.
+  const sessionRef = useRef<Promise<void> | null>(null)
+  const onRemovedRef = useRef(onRemoved)
+  useEffect(() => { onRemovedRef.current = onRemoved })
+
+  // Detach the current episode: nothing selected, nothing loaded.
+  const clear = useCallback(() => {
+    const el = audioRef.current
+    if (el) { el.pause(); el.src = '' }
+    setPlaying(false)
+    setProgress(0); setElapsed(0); setDuration(0)
+    setSleepTimerEnds(null)
+    currentEpisodeRef.current = null
+    setCurrentEpisode(null)
+  }, [])
+
+  // Runs once per play(), after the audio is paused, whichever way playback stopped.
+  // Past the played threshold this finishes the episode, and the server deletes its file.
+  const settle = useCallback((ep: Episode, position: number, duration: number, mayFinish = true) => {
+    const session = sessionRef.current
+    if (!session) return
+    sessionRef.current = null
+    if (mayFinish && isPlayed(position, duration)) {
+      session
+        .then(() => tracker.close(duration, duration))
+        .then(() => postJson(`/api/episodes/${ep.podcast.itemId}/${ep.id}/finish`, { duration }))
+        .catch(() => {})
+        .then(() => {
+          // The file is gone: let go of it, unless it has been played again since.
+          if (currentEpisodeRef.current?.id === ep.id && !sessionRef.current) clear()
+          onRemovedRef.current(ep)
+        })
+    } else {
+      session.then(() => tracker.close(position, duration))
+      reportProgress(ep, position, duration)
+    }
+  }, [tracker, clear])
+
+  // Settle the current episode at the element's position. Callers pause first.
+  const settleCurrent = useCallback((mayFinish = true) => {
+    const el = audioRef.current
+    const ep = currentEpisodeRef.current
+    if (el && ep) settle(ep, el.currentTime, el.duration, mayFinish)
+  }, [settle])
 
   // Attach audio event listeners once
   useEffect(() => {
@@ -50,7 +118,7 @@ export function usePlayer(): PlayerState {
         startTimeRef.current = 0
       }
     }
-    const onEnded = () => { setPlaying(false); setSleepTimerEnds(null) }
+    const onEnded = () => { setPlaying(false); setSleepTimerEnds(null); settleCurrent() }
     el.addEventListener('timeupdate', onTimeUpdate)
     el.addEventListener('durationchange', onDurationChange)
     el.addEventListener('ended', onEnded)
@@ -59,7 +127,7 @@ export function usePlayer(): PlayerState {
       el.removeEventListener('durationchange', onDurationChange)
       el.removeEventListener('ended', onEnded)
     }
-  }, [])
+  }, [settleCurrent])
 
   // Sleep timer countdown — auto-pauses when it hits zero
   useEffect(() => {
@@ -70,6 +138,7 @@ export function usePlayer(): PlayerState {
         audioRef.current?.pause()
         setPlaying(false)
         setSleepTimerEnds(null)
+        settleCurrent()
       } else {
         setSleepTimerDisplay(remaining)
       }
@@ -77,39 +146,31 @@ export function usePlayer(): PlayerState {
     tick()
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
-  }, [sleepTimerEnds])
+  }, [sleepTimerEnds, settleCurrent])
 
-  function reportProgress(ep: Episode, currentTime: number, duration: number) {
-    if (!duration) return
-    fetch(`/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        currentTime,
-        duration,
-        progress: currentTime / duration,
-        isFinished: currentTime / duration > 0.99,
-      }),
-    }).catch(() => {})
-  }
-
-  // 30s progress sync while playing — uses refs so the interval never goes stale
+  // 30s progress sync while playing — uses refs so the interval never goes stale.
+  // Never settles: finishing happens only when playback stops.
   useEffect(() => {
     if (!playing) return
     const id = setInterval(() => {
       const el = audioRef.current
       const ep = currentEpisodeRef.current
-      if (el && ep && el.duration) reportProgress(ep, el.currentTime, el.duration)
+      if (el && ep && el.duration) {
+        reportProgress(ep, el.currentTime, el.duration)
+        tracker.sync(el.currentTime, el.duration)
+      }
     }, 30_000)
     return () => clearInterval(id)
-  }, [playing])
+  }, [playing, tracker])
 
   // Load episode into audio element without playing
   const select = useCallback((episode: Episode) => {
     const el = audioRef.current
     const prev = currentEpisodeRef.current
-    if (el && prev && el.duration) reportProgress(prev, el.currentTime, el.duration)
-    if (el) { el.pause(); el.src = '' }
+    el?.pause()
+    // Switching away counts as a stop; reselecting the same episode never finishes it.
+    if (prev) settleCurrent(prev.id !== episode.id)
+    if (el) el.src = ''
     startTimeRef.current = episode.startTime ?? 0
     setPlaying(false)
     setProgress(episode.startTime > 0 && episode.duration > 0 ? episode.startTime / episode.duration : 0)
@@ -118,7 +179,7 @@ export function usePlayer(): PlayerState {
     setSleepTimerEnds(null)
     currentEpisodeRef.current = episode
     setCurrentEpisode(episode)
-  }, [])
+  }, [settleCurrent])
 
   // Play the currently selected episode
   const play = useCallback(() => {
@@ -131,16 +192,30 @@ export function usePlayer(): PlayerState {
       el.src = src
       setProgress(0); setElapsed(0); setDuration(0)
     }
+    // One session per play: keep it if already playing, otherwise replace any left open
+    // (the tracker drops an open session without closing it).
+    if (!sessionRef.current || el.paused) {
+      const prev = sessionRef.current
+      const position = el.currentTime
+      const total = el.duration
+      sessionRef.current = (prev ? prev.then(() => tracker.close(position, total)) : Promise.resolve())
+        .then(() => tracker.open(ep.podcast.itemId, ep.id))
+    }
     el.play().then(() => setPlaying(true)).catch(console.error)
-  }, [])
+  }, [tracker])
 
   const stop = useCallback(() => {
-    const el = audioRef.current
-    const ep = currentEpisodeRef.current
-    if (el && ep && el.duration) reportProgress(ep, el.currentTime, el.duration)
-    el?.pause()
+    audioRef.current?.pause()
     setPlaying(false)
-  }, [])
+    settleCurrent()
+  }, [settleCurrent])
+
+  // Stop and select nothing, saving the position but never finishing the episode
+  const unload = useCallback(() => {
+    audioRef.current?.pause()
+    settleCurrent(false)
+    clear()
+  }, [settleCurrent, clear])
 
   const skip = useCallback((seconds: number) => {
     const el = audioRef.current
@@ -160,6 +235,6 @@ export function usePlayer(): PlayerState {
 
   return {
     audioRef, currentEpisode, playing, progress, elapsed, duration, sleepTimer,
-    select, play, stop, skip, seekTo, setSleepTimer, cancelSleepTimer,
+    select, play, stop, unload, skip, seekTo, setSleepTimer, cancelSleepTimer,
   }
 }
