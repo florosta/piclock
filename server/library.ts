@@ -37,7 +37,12 @@ export async function getJson<T>(abs: Abs, path: string): Promise<T> {
     await res.body?.cancel().catch(() => {})
     throw new Error(`ABS answered ${res.status}`)
   }
-  return await res.json() as T
+  try {
+    return await res.json() as T
+  } catch {
+    // The parse error quotes the start of the body; the status alone goes on.
+    throw new Error(`ABS answered ${res.status} with unreadable JSON`)
+  }
 }
 
 export async function loadEpisodes(abs: Abs): Promise<Episode[]> {

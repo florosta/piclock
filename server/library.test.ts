@@ -374,3 +374,13 @@ test('loadEpisodes: a non-ok /api/me answer fails the load instead of reading as
     await assert.rejects(loadEpisodes(abs))
   })
 })
+
+test('getJson: an ok answer that is not JSON throws with its status and none of its body', async () => {
+  await withFetch(async () => new Response('<html>feed?token=abc123secret</html>', { status: 200 }), async () => {
+    await assert.rejects(getJson(abs, '/api/me'), (err: Error) => {
+      assert.equal(err.message, 'ABS answered 200 with unreadable JSON')
+      assert.doesNotMatch(err.message, /html|token|secret/)
+      return true
+    })
+  })
+})
