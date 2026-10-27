@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   isPlayed, episodeState, unplayed, pickDefaultEpisode,
-  buildHistory, isLive, isSweepCandidate, hidePending, releasePending, withoutId,
+  buildHistory, isLive, savedProgress, isSweepCandidate, hidePending, releasePending, withoutId,
 } from './library.ts'
 import type { Episode, ListenSession } from '../types.ts'
+import { PLAYED_THRESHOLD } from '../config/library.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = 1_000_000_000_000
@@ -178,4 +179,17 @@ test('withoutId: drops one id and leaves the input alone', () => {
   const ids = new Set(['a', 'b'])
   assert.deepEqual([...withoutId(ids, 'a')], ['b'])
   assert.deepEqual([...ids], ['a', 'b'])
+})
+
+test('savedProgress: the fraction below the played threshold', () => {
+  assert.equal(savedProgress(30, 100), 0.3)
+  assert.equal(savedProgress(97, 100), 0.97)
+})
+
+test('savedProgress: at or past the threshold it stays below it, so a save cannot read as finished', () => {
+  for (const position of [97.5, 99, 100, 120]) {
+    const progress = savedProgress(position, 100)
+    assert.ok(progress < PLAYED_THRESHOLD, `${position}: ${progress}`)
+    assert.equal(isPlayed(progress * 100, 100), false)
+  }
 })

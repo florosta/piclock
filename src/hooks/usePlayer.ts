@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Episode } from '../types'
-import { isPlayed } from '../lib/library'
+import { isPlayed, savedProgress } from '../lib/library'
 import { createListenTracker } from '../lib/listenTracker'
 
 export interface PlayerState {
@@ -35,9 +35,10 @@ const postJson = (path: string, body: unknown) => sendJson('POST', path, body)
 
 function reportProgress(ep: Episode, currentTime: number, duration: number): Promise<void> {
   if (!duration) return Promise.resolve()
-  // Position only: an episode is finished solely by settle(), via the finish route.
+  // Position only: an episode is finished solely by settle(), via the finish route,
+  // so progress stays below the played threshold even when the position is past it.
   return sendJson('PATCH', `/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
-    currentTime, duration, progress: currentTime / duration,
+    currentTime, duration, progress: savedProgress(currentTime, duration),
   }).then(() => {}, () => {})
 }
 

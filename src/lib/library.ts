@@ -7,6 +7,15 @@ export function isPlayed(position: number, duration: number): boolean {
   return position / duration >= PLAYED_THRESHOLD
 }
 
+// The progress a position-only save reports. Never at or past the played threshold:
+// ABS may mark an episode finished by itself on progress 1, and only the finish
+// route may finish one. The position itself is saved as it is.
+const BELOW_PLAYED = PLAYED_THRESHOLD - 0.01
+
+export function savedProgress(position: number, duration: number): number {
+  return isPlayed(position, duration) ? BELOW_PLAYED : position / duration
+}
+
 export function episodeState(ep: Episode): 'new' | 'inProgress' {
   return ep.startTime > 0 ? 'inProgress' : 'new'
 }
