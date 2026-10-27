@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Episode } from '../types'
 import { isPlayed, savedProgress } from '../lib/library'
 import { createListenTracker } from '../lib/listenTracker'
+import { SAVE_TIMEOUT_MS } from '../config/library'
 
 export interface PlayerState {
   audioRef: React.RefObject<HTMLAudioElement | null>
@@ -39,9 +40,11 @@ function reportProgress(ep: Episode, currentTime: number, duration: number): Pro
   if (!duration) return Promise.resolve()
   // Position only: an episode is finished solely by settle(), via the finish route,
   // so progress stays below the played threshold even when the position is past it.
+  // Timed out, because every delete waits for saves in flight: a hung save gives up
+  // (the position is lost) rather than hold a delete for minutes.
   return sendJson('PATCH', `/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
     currentTime, duration, progress: savedProgress(currentTime, duration),
-  }).then(() => {}, () => {})
+  }, AbortSignal.timeout(SAVE_TIMEOUT_MS)).then(() => {}, () => {})
 }
 
 // A stop past the played threshold finishes the episode. onFinishing runs at that
