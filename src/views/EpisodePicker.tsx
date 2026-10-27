@@ -136,7 +136,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
               <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.historyRow}>
                 <div style={s.info}>
                   <div style={s.epTitle}>{h.title}</div>
-                  <div style={s.epMeta}>{formatDate(h.listenedAt)}</div>
+                  <div style={s.historyMeta}>{formatDate(h.listenedAt)}</div>
                 </div>
                 <span style={s.historyMark}>
                   {h.outcome === 'played' ? <Icon name="check" /> : `${Math.round(fraction * 100)}%`}
@@ -208,6 +208,12 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     opacity: 'var(--o-tertiary)',
+  },
+  // epMeta without its opacity: the history row is already quiet, once
+  historyMeta: {
+    fontSize: 'var(--t-xs)',
+    marginTop: 'var(--s-1)',
+    textAlign: 'left',
   },
   historyMark: {
     fontSize: 'var(--t-md)', flexShrink: 0,
