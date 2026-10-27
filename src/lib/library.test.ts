@@ -97,10 +97,36 @@ test('buildHistory', () => {
   const device = buildHistory([session('a'), session('b')], new Set(['a']))
   assert.deepEqual(device.map(h => h.episodeId), ['b'])
 
-  const many = Array.from({ length: 60 }, (_, i) => session(`e${i}`, { updatedAt: i }))
+  // shuffled input: the order must come from listenedAt, not from where a session sat
+  const many = Array.from({ length: 60 }, (_, i) => session(`e${(i * 7) % 60}`, { updatedAt: (i * 7) % 60 }))
   const out = buildHistory(many, none)
   assert.equal(out.length, 50)
-  assert.equal(out[0].episodeId, 'e59')
+  assert.deepEqual(
+    out.map(h => h.episodeId),
+    Array.from({ length: 50 }, (_, i) => `e${59 - i}`),
+  )
+})
+
+test('buildHistory: fraction stays within 0..1', () => {
+  const none = new Set<string>()
+  const [over] = buildHistory([session('a', { currentTime: 150, duration: 100 })], none)
+  assert.equal(over.fraction, 1)
+  const [under] = buildHistory([session('a', { currentTime: -5, duration: 100 })], none)
+  assert.equal(under.fraction, 0)
+})
+
+test('buildHistory: a NaN position counts as 0', () => {
+  const [entry] = buildHistory([session('a', { currentTime: NaN, duration: 100 })], new Set())
+  assert.equal(entry.fraction, 0)
+  assert.equal(entry.outcome, 'stopped')
+})
+
+test('buildHistory: a NaN position does not hide a further session of the same episode', () => {
+  const [entry] = buildHistory([
+    session('a', { currentTime: NaN, updatedAt: 2 }),
+    session('a', { currentTime: 40, updatedAt: 1 }),
+  ], new Set())
+  assert.equal(entry.fraction, 0.4)
 })
 
 test('buildHistory: the same episode id under two library items stays two entries', () => {
