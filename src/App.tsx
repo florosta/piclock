@@ -69,6 +69,9 @@ export default function App() {
           elapsed={player.elapsed}
           onSelect={ep => { player.select(ep); player.play(); player.setSleepTimer(15); setShowPicker(false) }}
           onDelete={async ep => {
+            // Hidden before unload clears the player, so a list landing while the
+            // session closes cannot re-select it. remove() releases it if the delete fails.
+            episodes.hide(ep)
             if (ep.id === player.currentEpisode?.id) await player.unload()
             await episodes.remove(ep)
           }}
