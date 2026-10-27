@@ -68,6 +68,10 @@ export default function App() {
           currentEpisode={player.currentEpisode}
           elapsed={player.elapsed}
           onSelect={ep => { player.select(ep); player.play(); player.setSleepTimer(15); setShowPicker(false) }}
+          onDelete={async ep => {
+            if (ep.id === player.currentEpisode?.id) await player.unload()
+            await episodes.remove(ep)
+          }}
           onClose={() => setShowPicker(false)}
         />
       )}
