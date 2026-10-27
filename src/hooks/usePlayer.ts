@@ -14,7 +14,8 @@ export interface PlayerState {
   select: (episode: Episode) => void   // load without playing
   play: () => void                     // play current episode
   stop: () => void                     // pause
-  unload: () => void                   // stop without finishing, then select nothing
+  unload: () => Promise<void>          // stop without finishing, then select nothing;
+                                       // resolves once the session close and save were tried
   skip: (seconds: number) => void
   seekTo: (ratio: number) => void
   setSleepTimer: (minutes: number) => void
@@ -28,14 +29,14 @@ const postJson = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
-function reportProgress(ep: Episode, currentTime: number, duration: number) {
-  if (!duration) return
+function reportProgress(ep: Episode, currentTime: number, duration: number): Promise<void> {
+  if (!duration) return Promise.resolve()
   // Position only: an episode is finished solely by settle(), via the finish route.
-  fetch(`/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
+  return fetch(`/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentTime, duration, progress: currentTime / duration }),
-  }).catch(() => {})
+  }).then(() => {}, () => {})
 }
 
 // onRemoved runs after a stop past the played threshold has finished an episode
@@ -74,31 +75,33 @@ export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
 
   // Runs once per play(), after the audio is paused, whichever way playback stopped.
   // Past the played threshold this finishes the episode, and the server deletes its file.
-  const settle = useCallback((ep: Episode, position: number, duration: number, mayFinish = true) => {
+  // Otherwise the returned promise resolves once the session close and save were tried.
+  const settle = useCallback((ep: Episode, position: number, duration: number, mayFinish = true): Promise<void> => {
     const session = sessionRef.current
-    if (!session) return
+    if (!session) return Promise.resolve()
     sessionRef.current = null
     if (mayFinish && isPlayed(position, duration)) {
+      // Out of the player before anything async starts: play() then finds nothing
+      // selected and cannot restart the file the finish route is about to delete.
+      clear()
       session
         .then(() => tracker.close(duration, duration))
         .then(() => postJson(`/api/episodes/${ep.podcast.itemId}/${ep.id}/finish`, { duration }))
         .catch(() => {})
-        .then(() => {
-          // The file is gone: let go of it, unless it has been played again since.
-          if (currentEpisodeRef.current?.id === ep.id && !sessionRef.current) clear()
-          onRemovedRef.current(ep)
-        })
-    } else {
-      session.then(() => tracker.close(position, duration))
-      reportProgress(ep, position, duration)
+        .then(() => onRemovedRef.current(ep))
+      return Promise.resolve()
     }
+    return Promise.all([
+      session.then(() => tracker.close(position, duration)),
+      reportProgress(ep, position, duration),
+    ]).then(() => {})
   }, [tracker, clear])
 
   // Settle the current episode at the element's position. Callers pause first.
-  const settleCurrent = useCallback((mayFinish = true) => {
+  const settleCurrent = useCallback((mayFinish = true): Promise<void> => {
     const el = audioRef.current
     const ep = currentEpisodeRef.current
-    if (el && ep) settle(ep, el.currentTime, el.duration, mayFinish)
+    return el && ep ? settle(ep, el.currentTime, el.duration, mayFinish) : Promise.resolve()
   }, [settle])
 
   // Attach audio event listeners once
@@ -213,8 +216,9 @@ export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
   // Stop and select nothing, saving the position but never finishing the episode
   const unload = useCallback(() => {
     audioRef.current?.pause()
-    settleCurrent(false)
+    const saved = settleCurrent(false)
     clear()
+    return saved
   }, [settleCurrent, clear])
 
   const skip = useCallback((seconds: number) => {
