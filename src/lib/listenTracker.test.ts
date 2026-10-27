@@ -207,3 +207,60 @@ test('an open called while a close is in flight waits for it', async () => {
     ['/api/listen/sync', 's2'],
   ])
 })
+
+test('a hung post is cut off by its timeout signal and does not block the next close', async () => {
+  const signals: AbortController[] = []
+  const calls: Call[] = []
+  const tracker = createListenTracker(async (path, body, signal) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') return { ok: true, json: async () => ({ sessionId: 's1' }) }
+    if (path === '/api/listen/sync') {
+      // like fetch: never settles until its signal aborts
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    }
+    return { ok: true, json: async () => ({}) }
+  }, () => 0, () => {
+    const controller = new AbortController()
+    signals.push(controller)
+    return controller.signal
+  })
+  await tracker.open('item', 'ep')
+  const synced = tracker.sync(10, 600)
+  const closed = tracker.close(20, 600)
+  await new Promise(r => setTimeout(r, 0))
+  assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/sync'])
+  signals[1].abort() // the sync's timeout fires
+  await Promise.all([synced, closed])
+  assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/sync', '/api/listen/close'])
+})
+
+test('every post gets its own timeout signal', async () => {
+  const seen: (AbortSignal | undefined)[] = []
+  const tracker = createListenTracker(async (path, _body, signal) => {
+    seen.push(signal)
+    return path === '/api/listen/open'
+      ? { ok: true, json: async () => ({ sessionId: 's1' }) }
+      : { ok: true, json: async () => ({}) }
+  })
+  await tracker.open('item', 'ep')
+  await tracker.sync(1, 2)
+  await tracker.close(1, 2)
+  assert.equal(seen.length, 3)
+  assert.ok(seen.every(s => s instanceof AbortSignal))
+  assert.equal(new Set(seen).size, 3)
+})
+
+test('a failed close still ends the session: a later sync posts nothing', async () => {
+  const calls: Call[] = []
+  const tracker = createListenTracker(async (path, body) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') return { ok: true, json: async () => ({ sessionId: 's1' }) }
+    return { ok: false, json: async () => ({}) }
+  }, () => 0)
+  await tracker.open('item', 'ep')
+  await tracker.close(1, 2)
+  await tracker.sync(1, 2)
+  assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/close'])
+})

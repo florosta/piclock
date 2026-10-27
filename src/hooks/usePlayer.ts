@@ -23,11 +23,12 @@ export interface PlayerState {
   cancelSleepTimer: () => void
 }
 
-const sendJson = (method: 'POST' | 'PATCH', path: string, body: unknown) =>
+const sendJson = (method: 'POST' | 'PATCH', path: string, body: unknown, signal?: AbortSignal) =>
   fetch(path, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal,
   })
 
 const postJson = (path: string, body: unknown) => sendJson('POST', path, body)
@@ -60,7 +61,11 @@ export function usePlayer(
   const [sleepTimer, setSleepTimerDisplay] = useState<number | null>(null)
   // Desired seek position to apply once duration is known after a src change
   const startTimeRef = useRef(0)
-  const [tracker] = useState(() => createListenTracker(postJson))
+  // The tracker times out its own posts (see createListenTracker). The finish POST
+  // has no timeout: giving up early would release the hidden row mid-delete.
+  const [tracker] = useState(() => createListenTracker(
+    (path, body, signal) => sendJson('POST', path, body, signal),
+  ))
   // The listening session opened by play(), or null once settle() has run.
   // Holding the open() promise lets close() wait for a session still opening.
   const sessionRef = useRef<Promise<void> | null>(null)

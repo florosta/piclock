@@ -1,7 +1,15 @@
-type Post = (path: string, body: unknown) => Promise<{ ok: boolean; json: () => Promise<any> }>
+import { TRACKER_TIMEOUT_MS } from '../config/library.ts'
+
+type Post = (path: string, body: unknown, signal?: AbortSignal) => Promise<{ ok: boolean; json: () => Promise<any> }>
 
 // A session problem must never interrupt playback, so nothing here throws or rejects.
-export function createListenTracker(post: Post, now: () => number = Date.now) {
+// Every post carries its own timeout signal: operations run one at a time, so a
+// request that never answers would otherwise hold up every close after it.
+export function createListenTracker(
+  post: Post,
+  now: () => number = Date.now,
+  timeout: () => AbortSignal = () => AbortSignal.timeout(TRACKER_TIMEOUT_MS),
+) {
   let sessionId: string | null = null
   let lastAt = now()
 
@@ -22,7 +30,7 @@ export function createListenTracker(post: Post, now: () => number = Date.now) {
       const timeListened = Math.max(0, Math.floor((at - lastAt) / 1000))
       if (path === '/api/listen/close') sessionId = null
       try {
-        const res = await post(path, { sessionId: id, currentTime: position, duration, timeListened })
+        const res = await post(path, { sessionId: id, currentTime: position, duration, timeListened }, timeout())
         // A failed post leaves the clock alone, so the next report carries these seconds too.
         if (res.ok) lastAt = at
       } catch {
@@ -35,7 +43,7 @@ export function createListenTracker(post: Post, now: () => number = Date.now) {
       serialize(async () => {
         sessionId = null
         try {
-          const res = await post('/api/listen/open', { itemId, episodeId })
+          const res = await post('/api/listen/open', { itemId, episodeId }, timeout())
           if (!res.ok) return
           const body = await res.json()
           if (typeof body?.sessionId !== 'string') return
