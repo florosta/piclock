@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, type Abs, type SweepDeps } from './library.ts'
+import type { Express } from 'express'
+import {
+  cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, registerLibrary, type Abs, type SweepDeps,
+} from './library.ts'
 import type { Episode } from '../src/types.ts'
 
 const abs: Abs = {
@@ -160,4 +163,70 @@ test('sweep: a sync arriving mid-pass stops further deletes', async () => {
   const { deps, cleaned } = makeDeps({ getLastSyncAt: () => (++calls >= 3 ? NOW : 0) })
   await runSweepPass(deps)
   assert.deepEqual(cleaned, ['a'])
+})
+
+// A stand-in for the Express app: records every registration so a test can
+// call the handlers directly. registerLibrary's sweep is captured, not started.
+type Handler = (req: unknown, res: unknown, next: () => void) => unknown
+type Registration = { method: string; path: string; handler: Handler }
+
+function stubLibrary() {
+  const registrations: Registration[] = []
+  const record = (method: string) => (path: string, handler: Handler) => { registrations.push({ method, path, handler }) }
+  const app = { use: record('use'), get: record('get'), post: record('post'), delete: record('delete') }
+  let sweepDeps: SweepDeps | undefined
+  registerLibrary(app as unknown as Express, abs, deps => { sweepDeps = deps })
+  const find = (method: string, path: string) => {
+    const found = registrations.find(r => r.method === method && r.path === path)
+    assert.ok(found, `${method} ${path} is registered`)
+    return found.handler
+  }
+  return { find, sweep: () => { assert.ok(sweepDeps, 'sweep deps captured'); return sweepDeps } }
+}
+
+function stubRes() {
+  const res = {
+    statusCode: 200,
+    body: undefined as unknown,
+    status(code: number) { res.statusCode = code; return res },
+    json(body: unknown) { res.body = body; return res },
+  }
+  return res
+}
+
+// Replaces the global fetch for one test; ABS is never contacted.
+async function withFetch(stub: typeof fetch, run: () => Promise<void>) {
+  const real = globalThis.fetch
+  globalThis.fetch = stub
+  try { await run() } finally { globalThis.fetch = real }
+}
+
+test('wiring: a progress PATCH counts as playback for the sweep', () => {
+  const { find, sweep } = stubLibrary()
+  assert.equal(sweep().getLastSyncAt(), 0)
+  let nexted = false
+  const before = Date.now()
+  find('use', '/api/abs-progress')({}, {}, () => { nexted = true })
+  assert.ok(nexted, 'the request goes on to the progress route')
+  assert.ok(sweep().getLastSyncAt() >= before)
+  assert.ok(sweep().getLastSyncAt() <= Date.now())
+})
+
+test('close: forwards duration with position and time listened', async () => {
+  const { find } = stubLibrary()
+  const sent: { url: string; body: unknown }[] = []
+  await withFetch(async (url, init) => {
+    sent.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+    return new Response('{}')
+  }, async () => {
+    const res = stubRes()
+    await find('post', '/api/listen/close')(
+      { body: { sessionId: 's1', currentTime: 600, timeListened: 30, duration: 600 } }, res, () => {},
+    )
+    assert.equal(res.statusCode, 200)
+  })
+  assert.deepEqual(sent, [{
+    url: 'http://abs.test/api/session/s1/close',
+    body: { currentTime: 600, timeListened: 30, duration: 600 },
+  }])
 })

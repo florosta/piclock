@@ -106,10 +106,30 @@ export async function finishEpisode(
 const postJson = (abs: Abs, url: string, body: unknown) =>
   fetch(url, { method: 'POST', headers: abs.headers(JSON_HEADERS), body: JSON.stringify(body) })
 
-export function registerLibrary(app: Express, abs: Abs): void {
+// Runs a sweep pass every SWEEP_MS, never two at once.
+const startSweepTimer = (deps: SweepDeps): void => {
+  let running = false
+  setInterval(async () => {
+    if (running) return
+    running = true
+    try {
+      await runSweepPass(deps)
+    } finally {
+      running = false
+    }
+  }, SWEEP_MS)
+}
+
+// Must be called before the /api/abs-progress route is registered.
+export function registerLibrary(
+  app: Express, abs: Abs, startSweep: (deps: SweepDeps) => void = startSweepTimer,
+): void {
   let live: (LiveSession & { sessionId: string }) | null = null
   // Survives a server restart in a way `live` cannot: any sync at all counts.
   let lastSyncAt = 0
+
+  // The 30-second position PATCH is a playback signal too, even if /open failed.
+  app.use('/api/abs-progress', (_req, _res, next) => { lastSyncAt = Date.now(); next() })
 
   app.post('/api/listen/open', async (req, res) => {
     const { itemId, episodeId } = req.body ?? {}
@@ -141,11 +161,11 @@ export function registerLibrary(app: Express, abs: Abs): void {
   })
 
   app.post('/api/listen/close', async (req, res) => {
-    const { sessionId, currentTime, timeListened } = req.body ?? {}
+    const { sessionId, currentTime, timeListened, duration } = req.body ?? {}
     if (typeof sessionId !== 'string') return res.status(400).json({ ok: false })
     if (live?.sessionId === sessionId) live = null
     try {
-      const r = await postJson(abs, sessionUrl(abs, sessionId, 'close'), { currentTime, timeListened })
+      const r = await postJson(abs, sessionUrl(abs, sessionId, 'close'), { currentTime, timeListened, duration })
       res.status(r.ok ? 200 : 502).json({ ok: r.ok })
     } catch {
       res.status(502).json({ ok: false })
@@ -178,24 +198,15 @@ export function registerLibrary(app: Express, abs: Abs): void {
     }
   })
 
-  let running = false
-  setInterval(async () => {
-    if (running) return
-    running = true
-    try {
-      await runSweepPass({
-        loadEpisodes: () => loadEpisodes(abs),
-        cleanupEpisode: (itemId, episodeId) => cleanupEpisode(abs, itemId, episodeId),
-        getLive: () => live,
-        getLastSyncAt: () => lastSyncAt,
-        now: Date.now,
-        deleteEnabled: process.env.SWEEP_DELETE === '1',
-        log: console.log,
-      })
-    } finally {
-      running = false
-    }
-  }, SWEEP_MS)
+  startSweep({
+    loadEpisodes: () => loadEpisodes(abs),
+    cleanupEpisode: (itemId, episodeId) => cleanupEpisode(abs, itemId, episodeId),
+    getLive: () => live,
+    getLastSyncAt: () => lastSyncAt,
+    now: Date.now,
+    deleteEnabled: process.env.SWEEP_DELETE === '1',
+    log: console.log,
+  })
 }
 
 export type SweepDeps = {
