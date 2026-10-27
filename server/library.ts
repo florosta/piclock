@@ -1,6 +1,6 @@
 import type { Express } from 'express'
-import { SWEEP_MS } from '../src/config/library.ts'
-import { buildHistory, isSweepCandidate } from '../src/lib/library.ts'
+import { SWEEP_MS, LIVE_SESSION_MS } from '../src/config/library.ts'
+import { buildHistory, isLive, isSweepCandidate } from '../src/lib/library.ts'
 import type { Episode, ListenSession, LiveSession } from '../src/types.ts'
 
 export type Abs = {
@@ -9,6 +9,12 @@ export type Abs = {
 }
 
 type FetchFn = typeof fetch
+
+// Every id that goes into an ABS URL is one path segment, never a path.
+const seg = encodeURIComponent
+
+export const sessionUrl = (abs: Abs, sessionId: string, action: 'sync' | 'close') =>
+  `${abs.base}/api/session/${seg(sessionId)}/${action}`
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -71,7 +77,7 @@ export async function cleanupEpisode(
   abs: Abs, itemId: string, episodeId: string, fetchFn: FetchFn = fetch,
 ): Promise<{ ok: boolean }> {
   try {
-    const res = await fetchFn(`${abs.base}/api/podcasts/${itemId}/episode/${episodeId}?hard=1`, {
+    const res = await fetchFn(`${abs.base}/api/podcasts/${seg(itemId)}/episode/${seg(episodeId)}?hard=1`, {
       method: 'DELETE',
       headers: abs.headers(),
     })
@@ -86,7 +92,7 @@ export async function finishEpisode(
   abs: Abs, itemId: string, episodeId: string, duration: number, fetchFn: FetchFn = fetch,
 ): Promise<{ ok: boolean }> {
   try {
-    await fetchFn(`${abs.base}/api/me/progress/${itemId}/${episodeId}`, {
+    await fetchFn(`${abs.base}/api/me/progress/${seg(itemId)}/${seg(episodeId)}`, {
       method: 'PATCH',
       headers: abs.headers(JSON_HEADERS),
       body: JSON.stringify({ currentTime: duration, duration, progress: 1, isFinished: true }),
@@ -97,21 +103,24 @@ export async function finishEpisode(
   return cleanupEpisode(abs, itemId, episodeId, fetchFn)
 }
 
-const postJson = (abs: Abs, path: string, body: unknown) =>
-  fetch(`${abs.base}${path}`, { method: 'POST', headers: abs.headers(JSON_HEADERS), body: JSON.stringify(body) })
+const postJson = (abs: Abs, url: string, body: unknown) =>
+  fetch(url, { method: 'POST', headers: abs.headers(JSON_HEADERS), body: JSON.stringify(body) })
 
 export function registerLibrary(app: Express, abs: Abs): void {
   let live: (LiveSession & { sessionId: string }) | null = null
+  // Survives a server restart in a way `live` cannot: any sync at all counts.
+  let lastSyncAt = 0
 
   app.post('/api/listen/open', async (req, res) => {
     const { itemId, episodeId } = req.body ?? {}
     if (typeof itemId !== 'string' || typeof episodeId !== 'string') return res.status(400).json({ ok: false })
     try {
-      const r = await postJson(abs, `/api/items/${itemId}/play/${episodeId}`, PLAY_BODY)
+      const r = await postJson(abs, `${abs.base}/api/items/${seg(itemId)}/play/${seg(episodeId)}`, PLAY_BODY)
       if (!r.ok) return res.status(502).json({ ok: false })
       const { id } = await r.json() as { id?: string }
       if (typeof id !== 'string') return res.status(502).json({ ok: false })
       live = { sessionId: id, episodeId, lastSync: Date.now() }
+      lastSyncAt = Date.now()
       res.json({ sessionId: id })
     } catch {
       res.status(502).json({ ok: false })
@@ -121,8 +130,9 @@ export function registerLibrary(app: Express, abs: Abs): void {
   app.post('/api/listen/sync', async (req, res) => {
     const { sessionId, currentTime, timeListened, duration } = req.body ?? {}
     if (typeof sessionId !== 'string') return res.status(400).json({ ok: false })
+    lastSyncAt = Date.now()
     try {
-      const r = await postJson(abs, `/api/session/${sessionId}/sync`, { currentTime, timeListened, duration })
+      const r = await postJson(abs, sessionUrl(abs, sessionId, 'sync'), { currentTime, timeListened, duration })
       if (r.ok && live?.sessionId === sessionId) live = { ...live, lastSync: Date.now() }
       res.status(r.ok ? 200 : 502).json({ ok: r.ok })
     } catch {
@@ -135,7 +145,7 @@ export function registerLibrary(app: Express, abs: Abs): void {
     if (typeof sessionId !== 'string') return res.status(400).json({ ok: false })
     if (live?.sessionId === sessionId) live = null
     try {
-      const r = await postJson(abs, `/api/session/${sessionId}/close`, { currentTime, timeListened })
+      const r = await postJson(abs, sessionUrl(abs, sessionId, 'close'), { currentTime, timeListened })
       res.status(r.ok ? 200 : 502).json({ ok: r.ok })
     } catch {
       res.status(502).json({ ok: false })
@@ -168,21 +178,59 @@ export function registerLibrary(app: Express, abs: Abs): void {
     }
   })
 
-  // Only deletes when SWEEP_DELETE=1; otherwise it just says what it would do.
-  const sweep = async () => {
+  let running = false
+  setInterval(async () => {
+    if (running) return
+    running = true
     try {
-      const now = Date.now()
-      const episodes = await loadEpisodes(abs)
-      const candidates = episodes.filter(ep => isSweepCandidate(ep, live, now))
-      if (candidates.length === 0) return
-      if (process.env.SWEEP_DELETE !== '1') {
-        console.log(`[sweep] would delete: ${candidates.map(ep => ep.title).join('; ')}`)
-        return
-      }
-      for (const ep of candidates) await cleanupEpisode(abs, ep.podcast.itemId, ep.id)
-    } catch (err) {
-      console.log(`[sweep] skipped: ${err instanceof Error ? err.message : 'error'}`)
+      await runSweepPass({
+        loadEpisodes: () => loadEpisodes(abs),
+        cleanupEpisode: (itemId, episodeId) => cleanupEpisode(abs, itemId, episodeId),
+        getLive: () => live,
+        getLastSyncAt: () => lastSyncAt,
+        now: Date.now,
+        deleteEnabled: process.env.SWEEP_DELETE === '1',
+        log: console.log,
+      })
+    } finally {
+      running = false
     }
+  }, SWEEP_MS)
+}
+
+export type SweepDeps = {
+  loadEpisodes: () => Promise<Episode[]>
+  cleanupEpisode: (itemId: string, episodeId: string) => Promise<{ ok: boolean }>
+  getLive: () => LiveSession | null
+  getLastSyncAt: () => number
+  now: () => number
+  deleteEnabled: boolean
+  log: (message: string) => void
+}
+
+// Deletes only when deleteEnabled; otherwise just says what it would do.
+// Playback state is re-checked before every delete, not once per pass.
+export async function runSweepPass(deps: SweepDeps): Promise<void> {
+  const playbackActive = () => deps.now() - deps.getLastSyncAt() <= LIVE_SESSION_MS
+  try {
+    if (playbackActive()) return deps.log('sweep skipped: playback active')
+    const episodes = await deps.loadEpisodes()
+    const candidates = episodes.filter(ep => isSweepCandidate(ep, deps.getLive(), deps.now()))
+    if (candidates.length === 0) return
+    if (!deps.deleteEnabled) {
+      return deps.log(`[sweep] would delete: ${candidates.map(ep => ep.title).join('; ')}`)
+    }
+    const deleted: string[] = []
+    const failed: string[] = []
+    for (const ep of candidates) {
+      if (playbackActive()) { deps.log('sweep skipped: playback active'); break }
+      if (!isSweepCandidate(ep, deps.getLive(), deps.now())) continue
+      const { ok } = await deps.cleanupEpisode(ep.podcast.itemId, ep.id)
+      ;(ok ? deleted : failed).push(ep.title)
+    }
+    if (deleted.length) deps.log(`[sweep] deleted: ${deleted.join('; ')}`)
+    if (failed.length) deps.log(`[sweep] cleanup failed: ${failed.join('; ')}`)
+  } catch (err) {
+    deps.log(`[sweep] skipped: ${err instanceof Error ? err.message : 'error'}`)
   }
-  setInterval(sweep, SWEEP_MS)
 }

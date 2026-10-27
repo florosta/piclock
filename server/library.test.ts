@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanupEpisode, finishEpisode, type Abs } from './library.ts'
+import { cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, type Abs, type SweepDeps } from './library.ts'
+import type { Episode } from '../src/types.ts'
 
 const abs: Abs = {
   base: 'http://abs.test',
@@ -63,4 +64,100 @@ test('finishEpisode: still attempts DELETE when PATCH throws', async () => {
     return new Response('{}')
   })
   assert.deepEqual(order, ['PATCH', 'DELETE'])
+})
+
+test('cleanupEpisode: ids are percent-encoded into single segments', async () => {
+  const urls: string[] = []
+  await cleanupEpisode(abs, '../../items/X', 'e/../p', async url => {
+    urls.push(String(url))
+    return new Response('{}')
+  })
+  assert.equal(urls.length, 1)
+  assert.ok(urls[0].includes('%2F'))
+  assert.ok(!urls[0].includes('/../'))
+  assert.equal(urls[0], 'http://abs.test/api/podcasts/..%2F..%2Fitems%2FX/episode/e%2F..%2Fp?hard=1')
+})
+
+test('finishEpisode: PATCH and DELETE urls encode ids', async () => {
+  const urls: string[] = []
+  await finishEpisode(abs, '../../items/X', 'e', 10, async url => {
+    urls.push(String(url))
+    return new Response('{}')
+  })
+  assert.equal(urls.length, 2)
+  for (const u of urls) {
+    assert.ok(u.includes('%2F'))
+    assert.ok(!u.includes('/../'))
+  }
+})
+
+test('sessionUrl: session id is one encoded segment', () => {
+  const u = sessionUrl(abs, '../../items/X', 'sync')
+  assert.equal(u, 'http://abs.test/api/session/..%2F..%2Fitems%2FX/sync')
+  assert.ok(!u.includes('/../'))
+})
+
+const NOW = 10_000_000
+const ep = (id: string, isFinished: boolean) => ({
+  id, title: `T-${id}`, isFinished, podcast: { itemId: `item-${id}` },
+}) as unknown as Episode
+
+function makeDeps(over: Partial<SweepDeps> = {}) {
+  const logs: string[] = []
+  const cleaned: string[] = []
+  const deps: SweepDeps = {
+    loadEpisodes: async () => [ep('a', true), ep('b', false), ep('c', true)],
+    cleanupEpisode: async (_i, e) => { cleaned.push(e); return { ok: true } },
+    getLive: () => null,
+    getLastSyncAt: () => 0,
+    now: () => NOW,
+    deleteEnabled: true,
+    log: m => logs.push(m),
+    ...over,
+  }
+  return { deps, logs, cleaned }
+}
+
+test('sweep: dry run deletes nothing and logs titles', async () => {
+  const { deps, logs, cleaned } = makeDeps({ deleteEnabled: false })
+  await runSweepPass(deps)
+  assert.deepEqual(cleaned, [])
+  assert.ok(logs.some(l => l.includes('T-a') && l.includes('T-c')))
+})
+
+test('sweep: delete mode cleans finished episodes only and logs titles', async () => {
+  const { deps, logs, cleaned } = makeDeps()
+  await runSweepPass(deps)
+  assert.deepEqual(cleaned, ['a', 'c'])
+  assert.ok(logs.some(l => l.includes('T-a')))
+})
+
+test('sweep: logs titles whose cleanup failed', async () => {
+  const { deps, logs } = makeDeps({ cleanupEpisode: async (_i, e) => ({ ok: e !== 'c' }) })
+  await runSweepPass(deps)
+  assert.ok(logs.some(l => /fail/i.test(l) && l.includes('T-c') && !l.includes('T-a')))
+})
+
+test('sweep: skips the live episode', async () => {
+  const { deps, cleaned } = makeDeps({ getLive: () => ({ episodeId: 'a', lastSync: NOW - 1000 }) })
+  await runSweepPass(deps)
+  assert.deepEqual(cleaned, ['c'])
+})
+
+test('sweep: does nothing when a sync was recent, proceeds when older', async () => {
+  const recent = makeDeps({ getLastSyncAt: () => NOW - 89_000 })
+  await runSweepPass(recent.deps)
+  assert.deepEqual(recent.cleaned, [])
+  assert.ok(recent.logs.some(l => l.includes('sweep skipped: playback active')))
+
+  const old = makeDeps({ getLastSyncAt: () => NOW - 91_000 })
+  await runSweepPass(old.deps)
+  assert.deepEqual(old.cleaned, ['a', 'c'])
+})
+
+test('sweep: a sync arriving mid-pass stops further deletes', async () => {
+  let calls = 0
+  const { deps, cleaned } = makeDeps({ getLastSyncAt: () => (++calls >= 3 ? NOW : 0) })
+  await runSweepPass(deps)
+  assert.deepEqual(cleaned, ['a'])
 })
