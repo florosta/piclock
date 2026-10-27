@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { EpisodesState } from '../hooks/useEpisodes'
+import { CONFIRM_TIMEOUT_MS } from '../config/library'
 import { episodeState } from '../lib/library'
 import type { Episode } from '../types'
 import Icon from '../ui/Icon'
@@ -35,6 +36,15 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
   // The episode whose delete control is armed. Deleting takes two taps on the same
   // row; the state lives here, so closing the picker disarms it too.
   const [confirmId, setConfirmId] = useState<string | null>(null)
+
+  // An armed row disarms itself: walking away must not leave a one-tap delete behind.
+  // Keyed on confirmId, so re-arming another row restarts the timer and cleanup
+  // cancels it on disarm and on unmount.
+  useEffect(() => {
+    if (confirmId === null) return
+    const timer = setTimeout(() => setConfirmId(null), CONFIRM_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [confirmId])
 
   const shownHistory = showAll ? history : []
   const empty = list.length === 0 && shownHistory.length === 0 && !loading && !error
