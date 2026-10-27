@@ -8,7 +8,7 @@ export interface EpisodesState {
   loading: boolean
   error: string | null
   refresh: () => void
-  remove: (episode: Episode) => Promise<void>
+  remove: (episode: Episode) => Promise<boolean>   // false when the delete failed; error then says so
   hide: (episode: Episode) => void     // the player is finishing it: keep it out of the list
   settle: (episode: Episode) => void   // its finish call has completed: refresh, then release it
 }
@@ -56,13 +56,16 @@ export function useEpisodes(): EpisodesState {
     fetchEpisodes(episode.id)
   }
 
-  async function remove(episode: Episode) {
+  async function remove(episode: Episode): Promise<boolean> {
     hide(episode)
     const ok = await fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' })
       .then(r => r.ok, () => false)
     // A failed delete leaves the episode on the server, so its row comes back.
     if (!ok) setPending(prev => withoutId(prev, episode.id))
     fetchEpisodes()
+    // After fetchEpisodes, which clears error as it starts; the next refresh clears this.
+    if (!ok) setError('Delete failed')
+    return ok
   }
 
   useEffect(() => { fetchEpisodes() }, [])
