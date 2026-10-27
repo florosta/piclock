@@ -1,29 +1,46 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Episode, HistoryEntry } from '../types'
-import { unplayed } from '../lib/library'
+import { hidePending, releasePending, unplayed, withoutId } from '../lib/library'
 
 export interface EpisodesState {
-  episodes: Episode[]        // on the device and not finished
+  episodes: Episode[]        // on the device and not finished, less any being finished or removed
   history: HistoryEntry[]    // listened to, no longer on the device
   loading: boolean
   error: string | null
   refresh: () => void
   remove: (episode: Episode) => Promise<void>
+  hide: (episode: Episode) => void     // the player is finishing it: keep it out of the list
+  settle: (episode: Episode) => void   // its finish call has completed: refresh, then release it
 }
 
 export function useEpisodes(): EpisodesState {
-  const [episodes, setEpisodes] = useState<Episode[]>([])
+  const [fetched, setFetched] = useState<Episode[]>([])
+  // Ids being finished or removed. Hidden until a fetched list no longer holds them,
+  // or their call has completed and the following list has landed.
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  function fetchEpisodes() {
+  const episodes = useMemo(() => hidePending(fetched, pending), [fetched, pending])
+
+  function fetchEpisodes(settled?: string) {
     setLoading(true)
     setError(null)
     fetch('/api/episodes')
       .then(r => { if (!r.ok) throw new Error(r.statusText); return r.json() })
-      .then((data: Episode[]) => { setEpisodes(unplayed(data)); setLoading(false) })
-      .catch((e: Error) => { setError(e.message); setLoading(false) })
+      .then((data: Episode[]) => {
+        const list = unplayed(data)
+        setFetched(list)
+        setPending(prev => releasePending(prev, list, settled))
+        setLoading(false)
+      })
+      .catch((e: Error) => {
+        // No list landed: release the settled id rather than hide it forever.
+        if (settled) setPending(prev => withoutId(prev, settled))
+        setError(e.message)
+        setLoading(false)
+      })
     // History is extra: if it fails, the episode list still stands.
     fetch('/api/history')
       .then(r => { if (!r.ok) throw new Error(r.statusText); return r.json() })
@@ -31,12 +48,24 @@ export function useEpisodes(): EpisodesState {
       .catch(() => {})
   }
 
+  function hide(episode: Episode) {
+    setPending(prev => new Set(prev).add(episode.id))
+  }
+
+  function settle(episode: Episode) {
+    fetchEpisodes(episode.id)
+  }
+
   async function remove(episode: Episode) {
-    await fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' }).catch(() => {})
+    hide(episode)
+    const ok = await fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' })
+      .then(r => r.ok, () => false)
+    // A failed delete leaves the episode on the server, so its row comes back.
+    if (!ok) setPending(prev => withoutId(prev, episode.id))
     fetchEpisodes()
   }
 
   useEffect(() => { fetchEpisodes() }, [])
 
-  return { episodes, history, loading, error, refresh: fetchEpisodes, remove }
+  return { episodes, history, loading, error, refresh: () => fetchEpisodes(), remove, hide, settle }
 }

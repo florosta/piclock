@@ -39,9 +39,13 @@ function reportProgress(ep: Episode, currentTime: number, duration: number): Pro
   }).then(() => {}, () => {})
 }
 
-// onRemoved runs after a stop past the played threshold has finished an episode
-// and the server has deleted its file.
-export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
+// A stop past the played threshold finishes the episode. onFinishing runs at that
+// moment, synchronously, as the player lets go of it; onRemoved runs once the
+// finish call has completed, whether or not it succeeded.
+export function usePlayer(
+  onRemoved: (episode: Episode) => void,
+  onFinishing: (episode: Episode) => void,
+): PlayerState {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null)
   // Ref mirrors state so play() can read the current episode without a stale closure.
@@ -60,7 +64,8 @@ export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
   // Holding the open() promise lets close() wait for a session still opening.
   const sessionRef = useRef<Promise<void> | null>(null)
   const onRemovedRef = useRef(onRemoved)
-  useEffect(() => { onRemovedRef.current = onRemoved })
+  const onFinishingRef = useRef(onFinishing)
+  useEffect(() => { onRemovedRef.current = onRemoved; onFinishingRef.current = onFinishing })
 
   // Detach the current episode: nothing selected, nothing loaded.
   const clear = useCallback(() => {
@@ -84,6 +89,7 @@ export function usePlayer(onRemoved: (episode: Episode) => void): PlayerState {
       // Out of the player before anything async starts: play() then finds nothing
       // selected and cannot restart the file the finish route is about to delete.
       clear()
+      onFinishingRef.current(ep)
       session
         .then(() => tracker.close(duration, duration))
         .then(() => postJson(`/api/episodes/${ep.podcast.itemId}/${ep.id}/finish`, { duration }))

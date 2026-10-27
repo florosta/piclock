@@ -19,7 +19,7 @@ import VolumeSheet from './views/VolumeSheet'
 
 export default function App() {
   const episodes = useEpisodes()
-  const player = usePlayer(() => episodes.refresh())
+  const player = usePlayer(ep => episodes.settle(ep), ep => episodes.hide(ep))
   const alarms = useAlarms()
   const ha = useHA()
   const house = useHouse()
@@ -35,8 +35,8 @@ export default function App() {
 
   // When a list arrives and nothing is selected (first load, or the selected episode
   // was finished or deleted), select the default without playing it. Keyed on the
-  // list alone: picking as soon as the selection clears would pick from the list
-  // that still holds the episode just removed.
+  // list alone. The list leaves out episodes being finished or removed, so the one
+  // just let go of cannot be picked again while the server still holds it.
   useEffect(() => {
     if (player.currentEpisode) return
     const next = pickDefaultEpisode(episodes.episodes, Date.now())

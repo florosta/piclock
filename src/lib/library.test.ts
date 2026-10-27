@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   isPlayed, episodeState, unplayed, pickDefaultEpisode,
-  buildHistory, isLive, isSweepCandidate,
+  buildHistory, isLive, isSweepCandidate, hidePending, releasePending, withoutId,
 } from './library.ts'
 import type { Episode, ListenSession } from '../types.ts'
 
@@ -126,4 +126,30 @@ test('isLive and isSweepCandidate', () => {
   assert.equal(isSweepCandidate({ id: 'b', isFinished: true }, live, NOW), true)
   assert.equal(isSweepCandidate({ id: 'a', isFinished: false }, null, NOW), false)
   assert.equal(isSweepCandidate({ id: 'a', isFinished: true }, null, NOW), true)
+})
+
+test('hidePending: leaves out episodes being finished or removed', () => {
+  const list = [ep('a'), ep('b'), ep('c')]
+  assert.deepEqual(hidePending(list, new Set(['b'])).map(e => e.id), ['a', 'c'])
+  assert.deepEqual(hidePending(list, new Set()).map(e => e.id), ['a', 'b', 'c'])
+})
+
+test('releasePending: a fetched list that still holds an id keeps it hidden', () => {
+  // the picker opened while the finish was in flight
+  assert.deepEqual([...releasePending(new Set(['a']), [ep('a'), ep('b')])], ['a'])
+})
+
+test('releasePending: an id missing from the fetched list is released', () => {
+  assert.deepEqual([...releasePending(new Set(['a', 'b']), [ep('b')])], ['b'])
+})
+
+test('releasePending: the settled id is released even when the list still holds it', () => {
+  // the finish failed: the episode is still on the server and comes back
+  assert.deepEqual([...releasePending(new Set(['a', 'b']), [ep('a'), ep('b')], 'a')], ['b'])
+})
+
+test('withoutId: drops one id and leaves the input alone', () => {
+  const ids = new Set(['a', 'b'])
+  assert.deepEqual([...withoutId(ids, 'a')], ['b'])
+  assert.deepEqual([...ids], ['a', 'b'])
 })

@@ -69,3 +69,21 @@ export function isSweepCandidate(
 ): boolean {
   return ep.isFinished && !isLive(live, ep.id, now)
 }
+
+// Pending ids: episodes being finished or removed, kept out of the list until the
+// server has caught up, so nothing can select an episode that is about to go.
+export function hidePending(episodes: Episode[], pending: ReadonlySet<string>): Episode[] {
+  return episodes.filter(ep => !pending.has(ep.id))
+}
+
+// After a list lands: an id it no longer holds is gone, and the id whose call has
+// completed (settled) is released either way, so a failed finish brings its row back.
+export function releasePending(
+  pending: ReadonlySet<string>, fetched: Episode[], settled?: string,
+): ReadonlySet<string> {
+  const present = new Set(fetched.map(ep => ep.id))
+  return new Set([...pending].filter(id => present.has(id) && id !== settled))
+}
+
+export const withoutId = (ids: ReadonlySet<string>, id: string): ReadonlySet<string> =>
+  new Set([...ids].filter(other => other !== id))
