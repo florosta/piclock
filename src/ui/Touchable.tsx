@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *     seek, time steppers) without lifting your finger between steps.
  */
 
-const DRAG_SLOP = 12      // px of travel before a press is treated as a scroll
+export const DRAG_SLOP = 12  // px of travel before a press is treated as a scroll
 const REPEAT_DELAY = 450  // ms held before repeat begins
 const REPEAT_RATE = 110   // ms between repeats
 

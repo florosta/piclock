@@ -73,10 +73,15 @@ export default function App() {
             // session closes cannot re-select it. remove() releases it if the delete fails.
             // Every delete then waits for any close and save still in flight (a stop or
             // switch away from this episode a moment ago), so the delete cannot overtake them.
-            episodes.hide(ep)
-            if (ep.id === player.currentEpisode?.id) await player.unload()
-            await player.settled()
-            await episodes.remove(ep)
+            // Caught, so the picker's promise never rejects: it re-enables the row either way.
+            try {
+              episodes.hide(ep)
+              if (ep.id === player.currentEpisode?.id) await player.unload()
+              await player.settled()
+              await episodes.remove(ep)
+            } catch (e) {
+              console.error('Delete failed', e)
+            }
           }}
           onClose={() => setShowPicker(false)}
         />
