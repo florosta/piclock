@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Express } from 'express'
 import {
-  cleanupEpisode, finishEpisode, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
+  cleanupEpisode, finishEpisode, loadEpisodes, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
   type Abs, type SweepDeps,
 } from './library.ts'
 import type { Episode } from '../src/types.ts'
@@ -268,4 +268,53 @@ test('routes: a . or .. id gets 400 and no ABS call', async () => {
     }
   })
   assert.deepEqual(calls, [])
+})
+
+// One podcast library, one show, one episode carrying fields the client never reads.
+const absFixture = (url: string, sessionsStatus = 200): Response => {
+  const path = new URL(url).pathname
+  if (path === '/api/libraries') return Response.json({ libraries: [{ id: 'lib', mediaType: 'podcast' }] })
+  if (path === '/api/me') {
+    return Response.json({ mediaProgress: [{ episodeId: 'e1', currentTime: 30, isFinished: false, lastUpdate: 7 }] })
+  }
+  if (path === '/api/libraries/lib/items') return Response.json({ results: [{ id: 'item1' }] })
+  if (path === '/api/items/item1') {
+    return Response.json({
+      id: 'item1',
+      media: {
+        metadata: { title: 'Show', imageUrl: 'http://img', feedUrl: 'http://private-feed?token=x' },
+        episodes: [{
+          id: 'e1', title: 'One', duration: 600, publishedAt: 5, audioTrack: { ino: 'ino1' },
+          enclosure: { url: 'http://private-enclosure' },
+          audioFile: { metadata: { path: '/podcasts/Show/one.mp3' } },
+          description: 'long',
+        }],
+      },
+    })
+  }
+  if (path === '/api/me/listening-sessions') return Response.json({ sessions: [] }, { status: sessionsStatus })
+  throw new Error(`unexpected ${path}`)
+}
+
+test('loadEpisodes: returns exactly the Episode fields', async () => {
+  await withFetch(async url => absFixture(String(url)), async () => {
+    assert.deepEqual(await loadEpisodes(abs), [{
+      id: 'e1', title: 'One', duration: 600, publishedAt: 5,
+      startTime: 30, isFinished: false, lastUpdate: 7,
+      audioTrack: { ino: 'ino1' },
+      podcast: { title: 'Show', itemId: 'item1', coverUrl: 'http://img' },
+    }])
+  })
+})
+
+test('history: 502 when ABS answers the sessions request non-ok', async () => {
+  const { find } = stubLibrary()
+  for (const status of [401, 500]) {
+    await withFetch(async url => absFixture(String(url), status), async () => {
+      const res = stubRes()
+      await find('get', '/api/history')({}, res, () => {})
+      assert.equal(res.statusCode, 502)
+      assert.deepEqual(res.body, { ok: false })
+    })
+  }
 })

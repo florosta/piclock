@@ -61,8 +61,13 @@ export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
       }
       for (const ep of data.media.episodes) {
         const prog = progressByEpisode.get(ep.id)
+        // Exactly the Episode fields: the raw ABS episode carries enclosure URLs and file paths.
         episodes.push({
-          ...ep,
+          id: ep.id,
+          title: ep.title,
+          duration: ep.duration,
+          publishedAt: ep.publishedAt,
+          audioTrack: { ino: ep.audioTrack.ino },
           startTime: prog && !prog.isFinished ? (prog.currentTime ?? 0) : 0,
           isFinished: prog?.isFinished ?? false,
           lastUpdate: prog?.lastUpdate ?? 0,
@@ -196,6 +201,8 @@ export function registerLibrary(
         fetch(`${abs.base}/api/me/listening-sessions?itemsPerPage=500`, { headers: abs.headers() }),
         loadEpisodes(abs),
       ])
+      // A non-ok answer must not read as an empty history; the client keeps what it has.
+      if (!sessionsRes.ok) return res.status(502).json({ ok: false })
       const { sessions } = await sessionsRes.json() as { sessions?: ListenSession[] }
       const onDevice = new Set(episodes.map(ep => ep.id))
       res.json(buildHistory(sessions ?? [], onDevice))
