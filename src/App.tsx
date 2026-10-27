@@ -71,8 +71,11 @@ export default function App() {
           onDelete={async ep => {
             // Hidden before unload clears the player, so a list landing while the
             // session closes cannot re-select it. remove() releases it if the delete fails.
+            // Every delete then waits for any close and save still in flight (a stop or
+            // switch away from this episode a moment ago), so the delete cannot overtake them.
             episodes.hide(ep)
             if (ep.id === player.currentEpisode?.id) await player.unload()
+            await player.settled()
             await episodes.remove(ep)
           }}
           onClose={() => setShowPicker(false)}

@@ -17,6 +17,8 @@ export interface PlayerState {
   unload: () => Promise<void>          // stop without finishing, then select nothing;
                                        // resolves once the session close and save were tried,
                                        // including an earlier stop's still in flight
+  settled: () => Promise<void>         // resolves once every close and save already started
+                                       // (for any episode) was tried; a delete waits for it
   skip: (seconds: number) => void
   seekTo: (ratio: number) => void
   setSleepTimer: (minutes: number) => void
@@ -73,9 +75,17 @@ export function usePlayer(
   // The close and save of the latest settle that did not finish, so unload() can
   // wait for one still in flight from an earlier stop before a delete goes out.
   const lastSettleRef = useRef<Promise<void>>(Promise.resolve())
+  // The position last sent for each episode, so switching away right after a stop
+  // does not send that stop's save a second time.
+  const savedAtRef = useRef(new Map<string, number>())
   const onRemovedRef = useRef(onRemoved)
   const onFinishingRef = useRef(onFinishing)
   useEffect(() => { onRemovedRef.current = onRemoved; onFinishingRef.current = onFinishing })
+
+  const saveProgress = useCallback((ep: Episode, position: number, duration: number): Promise<void> => {
+    if (duration) savedAtRef.current.set(ep.id, position)
+    return reportProgress(ep, position, duration)
+  }, [])
 
   // Detach the current episode: nothing selected, nothing loaded.
   const clear = useCallback(() => {
@@ -111,11 +121,11 @@ export function usePlayer(
     const settled = Promise.all([
       lastSettleRef.current,
       session.then(() => tracker.close(position, duration)),
-      reportProgress(ep, position, duration),
+      saveProgress(ep, position, duration),
     ]).then(() => {})
     lastSettleRef.current = settled
     return settled
-  }, [tracker, clear])
+  }, [tracker, clear, saveProgress])
 
   // Settle the current episode at the element's position. Callers pause first.
   const settleCurrent = useCallback((mayFinish = true): Promise<void> => {
@@ -179,12 +189,12 @@ export function usePlayer(
       const el = audioRef.current
       const ep = currentEpisodeRef.current
       if (el && ep && el.duration) {
-        reportProgress(ep, el.currentTime, el.duration)
+        saveProgress(ep, el.currentTime, el.duration)
         tracker.sync(el.currentTime, el.duration)
       }
     }, 30_000)
     return () => clearInterval(id)
-  }, [playing, tracker])
+  }, [playing, tracker, saveProgress])
 
   // Load episode into audio element without playing
   const select = useCallback((episode: Episode) => {
@@ -194,11 +204,16 @@ export function usePlayer(
     if (prev && sessionRef.current) {
       // Switching away counts as a stop; reselecting the same episode never finishes it.
       settleCurrent(prev.id !== episode.id)
-    } else if (prev && el && !isPlayed(el.currentTime, el.duration)) {
+    } else if (prev && el && !isPlayed(el.currentTime, el.duration)
+      && savedAtRef.current.get(prev.id) !== el.currentTime) {
       // No session to settle (never played, or already stopped), but a position
       // scrubbed while paused is still saved. Position only, and never past the
-      // played threshold: nothing on this path may finish an episode.
-      reportProgress(prev, el.currentTime, el.duration)
+      // played threshold: nothing on this path may finish an episode. Read now,
+      // before the src is cleared; sent after the last stop's save, so ABS ends
+      // at this position, not that one.
+      const position = el.currentTime
+      const total = el.duration
+      lastSettleRef.current = lastSettleRef.current.then(() => saveProgress(prev, position, total))
     }
     if (el) el.src = ''
     startTimeRef.current = episode.startTime ?? 0
@@ -209,7 +224,7 @@ export function usePlayer(
     setSleepTimerEnds(null)
     currentEpisodeRef.current = episode
     setCurrentEpisode(episode)
-  }, [settleCurrent])
+  }, [settleCurrent, saveProgress])
 
   // Play the currently selected episode
   const play = useCallback(() => {
@@ -264,8 +279,10 @@ export function usePlayer(
 
   const cancelSleepTimer = useCallback(() => setSleepTimerEnds(null), [])
 
+  const settled = useCallback(() => lastSettleRef.current, [])
+
   return {
     audioRef, currentEpisode, playing, progress, elapsed, duration, sleepTimer,
-    select, play, stop, unload, skip, seekTo, setSleepTimer, cancelSleepTimer,
+    select, play, stop, unload, settled, skip, seekTo, setSleepTimer, cancelSleepTimer,
   }
 }
