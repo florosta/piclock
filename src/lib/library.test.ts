@@ -1,0 +1,118 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  isPlayed, episodeState, unplayed, pickDefaultEpisode,
+  buildHistory, isLive, isSweepCandidate,
+} from './library.ts'
+import type { Episode, ListenSession } from '../types.ts'
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = 1_000_000_000_000
+
+const ep = (id: string, over: Partial<Episode> = {}): Episode => ({
+  id,
+  title: id,
+  duration: 100,
+  publishedAt: 0,
+  startTime: 0,
+  isFinished: false,
+  lastUpdate: 0,
+  audioTrack: { ino: 'ino' },
+  podcast: { title: 'Show', itemId: 'item', coverUrl: '' },
+  ...over,
+})
+
+const session = (episodeId: string, over: Partial<ListenSession> = {}): ListenSession => ({
+  libraryItemId: 'item',
+  episodeId,
+  displayTitle: episodeId,
+  displayAuthor: 'Show',
+  currentTime: 10,
+  duration: 100,
+  timeListening: 10,
+  updatedAt: 1,
+  ...over,
+})
+
+test('isPlayed', () => {
+  assert.equal(isPlayed(1886.9, 1886.9), true)
+  assert.equal(isPlayed(1890, 1886.9), true)
+  assert.equal(isPlayed(97.5, 100), true)
+  assert.equal(isPlayed(97.49, 100), false)
+  assert.equal(isPlayed(5, 0), false)
+  assert.equal(isPlayed(5, NaN), false)
+  assert.equal(isPlayed(NaN, 100), false)
+  assert.equal(isPlayed(-1, 100), false)
+})
+
+test('episodeState', () => {
+  assert.equal(episodeState(ep('a', { startTime: 0 })), 'new')
+  assert.equal(episodeState(ep('a', { startTime: 30 })), 'inProgress')
+})
+
+test('unplayed drops finished and keeps order', () => {
+  const list = [ep('a'), ep('b', { isFinished: true }), ep('c')]
+  assert.deepEqual(unplayed(list).map(e => e.id), ['a', 'c'])
+})
+
+test('pickDefaultEpisode', () => {
+  const recent = ep('recent', { startTime: 5, lastUpdate: NOW - DAY, publishedAt: 50 })
+  const oldNew = ep('oldNew', { publishedAt: 10 })
+  assert.equal(pickDefaultEpisode([oldNew, recent], NOW)?.id, 'recent')
+
+  const stale = ep('stale', { startTime: 5, lastUpdate: NOW - 8 * DAY, publishedAt: 50 })
+  assert.equal(pickDefaultEpisode([stale, ep('n1', { publishedAt: 20 }), oldNew], NOW)?.id, 'oldNew')
+
+  assert.equal(
+    pickDefaultEpisode([ep('x', { publishedAt: 30 }), ep('y', { publishedAt: 20 })], NOW)?.id,
+    'y',
+  )
+
+  const old1 = ep('old1', { startTime: 5, lastUpdate: NOW - 9 * DAY, publishedAt: 10 })
+  const old2 = ep('old2', { startTime: 5, lastUpdate: NOW - 10 * DAY, publishedAt: 90 })
+  assert.equal(pickDefaultEpisode([old1, old2], NOW)?.id, 'old2')
+
+  assert.equal(pickDefaultEpisode([], NOW), null)
+})
+
+test('buildHistory', () => {
+  const none = new Set<string>()
+  assert.deepEqual(buildHistory([], none), [])
+
+  const merged = buildHistory([
+    session('a', { currentTime: 20, updatedAt: 5 }),
+    session('a', { currentTime: 40, updatedAt: 9 }),
+  ], none)
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].outcome, 'stopped')
+  assert.equal(merged[0].fraction, 0.4)
+  assert.equal(merged[0].listenedAt, 9)
+
+  const played = buildHistory([
+    session('a', { currentTime: 98 }),
+    session('a', { currentTime: 10 }),
+  ], none)
+  assert.equal(played[0].outcome, 'played')
+
+  const device = buildHistory([session('a'), session('b')], new Set(['a']))
+  assert.deepEqual(device.map(h => h.episodeId), ['b'])
+
+  const many = Array.from({ length: 60 }, (_, i) => session(`e${i}`, { updatedAt: i }))
+  const out = buildHistory(many, none)
+  assert.equal(out.length, 50)
+  assert.equal(out[0].episodeId, 'e59')
+})
+
+test('isLive and isSweepCandidate', () => {
+  const live = { episodeId: 'a', lastSync: NOW - 90_000 }
+  assert.equal(isLive(live, 'a', NOW), true)
+  assert.equal(isLive(live, 'a', NOW + 1), false)
+  assert.equal(isLive(live, 'b', NOW), false)
+  assert.equal(isLive(null, 'a', NOW), false)
+
+  assert.equal(isSweepCandidate({ id: 'a', isFinished: true }, live, NOW), false)
+  assert.equal(isSweepCandidate({ id: 'a', isFinished: true }, live, NOW + 1), true)
+  assert.equal(isSweepCandidate({ id: 'b', isFinished: true }, live, NOW), true)
+  assert.equal(isSweepCandidate({ id: 'a', isFinished: false }, null, NOW), false)
+  assert.equal(isSweepCandidate({ id: 'a', isFinished: true }, null, NOW), true)
+})

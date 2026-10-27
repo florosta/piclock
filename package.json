@@ -9,7 +9,8 @@
     "start": "node dist/server/index.js",
     "deploy": "./deploy.sh",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"server/**/*.test.ts\""
   },
   "dependencies": {
     "dotenv": "^17.4.2",
