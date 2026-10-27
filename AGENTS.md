@@ -10,11 +10,14 @@ src/
     ha.ts              — typed HA entity list (id, label, section, type, format)
                          add/remove entities here; nothing else needs to change
     library.ts         — library constants: PLAYED_THRESHOLD (0.975), LIVE_SESSION_MS,
-                         HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS;
-                         shared by client and server
+                         HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
+                         (closes a swiped-open row), TRACKER_TIMEOUT_MS,
+                         SAVE_TIMEOUT_MS; shared by client and server
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates (+ library.test.ts)
+    swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
+                         snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
   hooks/
     usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
@@ -46,7 +49,8 @@ src/
                          alarm/house buttons. Entities in the line above the clock
                          are whatever config/ha.ts marks `clock: true`
     EpisodePicker.tsx  — bottom-sheet episode list: unplayed episodes, new marks,
-                         Show all (history), two-tap delete (disarms after 4s)
+                         "All" toggle in the title bar (history), swipe a row
+                         left to reveal Delete (closes after 4s)
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
@@ -104,6 +108,7 @@ and where each fix lives:
 | Page rubber-bands behind a sheet | `overscroll-behavior: none` / `contain` on `.scroll` |
 | Volume needs eight separate presses | hold-to-repeat (`repeat` prop on `Touchable`) |
 | `<input type="time">` opens a cursor-sized picker | −/+ steppers in `AlarmManager` |
+| Swiping a row sideways scrolls or selects it | `SwipeRow` in `EpisodePicker`: window listeners, sideways past 12px only, `touch-action: pan-y` |
 | Lists will not scroll when the panel is presented as a mouse | `ui/Scroller` drags the container itself for non-touch pointers |
 
 If scrolling ever breaks again, first check what the panel reports:

@@ -114,7 +114,8 @@ about 77 MB each), and the feed auto-downloads up to 3 new episodes an hour.
 
 ## Anti-goals (a failure even if it technically works)
 
-- Deleting an episode by accident. No swipe, no single-tap delete.
+- Deleting an episode by accident. No single-tap delete: a swipe reveals Delete,
+  and only a tap on it deletes.
 - Deleting a file while it is playing. Cleanup runs only after playback has
   stopped.
 - Losing the listening history: the session must be synced to the final position
@@ -172,8 +173,9 @@ From the repo's `CLAUDE.md`; follow them exactly.
   built by grouping `/api/me/listening-sessions` by library item and episode,
   and leaving out any episode still on the device. The default view lists the
   first two; "Show all" lists all four.
-- **"Show all" toggle.** Off each time the picker opens (component state, not
-  stored). Rows are one list in either case.
+- **"Show all" toggle.** In the sheet's title bar (an on/off icon and "All").
+  Off each time the picker opens (component state, not stored). Rows are one
+  list in either case.
 - **Threshold.** One constant for 97.5%, used wherever the clock decides an
   episode is done, replacing the literal `0.99` in `usePlayer.reportProgress`.
   The periodic sync during playback sends position only and never finishes an
@@ -217,8 +219,10 @@ From the repo's `CLAUDE.md`; follow them exactly.
 - **Delete interaction.** One delete control on every on-device row, including
   the currently selected episode. Deleting the selected one stops playback,
   syncs and closes its session and clears the audio source first, then selects
-  the next episode by the default-selection rule below, without playing it. Two
-  taps: first tap shows a confirm on the row, second tap deletes. Server
+  the next episode by the default-selection rule below, without playing it.
+  Swiping the row left reveals a Delete button behind it; one tap on that
+  deletes (Flo's ruling, wave 2: the swipe is the deliberate step). One row open
+  at a time; it closes on a press elsewhere, a swipe back, or after 4 s. Server
   endpoint proxies ABS, as `abs-progress` does; after a delete, the list
   refreshes.
 - **Picker rows.** New: a dot. In progress: the existing progress bar. Played
@@ -268,7 +272,7 @@ fails, stop and bring it back to Flo: the history design depends on both.
 
 ## Left to the builder
 
-- Exact visual treatment of the four states and the confirm, within the tokens
+- Exact visual treatment of the four states and the revealed Delete, within the tokens
   and the no-stroke rule. Add tokens, and icons, if needed.
 - How cleanup notices finished episodes (see above).
 - How session endpoints are exposed by the server, and whether
