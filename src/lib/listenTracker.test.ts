@@ -69,3 +69,141 @@ test('open with ok: false leaves sync a no-op', async () => {
   await tracker.sync(1, 2)
   assert.equal(calls.length, 1)
 })
+
+const deferred = () => {
+  let resolve!: () => void
+  const promise = new Promise<void>(r => { resolve = r })
+  return { promise, resolve }
+}
+
+test('close reports the seconds listened since the last report', async () => {
+  const { calls, tracker, advance } = setup()
+  await tracker.open('item', 'ep')
+  advance(12_000)
+  await tracker.close(40, 600)
+  assert.deepEqual(calls[1], {
+    path: '/api/listen/close',
+    body: { sessionId: 's1', currentTime: 40, duration: 600, timeListened: 12 },
+  })
+})
+
+test('consecutive syncs each report only their own seconds', async () => {
+  const { calls, tracker, advance } = setup()
+  await tracker.open('item', 'ep')
+  advance(10_000)
+  await tracker.sync(10, 600)
+  advance(5_000)
+  await tracker.sync(15, 600)
+  assert.deepEqual(calls.slice(1).map(c => c.body.timeListened), [10, 5])
+})
+
+test('a post that throws synchronously never makes a method reject', async () => {
+  const tracker = createListenTracker(() => { throw new Error('sync throw') })
+  await tracker.open('item', 'ep')
+  await tracker.sync(1, 2)
+  await tracker.close(1, 2)
+})
+
+test('a sync after close posts nothing', async () => {
+  const { calls, tracker } = setup()
+  await tracker.open('item', 'ep')
+  await tracker.close(1, 2)
+  await tracker.sync(1, 2)
+  assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/close'])
+})
+
+test('an open answer without a sessionId leaves sync and close no-ops', async () => {
+  const { calls, tracker } = setup({ ok: true, json: async () => ({}) })
+  await tracker.open('item', 'ep')
+  await tracker.sync(1, 2)
+  await tracker.close(1, 2)
+  assert.equal(calls.length, 1)
+})
+
+test('a failed sync keeps its seconds for the next report', async () => {
+  let t = 0
+  const calls: Call[] = []
+  let failNext = false
+  const tracker = createListenTracker(async (path, body) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') return { ok: true, json: async () => ({ sessionId: 's1' }) }
+    if (failNext) { failNext = false; return { ok: false, json: async () => ({}) } }
+    return { ok: true, json: async () => ({}) }
+  }, () => t)
+  await tracker.open('item', 'ep')
+  t += 10_000
+  failNext = true
+  await tracker.sync(10, 600)
+  t += 5_000
+  await tracker.sync(15, 600)
+  assert.deepEqual(calls.slice(1).map(c => c.body.timeListened), [10, 15])
+})
+
+test('a throwing sync keeps its seconds for the next report', async () => {
+  let t = 0
+  const calls: Call[] = []
+  let failNext = false
+  const tracker = createListenTracker(async (path, body) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') return { ok: true, json: async () => ({ sessionId: 's1' }) }
+    if (failNext) { failNext = false; throw new Error('down') }
+    return { ok: true, json: async () => ({}) }
+  }, () => t)
+  await tracker.open('item', 'ep')
+  t += 10_000
+  failNext = true
+  await tracker.sync(10, 600)
+  t += 5_000
+  await tracker.close(15, 600)
+  assert.deepEqual(calls.slice(1).map(c => c.body.timeListened), [10, 15])
+})
+
+test('a close called while open is in flight closes that session once it opens', async () => {
+  const opening = deferred()
+  const calls: Call[] = []
+  const tracker = createListenTracker(async (path, body) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') {
+      await opening.promise
+      return { ok: true, json: async () => ({ sessionId: 's1' }) }
+    }
+    return { ok: true, json: async () => ({}) }
+  }, () => 0)
+  const opened = tracker.open('item', 'ep')
+  const closed = tracker.close(5, 600)
+  opening.resolve()
+  await Promise.all([opened, closed])
+  assert.deepEqual(calls.map(c => [c.path, c.body.sessionId]), [
+    ['/api/listen/open', undefined],
+    ['/api/listen/close', 's1'],
+  ])
+})
+
+test('an open called while a close is in flight waits for it', async () => {
+  const closing = deferred()
+  const calls: Call[] = []
+  let opens = 0
+  const tracker = createListenTracker(async (path, body) => {
+    calls.push({ path, body })
+    if (path === '/api/listen/open') {
+      opens += 1
+      return { ok: true, json: async () => ({ sessionId: `s${opens}` }) }
+    }
+    if (path === '/api/listen/close') await closing.promise
+    return { ok: true, json: async () => ({}) }
+  }, () => 0)
+  await tracker.open('item', 'a')
+  const closed = tracker.close(5, 600)
+  const reopened = tracker.open('item', 'b')
+  await new Promise(r => setTimeout(r, 0))
+  assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/close'])
+  closing.resolve()
+  await Promise.all([closed, reopened])
+  await tracker.sync(6, 600)
+  assert.deepEqual(calls.map(c => [c.path, c.body.sessionId]), [
+    ['/api/listen/open', undefined],
+    ['/api/listen/close', 's1'],
+    ['/api/listen/open', undefined],
+    ['/api/listen/sync', 's2'],
+  ])
+})
