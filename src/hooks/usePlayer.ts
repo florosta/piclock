@@ -15,27 +15,28 @@ export interface PlayerState {
   play: () => void                     // play current episode
   stop: () => void                     // pause
   unload: () => Promise<void>          // stop without finishing, then select nothing;
-                                       // resolves once the session close and save were tried
+                                       // resolves once the session close and save were tried,
+                                       // including an earlier stop's still in flight
   skip: (seconds: number) => void
   seekTo: (ratio: number) => void
   setSleepTimer: (minutes: number) => void
   cancelSleepTimer: () => void
 }
 
-const postJson = (path: string, body: unknown) =>
+const sendJson = (method: 'POST' | 'PATCH', path: string, body: unknown) =>
   fetch(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
 
+const postJson = (path: string, body: unknown) => sendJson('POST', path, body)
+
 function reportProgress(ep: Episode, currentTime: number, duration: number): Promise<void> {
   if (!duration) return Promise.resolve()
   // Position only: an episode is finished solely by settle(), via the finish route.
-  return fetch(`/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ currentTime, duration, progress: currentTime / duration }),
+  return sendJson('PATCH', `/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
+    currentTime, duration, progress: currentTime / duration,
   }).then(() => {}, () => {})
 }
 
@@ -63,6 +64,9 @@ export function usePlayer(
   // The listening session opened by play(), or null once settle() has run.
   // Holding the open() promise lets close() wait for a session still opening.
   const sessionRef = useRef<Promise<void> | null>(null)
+  // The close and save of the latest settle that did not finish, so unload() can
+  // wait for one still in flight from an earlier stop before a delete goes out.
+  const lastSettleRef = useRef<Promise<void>>(Promise.resolve())
   const onRemovedRef = useRef(onRemoved)
   const onFinishingRef = useRef(onFinishing)
   useEffect(() => { onRemovedRef.current = onRemoved; onFinishingRef.current = onFinishing })
@@ -80,10 +84,11 @@ export function usePlayer(
 
   // Runs once per play(), after the audio is paused, whichever way playback stopped.
   // Past the played threshold this finishes the episode, and the server deletes its file.
-  // Otherwise the returned promise resolves once the session close and save were tried.
+  // Otherwise the returned promise resolves once the session close and save were tried,
+  // this one's and any earlier one's still in flight.
   const settle = useCallback((ep: Episode, position: number, duration: number, mayFinish = true): Promise<void> => {
     const session = sessionRef.current
-    if (!session) return Promise.resolve()
+    if (!session) return lastSettleRef.current
     sessionRef.current = null
     if (mayFinish && isPlayed(position, duration)) {
       // Out of the player before anything async starts: play() then finds nothing
@@ -97,17 +102,20 @@ export function usePlayer(
         .then(() => onRemovedRef.current(ep))
       return Promise.resolve()
     }
-    return Promise.all([
+    const settled = Promise.all([
+      lastSettleRef.current,
       session.then(() => tracker.close(position, duration)),
       reportProgress(ep, position, duration),
     ]).then(() => {})
+    lastSettleRef.current = settled
+    return settled
   }, [tracker, clear])
 
   // Settle the current episode at the element's position. Callers pause first.
   const settleCurrent = useCallback((mayFinish = true): Promise<void> => {
     const el = audioRef.current
     const ep = currentEpisodeRef.current
-    return el && ep ? settle(ep, el.currentTime, el.duration, mayFinish) : Promise.resolve()
+    return el && ep ? settle(ep, el.currentTime, el.duration, mayFinish) : lastSettleRef.current
   }, [settle])
 
   // Attach audio event listeners once
@@ -177,8 +185,15 @@ export function usePlayer(
     const el = audioRef.current
     const prev = currentEpisodeRef.current
     el?.pause()
-    // Switching away counts as a stop; reselecting the same episode never finishes it.
-    if (prev) settleCurrent(prev.id !== episode.id)
+    if (prev && sessionRef.current) {
+      // Switching away counts as a stop; reselecting the same episode never finishes it.
+      settleCurrent(prev.id !== episode.id)
+    } else if (prev && el && !isPlayed(el.currentTime, el.duration)) {
+      // No session to settle (never played, or already stopped), but a position
+      // scrubbed while paused is still saved. Position only, and never past the
+      // played threshold: nothing on this path may finish an episode.
+      reportProgress(prev, el.currentTime, el.duration)
+    }
     if (el) el.src = ''
     startTimeRef.current = episode.startTime ?? 0
     setPlaying(false)
