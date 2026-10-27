@@ -28,8 +28,6 @@ interface Props {
   onClose: () => void
 }
 
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
-
 export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSelect, onDelete, onClose }: Props) {
   const { episodes: list, history, loading, error } = episodes
   const [showAll, setShowAll] = useState(false)
@@ -131,7 +129,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
 
           {/* Played history has no file: a quiet record, not a control. */}
           {shownHistory.map(h => {
-            const fraction = clamp01(h.fraction)
+            const fraction = h.fraction   // buildHistory keeps it within 0..1
             return (
               <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.historyRow}>
                 <div style={s.info}>
@@ -148,6 +146,14 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
       </Scroller>
     </Sheet>
   )
+}
+
+// A row's meta line. The history row is already quiet at the row, so its meta
+// line takes this as it is; an on-device row's adds its own opacity.
+const meta: React.CSSProperties = {
+  fontSize: 'var(--t-xs)',
+  marginTop: 'var(--s-1)',
+  textAlign: 'left',
 }
 
 const s: Record<string, React.CSSProperties> = {
@@ -181,12 +187,7 @@ const s: Record<string, React.CSSProperties> = {
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
     textAlign: 'left',
   },
-  epMeta: {
-    fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
-    marginTop: 'var(--s-1)',
-    textAlign: 'left',
-  },
+  epMeta: { ...meta, opacity: 'var(--o-tertiary)' },
   mark: {
     width: 'var(--t-lg)', fontSize: 'var(--t-lg)', flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -209,12 +210,7 @@ const s: Record<string, React.CSSProperties> = {
     background: 'var(--surface-raised)',
     opacity: 'var(--o-tertiary)',
   },
-  // epMeta without its opacity: the history row is already quiet, once
-  historyMeta: {
-    fontSize: 'var(--t-xs)',
-    marginTop: 'var(--s-1)',
-    textAlign: 'left',
-  },
+  historyMeta: meta,
   historyMark: {
     fontSize: 'var(--t-md)', flexShrink: 0,
     display: 'flex', alignItems: 'center',
