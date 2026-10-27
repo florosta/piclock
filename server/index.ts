@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { spawn, execSync } from 'child_process'
 import { randomUUID } from 'crypto'
+import { loadEpisodes, registerLibrary } from './library.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -373,48 +374,15 @@ function absHeaders(extra: Record<string, string> = {}) {
   return { Authorization: `Bearer ${TOKEN}`, ...extra }
 }
 
+const abs = { base: ABS, headers: absHeaders }
+registerLibrary(app, abs)
+
 app.get('/api/episodes', async (_req, res) => {
-  // Fetch user progress and libraries in parallel
-  const [libRes, meRes] = await Promise.all([
-    fetch(`${ABS}/api/libraries`, { headers: absHeaders() }),
-    fetch(`${ABS}/api/me`, { headers: absHeaders() }),
-  ])
-  const { libraries } = await libRes.json() as { libraries: { id: string; mediaType: string }[] }
-  const me = await meRes.json() as { mediaProgress?: { episodeId?: string; currentTime: number; isFinished: boolean }[] }
-
-  // episodeId → { currentTime, isFinished }
-  const progressByEpisode = new Map(
-    (me.mediaProgress ?? [])
-      .filter(p => p.episodeId)
-      .map(p => [p.episodeId!, { currentTime: p.currentTime, isFinished: p.isFinished }])
-  )
-
-  const episodes: unknown[] = []
-  for (const lib of libraries.filter(l => l.mediaType === 'podcast')) {
-    const itemsRes = await fetch(`${ABS}/api/libraries/${lib.id}/items`, { headers: absHeaders() })
-    const { results } = await itemsRes.json() as { results: { id: string }[] }
-
-    for (const item of results) {
-      const detail = await fetch(`${ABS}/api/items/${item.id}?expanded=1`, { headers: absHeaders() })
-      const data = await detail.json() as {
-        id: string
-        media: {
-          metadata: { title: string; imageUrl: string }
-          episodes: { id: string; title: string; duration: number; publishedAt: number; audioTrack: { ino: string } }[]
-        }
-      }
-      for (const ep of data.media.episodes) {
-        const prog = progressByEpisode.get(ep.id)
-        episodes.push({
-          ...ep,
-          startTime: prog && !prog.isFinished ? (prog.currentTime ?? 0) : 0,
-          podcast: { title: data.media.metadata.title, itemId: data.id, coverUrl: data.media.metadata.imageUrl },
-        })
-      }
-    }
+  try {
+    res.json(await loadEpisodes(abs))
+  } catch {
+    res.status(502).json({ ok: false })
   }
-  episodes.sort((a: any, b: any) => b.publishedAt - a.publishedAt)
-  res.json(episodes)
 })
 
 app.patch('/api/abs-progress/:itemId/:episodeId', async (req, res) => {
