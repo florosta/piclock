@@ -168,5 +168,5 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
-npm run deploy  # build → rsync → restart Pi server → reload Chromium
+npm run deploy -- <pi-ip>  # build → rsync → restart Pi server → reload Chromium
 ```

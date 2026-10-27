@@ -1,7 +1,11 @@
 #!/bin/sh
 set -e
 
-PI=florence@192.168.4.161
+if [ -z "$1" ]; then
+  echo "usage: deploy.sh <pi-ip>" >&2
+  exit 1
+fi
+PI=florence@$1
 
 echo "→ building..."
 npm run build

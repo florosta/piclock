@@ -63,10 +63,10 @@ npm run dev   # Vite :5173 + Express :3000
 ### Deploy to Pi
 
 ```sh
-npm run deploy
+npm run deploy -- <pi-ip>
 ```
 
-Builds, rsyncs to the Pi, restarts the server, reloads Chromium. Target hardcoded as `florence@192.168.4.161` in `deploy.sh`.
+Builds, rsyncs to the Pi, restarts the server, reloads Chromium. The Pi's address is a required argument, as it changes with DHCP leases.
 
 ## Alarm system
 
