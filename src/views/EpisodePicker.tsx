@@ -4,7 +4,9 @@ import { CONFIRM_TIMEOUT_MS } from '../config/library'
 import { buildPodcastRows, episodeState, withoutId } from '../lib/library'
 import { snapsOpen, swipeAxis, swipeOffset, type SwipeAxis } from '../lib/swipe'
 import type { Episode, HistoryEntry } from '../types'
+import Cover from '../ui/Cover'
 import Icon from '../ui/Icon'
+import ListStatus from '../ui/ListStatus'
 import Sheet from '../ui/Sheet'
 import { meta, s as sheet } from '../ui/styles'
 import Scroller from '../ui/Scroller'
@@ -58,6 +60,9 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
   // A show the clock no longer knows of (its last episode just went, and the
   // library list never loaded) falls back to the podcast list.
   const podcast = rows.find(row => row.itemId === podcastId)
+  // And forgets it, so a show that comes back on a later refresh cannot pull the
+  // view back to its episodes under a finger already on the podcast list.
+  if (podcastId !== null && !podcast) setPodcastId(null)
 
   if (!podcast) {
     return (
@@ -167,17 +172,17 @@ function EpisodeList({ list, history, showAll, loading, error, currentEpisode, e
     onDelete(ep).then(release, release)
   }
 
-  const empty = list.length === 0 && history.length === 0 && !loading && !error
-
   return (
     <Scroller style={sheet.list}>
       {/* Rows are separated by the gap between raised fills, not by rules. */}
       <div style={sheet.rows}>
-        {loading && <div style={sheet.status}>Loading…</div>}
-        {error && <div style={sheet.status}>{error}</div>}
-        {empty && (
-          <div style={sheet.status}>{showAll ? 'No episodes yet' : 'Nothing on the device'}</div>
-        )}
+        <ListStatus
+          loading={loading}
+          error={error}
+          empty={list.length === 0 && history.length === 0
+            ? (showAll ? 'No episodes yet' : 'Nothing on the device')
+            : null}
+        />
 
         {list.map((ep: Episode) => {
           const current = currentEpisode?.id === ep.id
@@ -213,13 +218,7 @@ function EpisodeList({ list, history, showAll, loading, error, currentEpisode, e
                 active={current}
                 style={sheet.row}
               >
-                <img
-                  style={sheet.cover}
-                  src={ep.podcast.coverUrl}
-                  alt=""
-                  draggable={false}
-                  onError={e => { (e.target as HTMLImageElement).style.visibility = 'hidden' }}
-                />
+                <Cover src={ep.podcast.coverUrl} />
                 <div style={sheet.info}>
                   <div style={sheet.epTitle}>{ep.title}</div>
                   <div style={sheet.epMeta}>
@@ -228,8 +227,8 @@ function EpisodeList({ list, history, showAll, loading, error, currentEpisode, e
                       : formatDuration(ep.duration)}
                   </div>
                   {started && (
-                    <div style={s.epProgress}>
-                      <div style={{ ...s.epProgressFill, width: `${epProgress * 100}%` }} />
+                    <div style={sheet.epProgress}>
+                      <div style={{ ...sheet.epProgressFill, width: `${epProgress * 100}%` }} />
                     </div>
                   )}
                 </div>
@@ -413,16 +412,5 @@ const s: Record<string, React.CSSProperties> = {
   historyMark: {
     fontSize: 'var(--t-md)', flexShrink: 0,
     display: 'flex', alignItems: 'center',
-  },
-  epProgress: {
-    marginTop: 'var(--s-1)',
-    height: '0.3vw',
-    background: 'var(--surface)',
-    borderRadius: '999px',
-    overflow: 'hidden',
-  },
-  epProgressFill: {
-    height: '100%',
-    background: 'var(--amber-dim)',
   },
 }

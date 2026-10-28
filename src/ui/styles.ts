@@ -114,4 +114,16 @@ export const s: Record<string, React.CSSProperties> = {
     width: 'var(--t-lg)', fontSize: 'var(--t-lg)', flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
+  // The in-progress mark under a row's meta line: an episode's, or a show's.
+  epProgress: {
+    marginTop: 'var(--s-1)',
+    height: '0.3vw',
+    background: 'var(--surface)',
+    borderRadius: '999px',
+    overflow: 'hidden',
+  },
+  epProgressFill: {
+    height: '100%',
+    background: 'var(--amber-dim)',
+  },
 }
