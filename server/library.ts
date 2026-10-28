@@ -1,7 +1,7 @@
 import type { Express } from 'express'
 import { SWEEP_MS, LIVE_SESSION_MS } from '../src/config/library.ts'
 import { buildHistory, isLive, isSweepCandidate } from '../src/lib/library.ts'
-import type { Episode, ListenSession, LiveSession } from '../src/types.ts'
+import type { Episode, ListenSession, LiveSession, PodcastSummary } from '../src/types.ts'
 
 export type Abs = {
   base: string
@@ -90,6 +90,31 @@ export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
   }
   episodes.sort((a, b) => b.publishedAt - a.publishedAt)
   return episodes
+}
+
+// Every show in the podcast libraries, from the two list endpoints only: an item in
+// the list already carries its title and cover. An item also carries the private
+// feed URL and its token, so exactly three fields are picked and nothing else is
+// passed on.
+export async function loadPodcasts(abs: Abs): Promise<PodcastSummary[]> {
+  const { libraries } = await getJson<{ libraries: { id: unknown; mediaType: string }[] }>(abs, '/api/libraries')
+  const podcasts: PodcastSummary[] = []
+  for (const lib of libraries.filter(l => l.mediaType === 'podcast')) {
+    if (!isSafeId(lib.id)) continue
+    const { results } = await getJson<{
+      results: { id?: unknown; media?: { metadata?: { title?: unknown; imageUrl?: unknown } } }[]
+    }>(abs, `/api/libraries/${seg(lib.id)}/items`)
+    for (const item of results) {
+      if (typeof item.id !== 'string') continue
+      const { title, imageUrl } = item.media?.metadata ?? {}
+      podcasts.push({
+        itemId: item.id,
+        title: typeof title === 'string' ? title : '',
+        coverUrl: typeof imageUrl === 'string' ? imageUrl : '',
+      })
+    }
+  }
+  return podcasts
 }
 
 // ABS answers a hard delete with the whole podcast item, which includes the
@@ -221,6 +246,15 @@ export function registerLibrary(
       ])
       const onDevice = new Set(episodes.map(ep => ep.id))
       res.json(buildHistory(sessions ?? [], onDevice))
+    } catch {
+      res.status(502).json({ ok: false })
+    }
+  })
+
+  // A failed ABS answer is a 502, never an empty list: the client keeps what it has.
+  app.get('/api/podcasts', async (_req, res) => {
+    try {
+      res.json(await loadPodcasts(abs))
     } catch {
       res.status(502).json({ ok: false })
     }

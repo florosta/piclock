@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Express } from 'express'
 import {
-  cleanupEpisode, finishEpisode, getJson, loadEpisodes, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
+  cleanupEpisode, finishEpisode, getJson, loadEpisodes, loadPodcasts, sessionUrl, runSweepPass, registerLibrary, seg, isSafeId,
   type Abs, type SweepDeps,
 } from './library.ts'
 import type { Episode } from '../src/types.ts'
@@ -382,5 +382,91 @@ test('getJson: an ok answer that is not JSON throws with its status and none of 
       assert.doesNotMatch(err.message, /html|token|secret/)
       return true
     })
+  })
+})
+
+// ── GET /api/podcasts ────────────────────────────────────────────────────
+// Two libraries (one of them not podcasts), two shows. The list endpoint's items
+// carry what ABS's minified items do, private feed URL included.
+const podcastsFixture = (url: string, fail?: string): Response => {
+  const path = new URL(url).pathname
+  if (path === fail) return Response.json({ feedUrl: 'http://private-feed?token=x' }, { status: 500 })
+  if (path === '/api/libraries') {
+    return Response.json({ libraries: [
+      { id: 'books', mediaType: 'book' },
+      { id: 'lib', mediaType: 'podcast' },
+    ] })
+  }
+  if (path === '/api/libraries/lib/items') {
+    return Response.json({ results: [
+      { id: 'item1', media: { metadata: { title: 'Show', imageUrl: 'http://img', feedUrl: 'http://private-feed?token=x' } } },
+      { id: 'item2', media: { metadata: { title: 'Other' } } },
+    ] })
+  }
+  throw new Error(`unexpected ${path}`)
+}
+
+test('loadPodcasts: every show, exactly the PodcastSummary fields, from the list endpoints only', async () => {
+  const seen: string[] = []
+  await withFetch(async url => { seen.push(String(url)); return podcastsFixture(String(url)) }, async () => {
+    assert.deepEqual(await loadPodcasts(abs), [
+      { itemId: 'item1', title: 'Show', coverUrl: 'http://img' },
+      { itemId: 'item2', title: 'Other', coverUrl: '' },
+    ])
+  })
+  assert.deepEqual(seen, ['http://abs.test/api/libraries', 'http://abs.test/api/libraries/lib/items'])
+})
+
+test('podcasts route: answers the summaries and nothing of the ABS items', async () => {
+  const { find } = stubLibrary()
+  await withFetch(async url => podcastsFixture(String(url)), async () => {
+    const res = stubRes()
+    await find('get', '/api/podcasts')({}, res, () => {})
+    assert.equal(res.statusCode, 200)
+    assert.equal(JSON.stringify(res.body).includes('token'), false)
+    assert.deepEqual(res.body, [
+      { itemId: 'item1', title: 'Show', coverUrl: 'http://img' },
+      { itemId: 'item2', title: 'Other', coverUrl: '' },
+    ])
+  })
+})
+
+test('podcasts route: 502 with none of the body when either ABS list fails', async () => {
+  const { find } = stubLibrary()
+  for (const fail of ['/api/libraries', '/api/libraries/lib/items']) {
+    await withFetch(async url => podcastsFixture(String(url), fail), async () => {
+      const res = stubRes()
+      await find('get', '/api/podcasts')({}, res, () => {})
+      assert.equal(res.statusCode, 502, fail)
+      assert.deepEqual(res.body, { ok: false })
+    })
+  }
+})
+
+test('loadPodcasts: a library id is one encoded segment, and . or .. is never requested', async () => {
+  const seen: string[] = []
+  await withFetch(async url => {
+    const path = new URL(String(url)).pathname
+    seen.push(path)
+    if (path === '/api/libraries') {
+      return Response.json({ libraries: [
+        { id: '..', mediaType: 'podcast' },
+        { id: 'a/../b', mediaType: 'podcast' },
+      ] })
+    }
+    return Response.json({ results: [{ id: 'i', media: { metadata: { title: 'T', imageUrl: 'u' } } }] })
+  }, async () => {
+    assert.deepEqual(await loadPodcasts(abs), [{ itemId: 'i', title: 'T', coverUrl: 'u' }])
+  })
+  assert.deepEqual(seen, ['/api/libraries', '/api/libraries/a%2F..%2Fb/items'])
+})
+
+test('loadPodcasts: an item without a string id is left out', async () => {
+  await withFetch(async url => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/libraries') return Response.json({ libraries: [{ id: 'lib', mediaType: 'podcast' }] })
+    return Response.json({ results: [{ media: { metadata: { title: 'No id' } } }, { id: 'ok' }] })
+  }, async () => {
+    assert.deepEqual(await loadPodcasts(abs), [{ itemId: 'ok', title: '', coverUrl: '' }])
   })
 })
