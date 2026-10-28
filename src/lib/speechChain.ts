@@ -1,4 +1,4 @@
-import { HIGH_PASS_HZ, LEVELLER, LIMITER, MAKEUP_GAIN, type CompressorSettings } from '../config/audio'
+import { HIGH_PASS_HZ, HIGH_PASS_Q_DB, LEVELLER, LIMITER, MAKEUP_GAIN, type CompressorSettings } from '../config/audio'
 
 /**
  * The speech chain: high-pass -> leveller -> makeup gain -> limiter, between a
@@ -30,6 +30,7 @@ export function createSpeechChain(ctx: AudioContext, source: AudioNode): SpeechC
   const highPass = ctx.createBiquadFilter()
   highPass.type = 'highpass'
   highPass.frequency.value = HIGH_PASS_HZ
+  highPass.Q.value = HIGH_PASS_Q_DB
   const leveller = compressor(ctx, LEVELLER)
   const makeup = ctx.createGain()
   makeup.gain.value = MAKEUP_GAIN
@@ -55,3 +56,4 @@ export function createSpeechChain(ctx: AudioContext, source: AudioNode): SpeechC
 
   return { input: highPass, output, setEnabled }
 }
+

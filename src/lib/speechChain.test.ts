@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSpeechChain } from './speechChain.ts'
-import { HIGH_PASS_HZ, LEVELLER, LIMITER, MAKEUP_GAIN } from '../config/audio.ts'
+import { HIGH_PASS_HZ, HIGH_PASS_Q_DB, LEVELLER, LIMITER, MAKEUP_GAIN } from '../config/audio.ts'
 
 // A stand-in AudioContext: just enough of each node to record what the chain
 // sets and wires, with no browser behind it.
@@ -71,6 +71,7 @@ test('createSpeechChain sets every parameter from config/audio', () => {
   const [, highPass, leveller, makeup, limiter, output] = path(stub) as StubNode[]
   assert.equal(highPass.type, 'highpass')
   assert.equal(value(highPass, 'frequency'), HIGH_PASS_HZ)
+  assert.equal(value(highPass, 'Q'), HIGH_PASS_Q_DB)
   for (const [node, settings] of [[leveller, LEVELLER], [limiter, LIMITER]] as const) {
     assert.equal(value(node, 'threshold'), settings.thresholdDb)
     assert.equal(value(node, 'knee'), settings.kneeDb)

@@ -5,9 +5,11 @@
  * runs: high-pass -> leveller -> makeup gain -> limiter. The alarm (mpv on the
  * server) never passes through it.
  *
- * Chromium's DynamicsCompressorNode adds its own automatic makeup gain on top of
- * MAKEUP_GAIN, growing with how hard the threshold and ratio squeeze, so the
- * processed sound comes out louder than the bypass by more than MAKEUP_GAIN alone.
+ * Chromium's DynamicsCompressorNode adds its own automatic makeup gain, growing
+ * with how hard the threshold and ratio squeeze (measured: about +15 dB over the
+ * bypass with no trim). MAKEUP_GAIN is the trim that cancels it, so levelling on
+ * and off play speech at the same level. Change LEVELLER or LIMITER and the trim
+ * that matches moves too.
  */
 
 export interface CompressorSettings {
@@ -21,6 +23,10 @@ export interface CompressorSettings {
 // Below this the high-pass cuts: rumble, handling noise and boom, not voice.
 export const HIGH_PASS_HZ = 90
 
+// The high-pass's resonance. Web Audio gives a highpass's Q in dB: -3.01 dB is
+// Butterworth (Q 0.707), the flattest response with no bump above the cutoff.
+export const HIGH_PASS_Q_DB = -3.01
+
 // The leveller: pulls loud moments (music beds, ad stings, laughter) down so that
 // speech can sit louder. Lower threshold or higher ratio = flatter and more pumpy.
 export const LEVELLER: CompressorSettings = {
@@ -31,8 +37,9 @@ export const LEVELLER: CompressorSettings = {
   releaseS: 0.25,    // 250 ms: shorter pumps on pauses, longer drags speech down after a bang
 }
 
-// Linear gain after the leveller, bringing the levelled speech back up (2.0 = +6 dB).
-export const MAKEUP_GAIN = 2.0
+// A trim after the leveller that matches ON to OFF in level: 0.3 (about -10.5 dB)
+// measured -0.2 dB on -18 dBFS speech. Raise it to lift speech above the bypass.
+export const MAKEUP_GAIN = 0.3
 
 // The limiter: a ceiling for whatever the leveller let through. Not meant to work
 // on speech, only on peaks.
