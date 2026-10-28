@@ -1,6 +1,6 @@
 import type { IconName } from '../ui/Icon'
 
-export type EntityType = 'toggle' | 'sensor' | 'climate' | 'weather'
+export type EntityType = 'toggle' | 'sensor' | 'climate' | 'weather' | 'scene'
 export type SensorFormat = 'temp' | 'humidity' | 'rate_gbp' | 'cost_gbp' | 'binary' | 'plain'
 
 export interface EntityConfig {
@@ -51,12 +51,31 @@ export const AREA_ORDER = ['Bedroom', 'Bathroom', 'Kitchen', 'Living Room', 'Out
 /** Per-entity tweaks on top of what HA reports. Add a line to tidy something. */
 export const OVERRIDES: Record<string, { label?: string; icon?: IconName; hide?: true }> = {
   // 'sensor.some_noisy_entity': { hide: true },
+  // The alarm fires this one to wake you (it turns the SAD lamp on). It is not
+  // something to tap at bedtime.
+  'scene.alarm_wake_up': { hide: true },
+}
+
+/**
+ * Scenes and scripts listed here lead the Scenes section, in this order;
+ * everything else follows alphabetically. Goodnight is the nightly one.
+ */
+export const SCENE_ORDER = ['script.goodnight']
+
+const SCENE_DOMAINS = new Set(['script', 'scene'])
+
+/** Scripts and scenes are run, not switched: they get their own section. */
+export function isScene(e: { domain: string }): boolean {
+  return SCENE_DOMAINS.has(e.domain)
 }
 
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean', 'cover', 'lock'])
 
 /** Returns true for entities that should appear in the house panel. */
 export function showInHousePanel(e: DiscoveredEntity): boolean {
+  if (OVERRIDES[e.entity_id]?.hide) return false
+  // By domain, not area: scripts and scenes have no area in HA.
+  if (isScene(e)) return true
   if (e.domain === 'light') return true
   if (e.domain === 'switch') return e.device_class === 'outlet' || e.device_class === 'plug'
   return false
@@ -106,6 +125,7 @@ export function configFor(e: DiscoveredEntity): EntityConfig {
   const type: EntityType =
     e.domain === 'climate' ? 'climate'
     : e.domain === 'weather' ? 'weather'
+    : isScene(e) ? 'scene'
     : TOGGLE_DOMAINS.has(e.domain) ? 'toggle'
     : 'sensor'
 
@@ -122,6 +142,24 @@ export function configFor(e: DiscoveredEntity): EntityConfig {
     format,
     icon: override.icon ?? ICON_BY_CLASS[e.device_class],
   }
+}
+
+/**
+ * Every script and scene the panel shows, wherever HA filed it (they usually
+ * have no area, so they would otherwise land in Unassigned). SCENE_ORDER first,
+ * then alphabetically by label.
+ */
+export function scenesIn(areas: { entities: DiscoveredEntity[] }[]): DiscoveredEntity[] {
+  const rank = (id: string) => {
+    const i = SCENE_ORDER.indexOf(id)
+    return i === -1 ? SCENE_ORDER.length : i
+  }
+  return areas
+    .flatMap(a => a.entities)
+    .filter(e => isScene(e) && showInHousePanel(e))
+    .map(e => ({ e, label: configFor(e).label }))
+    .sort((a, b) => rank(a.e.entity_id) - rank(b.e.entity_id) || a.label.localeCompare(b.label))
+    .map(({ e }) => e)
 }
 
 /** Sort areas by AREA_ORDER, then alphabetically; Unassigned always last. */
@@ -171,6 +209,7 @@ export function iconFor(config: EntityConfig, state: string): IconName {
   switch (config.type) {
     case 'toggle':  return 'bulb'
     case 'climate': return 'radiator'
+    case 'scene':   return 'moon'
     case 'weather': return WEATHER_ICON[state] ?? 'unknown'
     case 'sensor':  return SENSOR_ICON[config.format ?? ''] ?? 'unknown'
   }

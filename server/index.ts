@@ -201,6 +201,8 @@ interface HAState {
 const KEEP_DOMAINS = new Set([
   'light', 'switch', 'fan', 'cover', 'lock', 'input_boolean',
   'climate', 'weather', 'media_player', 'sensor', 'binary_sensor',
+  // Run, not switched: Goodnight turns the house off from the bed.
+  'script', 'scene',
 ])
 
 /** Sensor device classes worth a tile. */
