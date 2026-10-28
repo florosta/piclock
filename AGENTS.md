@@ -13,6 +13,9 @@ src/
                          HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
                          (closes a swiped-open row), TRACKER_TIMEOUT_MS,
                          SAVE_TIMEOUT_MS; shared by client and server
+    audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, LEVELLER,
+                         MAKEUP_GAIN, LIMITER) and VOLUME_STEP; starting guesses,
+                         tuned by ear
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates, the podcast
@@ -20,18 +23,25 @@ src/
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
+    speechChain.ts     — createSpeechChain: high-pass → leveller → makeup gain →
+                         limiter, with a bypass (setEnabled) (+ test)
+    volume.ts          — stepVolume: a stepper press, clamped 0–100 (+ test)
   hooks/
     usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
                          listening sessions; settle() on every stop finishes the
                          episode at or past 97.5%, and the 30s PATCH only saves position
                          currentEpisodeRef mirrors state to avoid stale closure in play() — do not remove
+    useSpeechChain.ts  — the podcast's Web Audio path, called by usePlayer: built on
+                         the first play, the element wrapped only once the context
+                         runs; any failure plays unprocessed. Owns the output gain
     useEpisodes.ts     — ABS episode fetching; unplayed on-device list, plus
                          listening history from /api/history and every show
                          from /api/podcasts
     useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
     useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
-    useVolume.ts       — system volume; throttled writes, falls back to the <audio>
-                         element's gain when the Pi reports no ALSA control
+    useVolume.ts       — system volume; throttled writes, falls back to the podcast's
+                         output gain (useSpeechChain) when the Pi reports no ALSA control
+    useSettings.ts     — brightness, accent colour, Speech levelling (localStorage), power off
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
@@ -60,6 +70,8 @@ src/
                          left to reveal Delete (closes after 4s)
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
+    VolumeSheet.tsx    — big −/+ steppers (hold to repeat) either side of the level
+    SettingsSheet.tsx  — brightness, colour, Speech levelling toggle, power off
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
