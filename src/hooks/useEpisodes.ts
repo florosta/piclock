@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Episode, HistoryEntry } from '../types'
+import type { Episode, HistoryEntry, PodcastSummary } from '../types'
 import { hidePending, releasePending, unplayed, withoutId } from '../lib/library'
 
 export interface EpisodesState {
   episodes: Episode[]        // on the device and not finished, less any being finished or removed
   history: HistoryEntry[]    // listened to, no longer on the device
+  podcasts: PodcastSummary[] // every show in the podcast libraries, on the device or not
   loading: boolean
   error: string | null
   refresh: () => void
   remove: (episode: Episode) => Promise<boolean>   // false when the delete failed; error then says so
   hide: (episode: Episode) => void     // the player is finishing it: keep it out of the list
+  unhide: (episode: Episode) => void   // its delete never reached the server: bring its row back
   settle: (episode: Episode) => void   // its finish call has completed: refresh, then release it
 }
 
@@ -19,6 +21,7 @@ export function useEpisodes(): EpisodesState {
   // or their call has completed and the following list has landed.
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [podcasts, setPodcasts] = useState<PodcastSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -46,10 +49,19 @@ export function useEpisodes(): EpisodesState {
       .then(r => { if (!r.ok) throw new Error(r.statusText); return r.json() })
       .then((data: HistoryEntry[]) => setHistory(data))
       .catch(() => {})
+    // So are the shows: if the list fails, the last one stands.
+    fetch('/api/podcasts')
+      .then(r => { if (!r.ok) throw new Error(r.statusText); return r.json() })
+      .then((data: PodcastSummary[]) => setPodcasts(data))
+      .catch(() => {})
   }
 
   function hide(episode: Episode) {
     setPending(prev => new Set(prev).add(episode.id))
+  }
+
+  function unhide(episode: Episode) {
+    setPending(prev => withoutId(prev, episode.id))
   }
 
   function settle(episode: Episode) {
@@ -61,7 +73,7 @@ export function useEpisodes(): EpisodesState {
     const ok = await fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' })
       .then(r => r.ok, () => false)
     // A failed delete leaves the episode on the server, so its row comes back.
-    if (!ok) setPending(prev => withoutId(prev, episode.id))
+    if (!ok) unhide(episode)
     fetchEpisodes()
     // After fetchEpisodes, which clears error as it starts; the next refresh clears this.
     if (!ok) setError('Delete failed')
@@ -70,5 +82,5 @@ export function useEpisodes(): EpisodesState {
 
   useEffect(() => { fetchEpisodes() }, [])
 
-  return { episodes, history, loading, error, refresh: () => fetchEpisodes(), remove, hide, settle }
+  return { episodes, history, podcasts, loading, error, refresh: () => fetchEpisodes(), remove, hide, unhide, settle }
 }

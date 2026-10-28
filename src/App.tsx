@@ -74,6 +74,8 @@ export default function App() {
             // Every delete then waits for any close and save still in flight (a stop or
             // switch away from this episode a moment ago), so the delete cannot overtake them.
             // Caught, so the picker's promise never rejects: it re-enables the row either way.
+            // remove() never rejects, so a throw here means the delete was never sent:
+            // the row comes back rather than staying hidden over a file still there.
             try {
               episodes.hide(ep)
               if (ep.id === player.currentEpisode?.id) await player.unload()
@@ -81,6 +83,7 @@ export default function App() {
               await episodes.remove(ep)
             } catch (e) {
               console.error('Delete failed', e)
+              episodes.unhide(ep)
             }
           }}
           onClose={() => setShowPicker(false)}
