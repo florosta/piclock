@@ -83,6 +83,8 @@ export default function App() {
               await episodes.remove(ep)
             } catch (e) {
               console.error('Delete failed', e)
+              // pending is a set, so this can also release an id the player's own
+              // finish hid. Reachable only if unload() or settled() rejects.
               episodes.unhide(ep)
             }
           }}
