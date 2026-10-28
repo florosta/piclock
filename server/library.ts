@@ -97,13 +97,16 @@ export async function loadEpisodes(abs: Abs): Promise<Episode[]> {
 // feed URL and its token, so exactly three fields are picked and nothing else is
 // passed on.
 export async function loadPodcasts(abs: Abs): Promise<PodcastSummary[]> {
-  const { libraries } = await getJson<{ libraries: { id: unknown; mediaType: string }[] }>(abs, '/api/libraries')
+  const { libraries } = await getJson<{ libraries?: { id: unknown; mediaType: string }[] }>(abs, '/api/libraries')
+  // An answer of the wrong shape is a failure, not an empty library: the route 502s.
+  if (!Array.isArray(libraries)) throw new Error('ABS library list had no libraries')
   const podcasts: PodcastSummary[] = []
   for (const lib of libraries.filter(l => l.mediaType === 'podcast')) {
     if (!isSafeId(lib.id)) continue
     const { results } = await getJson<{
-      results: { id?: unknown; media?: { metadata?: { title?: unknown; imageUrl?: unknown } } }[]
+      results?: { id?: unknown; media?: { metadata?: { title?: unknown; imageUrl?: unknown } } }[]
     }>(abs, `/api/libraries/${seg(lib.id)}/items`)
+    if (!Array.isArray(results)) throw new Error('ABS items list had no results')
     for (const item of results) {
       if (typeof item.id !== 'string') continue
       const { title, imageUrl } = item.media?.metadata ?? {}

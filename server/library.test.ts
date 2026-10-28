@@ -470,3 +470,52 @@ test('loadPodcasts: an item without a string id is left out', async () => {
     assert.deepEqual(await loadPodcasts(abs), [{ itemId: 'ok', title: '', coverUrl: '' }])
   })
 })
+
+test('loadPodcasts: no libraries lists no shows', async () => {
+  await withFetch(async () => Response.json({ libraries: [] }), async () => {
+    assert.deepEqual(await loadPodcasts(abs), [])
+  })
+})
+
+test('loadPodcasts: two podcast libraries list their shows in library order', async () => {
+  await withFetch(async url => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/libraries') {
+      return Response.json({ libraries: [{ id: 'one', mediaType: 'podcast' }, { id: 'two', mediaType: 'podcast' }] })
+    }
+    const lib = path.split('/')[3]
+    return Response.json({ results: [{ id: `${lib}-item`, media: { metadata: { title: lib, imageUrl: '' } } }] })
+  }, async () => {
+    assert.deepEqual((await loadPodcasts(abs)).map(p => p.itemId), ['one-item', 'two-item'])
+  })
+})
+
+test('podcasts route: an items answer without results is a 502', async () => {
+  const { find } = stubLibrary()
+  await withFetch(async url => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/libraries') return Response.json({ libraries: [{ id: 'lib', mediaType: 'podcast' }] })
+    return Response.json({ total: 0 })
+  }, async () => {
+    const res = stubRes()
+    await find('get', '/api/podcasts')({}, res, () => {})
+    assert.equal(res.statusCode, 502)
+    assert.deepEqual(res.body, { ok: false })
+  })
+})
+
+test('loadPodcasts: an items answer without results rejects with a plain message', async () => {
+  await withFetch(async url => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/libraries') return Response.json({ libraries: [{ id: 'lib', mediaType: 'podcast' }] })
+    return Response.json({ total: 0 })
+  }, async () => {
+    await assert.rejects(loadPodcasts(abs), { message: 'ABS items list had no results' })
+  })
+})
+
+test('loadPodcasts: a libraries answer without libraries rejects with a plain message', async () => {
+  await withFetch(async () => Response.json({}), async () => {
+    await assert.rejects(loadPodcasts(abs), { message: 'ABS library list had no libraries' })
+  })
+})
