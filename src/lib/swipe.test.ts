@@ -34,3 +34,23 @@ test('snapsOpen: open only past half the reveal', () => {
   assert.equal(snapsOpen(-101, 200), true)
   assert.equal(snapsOpen(-200, 200), true)
 })
+
+// What the row does on pointer-up: the offset it was dragged to decides the snap.
+const releasedOpen = (startOffset: number, dx: number, width: number) =>
+  snapsOpen(swipeOffset(startOffset, dx, width), width)
+
+test('pointer-up: a closed row snaps open only once dragged past half the reveal', () => {
+  assert.equal(releasedOpen(0, -80, 200), false)
+  assert.equal(releasedOpen(0, -100, 200), false)
+  assert.equal(releasedOpen(0, -101, 200), true)
+  assert.equal(releasedOpen(0, -900, 200), true)   // clamped to the reveal, still open
+  assert.equal(releasedOpen(0, 300, 200), false)   // a rightward drag on a closed row
+})
+
+test('pointer-up: an open row snaps closed once dragged back past half the reveal', () => {
+  assert.equal(releasedOpen(-200, 60, 200), true)
+  assert.equal(releasedOpen(-200, 99, 200), true)
+  assert.equal(releasedOpen(-200, 100, 200), false)
+  assert.equal(releasedOpen(-200, 900, 200), false)
+  assert.equal(releasedOpen(-200, -50, 200), true) // pushed further left, it stays open
+})

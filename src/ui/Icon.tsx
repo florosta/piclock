@@ -19,7 +19,7 @@ export type IconName =
   | 'volumeDown' | 'volumeUp'
   | 'list' | 'alarm' | 'home'
   | 'close' | 'refresh' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
-  | 'chevronUp' | 'chevronDown'
+  | 'chevronUp' | 'chevronDown' | 'back'
   | 'toggleOn' | 'toggleOff'
   | 'bulb' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
@@ -72,6 +72,8 @@ const PATHS: Record<IconName, React.ReactNode> = {
   trash: <path d="M9.4 3.4h5.2l.7 1.9h4.9v2.9H3.8V5.3h4.9zM5.6 9.6h12.8l-.9 10.4a1.2 1.2 0 0 1-1.2 1.1H7.7a1.2 1.2 0 0 1-1.2-1.1z" />,
   chevronUp: <path d="M12 7.6 21 16.4H3z" />,
   chevronDown: <path d="M12 16.4 3 7.6h18z" />,
+  // Up a level: an arrow pointing left. Head and shaft are both 3 units thick.
+  back: <path d="M10.2 4.2 2.4 12l7.8 7.8 2.1-2.1-4.2-4.2h13.5v-3H8.1l4.2-4.2z" />,
 
   toggleOn: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm8 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,
   toggleOff: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm0 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,
