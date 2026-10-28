@@ -1,55 +1,52 @@
-import { useCallback, useEffect, useRef } from 'react'
 import type { VolumeState } from '../hooks/useVolume'
+import { VOLUME_STEP } from '../config/audio'
+import { stepVolume } from '../lib/volume'
 import Icon from '../ui/Icon'
 import Sheet from '../ui/Sheet'
+import Touchable from '../ui/Touchable'
 
 interface Props {
   volume: VolumeState
   onClose: () => void
 }
 
+// Two big steppers either side of the level, rather than a slider: a finger
+// lands on a key every time, and holding one runs the level up or down.
 export default function VolumeSheet({ volume, onClose }: Props) {
-  const track = useRef<HTMLDivElement>(null)
-  const dragging = useRef(false)
-
-  const setFromX = useCallback((clientX: number) => {
-    const node = track.current
-    if (!node) return
-    const r = node.getBoundingClientRect()
-    volume.set(Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100)))
-  }, [volume])
-
-  useEffect(() => {
-    function move(e: PointerEvent) { if (dragging.current) setFromX(e.clientX) }
-    function up() { dragging.current = false }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
-  }, [setFromX])
-
+  const muted = volume.value === 0
   return (
     <Sheet title="Volume" onClose={onClose}>
       <div style={s.body}>
-        <div style={s.sliderBlock}>
-          <div style={s.sliderHead}>
-            <Icon name={volume.value === 0 ? 'volumeDown' : 'volumeUp'} />
-            <span style={s.sliderValue}>{volume.value}%</span>
+        <Touchable
+          style={s.stepper}
+          onClick={() => volume.set(stepVolume(volume.value, -VOLUME_STEP))}
+          disabled={muted}
+          repeat
+          aria-label="Volume down"
+        >
+          <Icon name="minus" />
+        </Touchable>
+
+        <div style={s.readout}>
+          <div style={s.level}>
+            <Icon name={muted ? 'volumeDown' : 'volumeUp'} />
+            <span style={s.value}>{volume.value}%</span>
+          </div>
+          <div style={s.notes}>
+            {muted && <span style={s.note}>muted</span>}
             {!volume.systemVolume && <span style={s.note}>app only</span>}
           </div>
-          <div
-            ref={track}
-            style={s.track}
-            onPointerDown={e => { dragging.current = true; setFromX(e.clientX) }}
-          >
-            <div style={s.trackBase} />
-            <div style={{ ...s.trackFill, width: `${volume.value}%` }} />
-          </div>
         </div>
+
+        <Touchable
+          style={s.stepper}
+          onClick={() => volume.set(stepVolume(volume.value, VOLUME_STEP))}
+          disabled={volume.value === 100}
+          repeat
+          aria-label="Volume up"
+        >
+          <Icon name="plus" />
+        </Touchable>
       </div>
     </Sheet>
   )
@@ -57,49 +54,36 @@ export default function VolumeSheet({ volume, onClose }: Props) {
 
 const s: Record<string, React.CSSProperties> = {
   body: {
+    display: 'flex', alignItems: 'center', gap: 'var(--s-4)',
     padding: 'var(--s-2) var(--s-4) var(--s-4)',
   },
-  sliderBlock: {
-    padding: 'var(--s-2) var(--s-3) var(--s-1)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
+  // Larger than a clock-face key (about 12vw): the one thing on this sheet.
+  stepper: {
+    width: '16vw', height: '16vw',
+    flexShrink: 0,
+    fontSize: 'var(--t-xl)',
   },
-  sliderHead: {
+  readout: {
+    flex: 1, minWidth: 0,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--s-1)',
+  },
+  level: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-    fontSize: 'var(--t-md)',
+    fontSize: 'var(--t-lg)',
   },
-  sliderValue: {
-    fontSize: 'var(--t-lg)', fontWeight: 200, lineHeight: 1,
+  value: {
+    fontSize: 'var(--t-xl)', fontWeight: 200, lineHeight: 1,
     fontVariantNumeric: 'tabular-nums',
   },
+  // Holds its height when empty, so the level does not jump as notes come and go.
+  notes: {
+    display: 'flex', gap: 'var(--s-2)',
+    minHeight: 'var(--t-sm)',
+  },
   note: {
-    marginLeft: 'auto',
     fontSize: 'var(--t-xs)',
     opacity: 'var(--o-tertiary)',
     letterSpacing: 'var(--track-label)',
     textTransform: 'uppercase',
-  },
-  track: {
-    height: '7vw',
-    display: 'flex', alignItems: 'center',
-    position: 'relative',
-    touchAction: 'none',
-  },
-  trackBase: {
-    position: 'absolute', inset: 'auto 0', top: '50%',
-    transform: 'translateY(-50%)',
-    height: '2.4vw',
-    background: 'var(--surface-track)',
-    borderRadius: '999px',
-    pointerEvents: 'none',
-  },
-  trackFill: {
-    position: 'absolute', left: 0, top: '50%',
-    transform: 'translateY(-50%)',
-    height: '2.4vw',
-    background: 'var(--amber-dim)',
-    borderRadius: '999px',
-    pointerEvents: 'none',
   },
 }

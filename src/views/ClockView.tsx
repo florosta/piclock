@@ -126,8 +126,8 @@ export default function ClockView({
 
           <Key icon="stop" label="Stop" onClick={() => { stop(); cancelSleepTimer() }} disabled={!playing} />
 
-          {/* One volume key rather than two: it carries the level, and opens a
-              slider you can throw to the value you want in a single drag. */}
+          {/* One volume key rather than two: it carries the level, and opens
+              big minus and plus steppers you can hold to run it up or down. */}
           <Key
             icon="volumeUp"
             label={`Volume ${volume.value}%`}
