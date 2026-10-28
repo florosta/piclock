@@ -57,7 +57,11 @@ export function usePlayer(
   onFinishing: (episode: Episode) => void,
 ): PlayerState {
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const speech = useSpeechChain(audioRef)
+  // Set below, once unload() exists. The speech chain calls it only from its
+  // own events, after render, when the context will not run again: save the
+  // position and close the session, then reload (the chain stays off this boot).
+  const reloadUnprocessedRef = useRef(() => {})
+  const speech = useSpeechChain(audioRef, () => reloadUnprocessedRef.current())
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null)
   // Ref mirrors state so play() can read the current episode without a stale closure.
   // Both must be updated together in select() and clear(). Do not remove the ref.
@@ -271,6 +275,10 @@ export function usePlayer(
     clear()
     return saved
   }, [settleCurrent, clear])
+
+  useEffect(() => {
+    reloadUnprocessedRef.current = () => { unload().finally(() => location.reload()) }
+  }, [unload])
 
   const skip = useCallback((seconds: number) => {
     const el = audioRef.current

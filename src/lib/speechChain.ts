@@ -57,3 +57,17 @@ export function createSpeechChain(ctx: AudioContext, source: AudioNode): SpeechC
   return { input: highPass, output, setEnabled }
 }
 
+/**
+ * What to do with the audio context after asking it to resume. Before the
+ * element is wrapped, only a running context is wrapped: otherwise the chain is
+ * abandoned and the element keeps playing directly. After the wrap the element
+ * can only be heard through the context, so a context that is not running is
+ * unrecoverable (the caller reloads without the chain).
+ */
+export type ContextOutcome = 'wrap' | 'abandon' | 'ok' | 'unrecoverable'
+
+export function contextOutcome(state: AudioContextState, wrapped: boolean): ContextOutcome {
+  const running = state === 'running'
+  if (wrapped) return running ? 'ok' : 'unrecoverable'
+  return running ? 'wrap' : 'abandon'
+}

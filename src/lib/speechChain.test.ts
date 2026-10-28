@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSpeechChain } from './speechChain.ts'
+import { contextOutcome, createSpeechChain } from './speechChain.ts'
 import { HIGH_PASS_HZ, HIGH_PASS_Q_DB, LEVELLER, LIMITER, MAKEUP_GAIN } from '../config/audio.ts'
 
 // A stand-in AudioContext: just enough of each node to record what the chain
@@ -123,4 +123,16 @@ test('no node is connected twice to the same node, however often it is toggled',
   // The source is connected again only after it was disconnected: one per change.
   const fromSource = stub.connects.filter(([from]) => from === stub.source)
   assert.deepEqual(fromSource.map(([, to]) => to), [chain.input, chain.output, chain.input])
+})
+
+test('contextOutcome: before the wrap, only a running context is wrapped', () => {
+  assert.equal(contextOutcome('running', false), 'wrap')
+  assert.equal(contextOutcome('suspended', false), 'abandon')
+  assert.equal(contextOutcome('closed', false), 'abandon')
+})
+
+test('contextOutcome: after the wrap, anything but running is unrecoverable', () => {
+  assert.equal(contextOutcome('running', true), 'ok')
+  assert.equal(contextOutcome('suspended', true), 'unrecoverable')
+  assert.equal(contextOutcome('closed', true), 'unrecoverable')
 })

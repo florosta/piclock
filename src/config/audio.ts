@@ -51,5 +51,13 @@ export const LIMITER: CompressorSettings = {
   releaseS: 0.1,     // 100 ms: recovers quickly so speech after a peak is not ducked
 }
 
+// Milliseconds within which the context must be running again on a play, once the
+// element is wrapped, before the page gives up on the chain and reloads without it.
+export const RESUME_TIMEOUT_MS = 1500
+
+// Time constant, in seconds, of the output gain's glide to a new volume, so a
+// held stepper does not click on every step.
+export const GAIN_SMOOTHING_S = 0.015
+
 // Percent the volume steppers move per press, and per repeat while held.
 export const VOLUME_STEP = 5
