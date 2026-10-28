@@ -26,6 +26,9 @@ export default function App() {
   const volume = useVolume(player.speech.setGain)
   const backlight = useBacklight()
   const settings = useSettings(backlight.setFullBrightness)
+  useEffect(() => {
+    player.speech.setLevelling(settings.speechLevelling)
+  }, [player.speech, settings.speechLevelling])
 
   const [showPicker, setShowPicker] = useState(false)
   const [showAlarms, setShowAlarms] = useState(false)

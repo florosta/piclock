@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 const COLOUR_KEY = 'piclock-accent'
 const DEFAULT_COLOUR = '#e8c97a'
+// Stored as 'off' when turned off; anything else, including nothing yet, is on.
+const LEVELLING_KEY = 'piclock-speech-levelling'
 
 function applyAccent(hex: string) {
   const n = parseInt(hex.slice(1), 16)
@@ -20,12 +22,17 @@ export interface SettingsState {
   shutdown: () => void
   accentColor: string
   setAccentColor: (hex: string) => void
+  speechLevelling: boolean
+  setSpeechLevelling: (on: boolean) => void
 }
 
 export function useSettings(onBrightness: (value: number) => void): SettingsState {
   const [brightness, setBrightnessState] = useState(15)
   const [accentColor, setAccentColorState] = useState(
     () => localStorage.getItem(COLOUR_KEY) ?? DEFAULT_COLOUR
+  )
+  const [speechLevelling, setSpeechLevellingState] = useState(
+    () => localStorage.getItem(LEVELLING_KEY) !== 'off'
   )
 
   useEffect(() => {
@@ -57,5 +64,13 @@ export function useSettings(onBrightness: (value: number) => void): SettingsStat
     setAccentColorState(hex)
   }
 
-  return { brightness, setBrightness, shutdown, accentColor, setAccentColor }
+  function setSpeechLevelling(on: boolean) {
+    localStorage.setItem(LEVELLING_KEY, on ? 'on' : 'off')
+    setSpeechLevellingState(on)
+  }
+
+  return {
+    brightness, setBrightness, shutdown, accentColor, setAccentColor,
+    speechLevelling, setSpeechLevelling,
+  }
 }

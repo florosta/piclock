@@ -36,6 +36,16 @@ export default function SettingsSheet({ settings, onClose }: Props) {
         <BrightnessSlider brightness={settings.brightness} setBrightness={settings.setBrightness} />
         <ColourPicker accent={settings.accentColor} setAccent={settings.setAccentColor} />
 
+        {/* The icon says on or off; the words say what is on. */}
+        <Touchable
+          style={{ ...s.toggleRow, opacity: settings.speechLevelling ? 'var(--o-full)' : 'var(--o-secondary)' }}
+          onClick={() => settings.setSpeechLevelling(!settings.speechLevelling)}
+          aria-label={settings.speechLevelling ? 'Turn speech levelling off' : 'Turn speech levelling on'}
+        >
+          <Icon name={settings.speechLevelling ? 'toggleOn' : 'toggleOff'} />
+          <span>Speech levelling</span>
+        </Touchable>
+
         <Touchable style={s.powerRow} onClick={settings.shutdown} aria-label="Power off">
           <Icon name="power" />
           <span>Power off</span>
@@ -161,6 +171,15 @@ const s: Record<string, React.CSSProperties> = {
     background: 'var(--amber-dim)',
     borderRadius: '999px',
     pointerEvents: 'none',
+  },
+
+  toggleRow: {
+    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
+    padding: 'var(--s-2) var(--s-3)',
+    borderRadius: 'var(--r-md)',
+    background: 'var(--surface-raised)',
+    fontSize: 'var(--t-md)',
+    width: '100%',
   },
 
   powerRow: {
