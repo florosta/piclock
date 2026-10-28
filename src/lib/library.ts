@@ -39,6 +39,12 @@ export function pickDefaultEpisode(candidates: Episode[], now: number): Episode 
   return oldestNew ?? maxBy(candidates, ep => ep.publishedAt) ?? null
 }
 
+// ABS can report a position past the end, or none at all: a bar wants 0..1.
+function progressFraction(position: number, duration: number): number {
+  const fraction = duration > 0 ? position / duration : 0
+  return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction))
+}
+
 export function buildHistory(sessions: ListenSession[], onDevice: ReadonlySet<string>): HistoryEntry[] {
   const groups = new Map<string, ListenSession[]>()
   for (const s of sessions) {
@@ -47,11 +53,7 @@ export function buildHistory(sessions: ListenSession[], onDevice: ReadonlySet<st
     groups.set(key, [...(groups.get(key) ?? []), s])
   }
 
-  // ABS can report a position past the end, or none at all: the bar wants 0..1
-  const fractionOf = (s: ListenSession) => {
-    const fraction = s.duration > 0 ? s.currentTime / s.duration : 0
-    return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction))
-  }
+  const fractionOf = (s: ListenSession) => progressFraction(s.currentTime, s.duration)
 
   return [...groups.values()]
     .map((group): HistoryEntry => {
@@ -109,7 +111,12 @@ export function buildPodcastRows(
   podcasts: PodcastSummary[], episodes: Episode[], history: HistoryEntry[], selectedItemId: string | null,
 ): PodcastRow[] {
   const shows = new Map<string, PodcastSummary>()
-  const learn = (summary: PodcastSummary) => { if (!shows.has(summary.itemId)) shows.set(summary.itemId, summary) }
+  // The first source to name a show keeps it, but an empty title gives way to a later one.
+  const learn = (summary: PodcastSummary) => {
+    const known = shows.get(summary.itemId)
+    if (!known) shows.set(summary.itemId, summary)
+    else if (!known.title && summary.title) shows.set(summary.itemId, { ...known, title: summary.title })
+  }
   podcasts.forEach(learn)
   episodes.forEach(ep => learn({ itemId: ep.podcast.itemId, title: ep.podcast.title, coverUrl: ep.podcast.coverUrl }))
   history.forEach(h => learn({ itemId: h.itemId, title: h.show, coverUrl: '' }))
@@ -122,10 +129,12 @@ export function buildPodcastRows(
         ...own.map(ep => ep.lastUpdate),
         ...history.filter(h => h.itemId === summary.itemId).map(h => h.listenedAt),
       ]
+      const latest = maxBy(own.filter(ep => episodeState(ep) === 'inProgress'), ep => ep.lastUpdate)
       return {
         ...summary,
         unplayed: own.length,
-        inProgress: own.some(ep => episodeState(ep) === 'inProgress'),
+        inProgress: latest !== undefined,
+        progress: latest ? progressFraction(latest.startTime, latest.duration) : 0,
         lastActivity: Math.max(0, ...times),
         hasSelected: summary.itemId === selectedItemId,
       }
