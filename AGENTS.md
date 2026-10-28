@@ -16,7 +16,8 @@ src/
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
                          LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
                          GAIN_SMOOTHING_S, VOLUME_STEP. MAKEUP_GAIN is a trim that
-                         matches levelling on to off (measured); the rest tuned by ear
+                         roughly matches levelling on to off (measured on synthetic
+                         speech; confirm by ear); the rest tuned by ear
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates, the podcast
