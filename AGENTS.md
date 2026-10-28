@@ -49,7 +49,9 @@ src/
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
-                         fetched when the panel opens, and on refresh
+                         fetched when the panel opens, and on refresh. toggle for
+                         lights and plugs; activate runs a script or scene (only
+                         on a tap) and lights its tile for SCENE_FEEDBACK_MS
   ui/
     Icon.tsx           — the only icon set: inline SVG, 24×24 grid, currentColor
                          solid silhouettes only, holes punched with fill-rule
@@ -63,9 +65,15 @@ src/
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
   views/
-    ClockView.tsx      — primary UI: conditions/date line, clock, podcast controls,
-                         alarm/house buttons. Entities in the line above the clock
-                         are whatever config/ha.ts marks `clock: true`
+    ClockView.tsx      — primary UI, in tiers: conditions/date line, clock, then a
+                         now-playing block (show, episode title up to two lines,
+                         sleep timer as moon + m:ss while it runs; nothing at all
+                         when nothing is selected), then one row of keys: back
+                         20s, play/pause (one wider key; play arms the 15-min
+                         sleep timer, pause cancels it), volume (full opacity,
+                         carries the level), episodes, alarm, house. Settings
+                         and the progress bar stay quiet. Entities in the line
+                         above the clock are CLOCK_ENTITIES in config/ha.ts
     EpisodePicker.tsx  — the picker: podcast list, then one show's episodes. Opens
                          on the selected episode's show (back arrow up to the
                          podcasts), or on the podcasts if nothing is selected.
@@ -79,8 +87,10 @@ src/
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
-                         reports, grouped by HA area. Nothing about the house is
-                         written down in this repo
+                         reports: a Scenes section first (every script and scene,
+                         wide tiles, SCENE_ORDER then alphabetical), then the
+                         lights and plugs grouped by HA area. Nothing about the
+                         house is written down in this repo bar those orderings
   types.ts             — canonical shared types: Episode, Alarm, history/session types
   App.tsx              — thin orchestration; wires hooks to views, nothing else
 
@@ -199,6 +209,11 @@ line in `~/.config/labwc/autostart` is the underlying fix.
   it appears. `configFor` in `src/config/ha.ts` turns a discovered entity into the
   same `EntityConfig` the rest of the app uses; `AREA_ORDER` pins which rooms come
   first and `OVERRIDES` relabels or hides a specific entity
+- **Scenes lead the panel.** Every `script.*` and `scene.*` (they have no area) gets a
+  tile in a Scenes section above the rooms, drawn with the moon. `SCENE_ORDER` pins
+  which come first (`script.goodnight`, which turns the house lights off); the rest
+  follow alphabetically. A tap calls `{domain}.turn_on`; nothing else ever runs one.
+  `scene.alarm_wake_up` is hidden through `OVERRIDES`: the alarm fires it, not you
 - `CLOCK_ENTITIES` in `src/config/ha.ts` stays explicit — the two readings above the
   clock are a deliberate choice, not whatever HA happens to return
 - Areas come from HA's area registry, which the REST API does not expose. Rather than

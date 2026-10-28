@@ -186,7 +186,7 @@ From the repo's `CLAUDE.md`; follow them exactly.
   The periodic sync during playback sends position only and never finishes an
   episode. Only a stop event does, so a mid-playback report past 97.5% cannot
   make anything look finished.
-- **Finish on stop.** When playback stops (sleep-timer expiry, the stop key,
+- **Finish on stop.** When playback stops (sleep-timer expiry, the pause key,
   natural end, or switching to another episode) at or beyond the threshold, the
   player syncs the session at the end of the episode (`currentTime = duration`),
   closes it, ensures the episode is marked finished (a progress `PATCH` with
