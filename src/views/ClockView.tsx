@@ -77,9 +77,13 @@ export default function ClockView({
   }
 
   // Pressing play always arms a 15-min sleep timer — intentional bedtime UX.
-  // At rest the button is a play mark; once the timer is running it becomes a
-  // moon over the countdown, which is the one place text is allowed in the bar.
+  // One key plays and pauses, and always shows which it will do; the timer has
+  // its own readout in the now-playing block rather than hiding the key's mark.
   const timerRunning = sleepTimer !== null
+  function togglePlay() {
+    if (playing) { stop(); cancelSleepTimer() }
+    else { play(); setSleepTimer(15) }
+  }
 
   return (
     <div style={s.root}>
@@ -105,26 +109,35 @@ export default function ClockView({
         <div style={s.time}>{pad(now.getHours())}:{pad(now.getMinutes())}</div>
       </div>
 
+      {/* What is playing, read before the keys that act on it. Nothing selected,
+          nothing drawn: no blank gap where a title would be. */}
+      {currentEpisode && (
+        <div style={s.nowPlaying}>
+          <div style={s.showLine}>
+            <span style={s.show}>{currentEpisode.podcast.title}</span>
+            {timerRunning && (
+              <span style={s.sleep} aria-label={`Sleep timer ${fmtTimer(sleepTimer)}`}>
+                <Icon name="moon" />
+                {fmtTimer(sleepTimer)}
+              </span>
+            )}
+          </div>
+          <div style={s.episodeTitle}>{currentEpisode.title}</div>
+        </div>
+      )}
+
       <div style={s.strip}>
         <div style={s.btnRow}>
           <Key icon="rewind" label="Back 20 seconds" onClick={() => skip(-20)} disabled={!currentEpisode} repeat />
 
           <Key
-            icon="play"
-            label={timerRunning ? `Playing, sleep timer ${fmtTimer(sleepTimer)}` : 'Play'}
-            onClick={() => { play(); setSleepTimer(15) }}
+            icon={playing ? 'pause' : 'play'}
+            label={playing ? 'Pause' : 'Play'}
+            onClick={togglePlay}
             disabled={!currentEpisode}
             active={playing}
-          >
-            {timerRunning ? (
-              <span style={s.countdown}>
-                <Icon name="moon" size="0.55em" />
-                <span style={s.countdownText}>{fmtTimer(sleepTimer)}</span>
-              </span>
-            ) : null}
-          </Key>
-
-          <Key icon="stop" label="Stop" onClick={() => { stop(); cancelSleepTimer() }} disabled={!playing} />
+            style={s.playKey}
+          />
 
           {/* One volume key rather than two: it carries the level, and opens
               big minus and plus steppers you can hold to run it up or down. */}
@@ -132,6 +145,7 @@ export default function ClockView({
             icon="volumeUp"
             label={`Volume ${volume.value}%`}
             onClick={onShowVolume}
+            style={s.primaryKey}
           >
             <span style={s.stack}>
               <Icon name={volume.value === 0 ? 'volumeDown' : 'volumeUp'} size="0.7em" />
@@ -157,8 +171,6 @@ export default function ClockView({
           </Key>
           <Key icon="home" label="House" onClick={onShowHA} />
         </div>
-
-        <div style={s.nowPlaying}>{currentEpisode?.title ?? ''}</div>
       </div>
 
       {/* Full bleed on the very bottom edge, with no track behind it: at rest
@@ -186,17 +198,18 @@ export default function ClockView({
 }
 
 /**
- * One key in the bottom row. All eight are the same square, sized by flex, so
- * the row divides the screen evenly whatever the display width — and every
- * target is comfortably larger than a fingertip.
+ * One key in the bottom row. The keys share the width by flex, so the row
+ * divides the screen evenly whatever the display width — and every target is
+ * comfortably larger than a fingertip. Play/pause takes a larger share.
  */
-function Key({ icon, label, onClick, disabled, active, repeat, children }: {
+function Key({ icon, label, onClick, disabled, active, repeat, style, children }: {
   icon: IconName
   label: string
   onClick: () => void
   disabled?: boolean
   active?: boolean
   repeat?: boolean
+  style?: React.CSSProperties
   children?: React.ReactNode
 }) {
   return (
@@ -206,12 +219,14 @@ function Key({ icon, label, onClick, disabled, active, repeat, children }: {
       disabled={disabled}
       active={active}
       repeat={repeat}
-      style={s.key}
+      style={{ ...s.key, ...style }}
     >
       {children ?? <Icon name={icon} />}
     </Touchable>
   )
 }
+
+const KEY_HEIGHT = '11vw'
 
 const s: Record<string, React.CSSProperties> = {
   root: {
@@ -248,7 +263,10 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: 'var(--t-display)', fontWeight: 200,
     letterSpacing: 'var(--track-display)',
     marginRight: 'calc(var(--track-display) * -1)',
-    lineHeight: 1,
+    // Alien Block's ink sits well inside its em box; at 1 the box takes a line
+    // of empty space above and below the numerals that the now-playing block
+    // needs. 0.8 still clears the ink.
+    lineHeight: 0.8,
     textShadow: '0 0 60px rgba(232,201,122,0.2)',
   },
   strip: {
@@ -258,12 +276,35 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', flexDirection: 'column', gap: 'var(--s-2)',
   },
   nowPlaying: {
-    fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
-    letterSpacing: 'var(--track-label)',
-    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    flexShrink: 0,
+    padding: '0 var(--s-5)',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--s-1)',
     textAlign: 'center',
-    minHeight: 'var(--t-sm)',
+  },
+  // Sized for the timer whether or not it is running, so starting it does not
+  // nudge the clock.
+  showLine: {
+    display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
+    lineHeight: 1, minHeight: 'var(--t-sm)',
+    fontSize: 'var(--t-xs)',
+    letterSpacing: 'var(--track-wide)',
+    textTransform: 'uppercase',
+  },
+  show: { opacity: 'var(--o-secondary)' },
+  // Tier 2: a step up from the show's name beside it, in size and in light.
+  sleep: {
+    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
+    fontSize: 'var(--t-sm)',
+    letterSpacing: 'var(--track-label)',
+    opacity: 'var(--o-primary)',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  episodeTitle: {
+    fontSize: 'var(--t-md)',
+    opacity: 'var(--o-primary)',
+    lineHeight: 1.2,
+    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+    overflow: 'hidden', maxWidth: '100%',
   },
   progressBar: {
     flexShrink: 0,
@@ -278,22 +319,22 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', inset: '0 auto 0 0',
     background: 'var(--amber-dim)',
   },
-  btnRow: { display: 'flex', gap: 'var(--s-2)' },
+  // One height for the row rather than squares: the play key's larger share
+  // would otherwise make it taller too, and the now-playing block needs the room.
+  btnRow: { display: 'flex', gap: 'var(--s-2)', height: KEY_HEIGHT },
   key: {
-    flex: 1, aspectRatio: '1',
+    flex: 1,
     fontSize: 'var(--t-lg)',
     flexDirection: 'column',
     gap: '0.4vw',
   },
-  countdown: {
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', gap: '0.5vw',
+  // Tier 1: the key you reach for in the dark is the widest, with the biggest mark.
+  playKey: {
+    flex: 1.6,
+    fontSize: 'var(--t-xl)',
+    opacity: 'var(--o-full)',
   },
-  countdownText: {
-    fontSize: 'var(--t-sm)',
-    letterSpacing: '0.02em',
-    fontVariantNumeric: 'tabular-nums',
-  },
+  primaryKey: { opacity: 'var(--o-full)' },
   stack: {
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', gap: '0.5vw',
