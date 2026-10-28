@@ -96,6 +96,10 @@ about 77 MB each), and the feed auto-downloads up to 3 new episodes an hour.
   way.
 - Old episodes are trimmed automatically by ABS at a high keep-count.
 - The episode the clock selects on load is the one Flo most likely wants next.
+- The picker is a hierarchy, podcast then episode (Flo, wave 3: "I want the
+  podcasts to be in a hierarchy of podcast then episode"). It opens on the
+  episode list of the selected episode's show, with a back arrow up to the
+  podcast list; with nothing selected it opens on the podcast list.
 
 ## Non-goals
 
@@ -109,7 +113,8 @@ about 77 MB each), and the feed auto-downloads up to 3 new episodes an hour.
 - No phone-sync feature. ABS's own apps already share progress with the server.
   Reaching the Pi from outside the home network is setup (for example Tailscale),
   written up as notes, not built.
-- No grouping by show while there is only one show.
+- ~~No grouping by show while there is only one show.~~ Reversed in wave 3:
+  the picker groups by show (see Goals and "Picker levels").
 - No changes to sound, volume, the clock face, or the house panel (slices 2, 3).
 
 ## Anti-goals (a failure even if it technically works)
@@ -225,6 +230,17 @@ From the repo's `CLAUDE.md`; follow them exactly.
   at a time; it closes on a press elsewhere, a swipe back, or after 4 s. Server
   endpoint proxies ABS, as `abs-progress` does; after a delete, the list
   refreshes.
+- **Picker levels (wave 3).** Two levels in the one sheet. The podcast list
+  (title "Podcasts") has a row per show in the podcast libraries
+  (`GET /api/podcasts`: item id, title, cover, from the library-items list only),
+  so a show with nothing on the device still lists, quieter, and can be opened
+  for its history. Each row shows the cover, the title and how many unplayed
+  episodes are on the device (and "in progress" if any is started). The selected
+  episode's show comes first, lit with the play mark; the rest go by most recent
+  activity (an episode's `lastUpdate` or a history entry's `listenedAt`), then
+  title. The episode level's title bar is the back arrow, the show's title and
+  the "All" toggle; its rows, history and swipe delete are as below, scoped to
+  that show. Default selection on load stays global across shows.
 - **Picker rows.** New: a dot. In progress: the existing progress bar. Played
   and stopped (only under "Show all"): visibly quieter than on-device rows,
   each with its own mark and its date, and no delete control (nothing to
@@ -277,5 +293,5 @@ fails, stop and bring it back to Flo: the history design depends on both.
 - How cleanup notices finished episodes (see above).
 - How session endpoints are exposed by the server, and whether
   `/api/episodes` carries history or a separate endpoint does.
-- Whether to group by show: not needed with one show.
+- Whether to group by show: decided in wave 3, it groups (see "Picker levels").
 - Hook and endpoint names, following the existing conventions.

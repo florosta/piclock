@@ -15,7 +15,8 @@ src/
                          SAVE_TIMEOUT_MS; shared by client and server
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
-                         history from sessions, sweep candidates (+ library.test.ts)
+                         history from sessions, sweep candidates, the podcast
+                         list's rows (buildPodcastRows) (+ library.test.ts)
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
@@ -25,7 +26,8 @@ src/
                          episode at or past 97.5%, and the 30s PATCH only saves position
                          currentEpisodeRef mirrors state to avoid stale closure in play() — do not remove
     useEpisodes.ts     — ABS episode fetching; unplayed on-device list, plus
-                         listening history from /api/history
+                         listening history from /api/history and every show
+                         from /api/podcasts
     useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
     useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
     useVolume.ts       — system volume; throttled writes, falls back to the <audio>
@@ -40,17 +42,24 @@ src/
                          evenodd. No strokes, no emoji
     Touchable.tsx      — every pressable thing: press feedback on pointerdown,
                          drag past 12px cancels the tap, optional hold-to-repeat
-    Sheet.tsx          — the one bottom sheet + IconButton
+    Sheet.tsx          — the one bottom sheet + IconButton; optional back arrow
+                         left of the title (onBack)
     Scroller.tsx       — scroll container; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
-    styles.ts          — style fragments shared across sheets (header, label, status)
+    styles.ts          — style fragments shared across sheets (header, label, status,
+                         list rows)
   views/
     ClockView.tsx      — primary UI: conditions/date line, clock, podcast controls,
                          alarm/house buttons. Entities in the line above the clock
                          are whatever config/ha.ts marks `clock: true`
-    EpisodePicker.tsx  — bottom-sheet episode list: unplayed episodes, new marks,
-                         "All" toggle in the title bar (history), swipe a row
+    EpisodePicker.tsx  — the picker: podcast list, then one show's episodes. Opens
+                         on the selected episode's show (back arrow up to the
+                         podcasts), or on the podcasts if nothing is selected.
+                         Episode level: unplayed episodes, new marks, "All" toggle
+                         in the title bar (that show's history), swipe a row
                          left to reveal Delete (closes after 4s)
+    PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
+                         count, the selected episode's show first
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
@@ -61,7 +70,7 @@ src/
 
 server/index.ts        — Express: ABS proxy, alarm store, scheduler, SSE, backlight, HA proxy
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
-                         gated cleanup sweep (+ library.test.ts)
+                         the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, not committed)
 sounds/alarm.mp3       — placeholder two-tone alarm (ffmpeg-generated, committed)
 deploy.sh              — build → rsync → restart server → reload Chromium
@@ -154,6 +163,9 @@ line in `~/.config/labwc/autostart` is the underlying fix.
   that are still on the device
 - A delete removes the file, but ABS keeps the listening sessions; they feed "Show all"
   (`GET /api/history`)
+- The picker is two levels: the podcasts (`GET /api/podcasts`, every show in the podcast
+  libraries, so a show with nothing on the device still lists), then one show's episodes.
+  Default selection (`pickDefaultEpisode`) stays global across shows
 - The 30-second progress `PATCH` (`/api/abs-progress`) still owns position
 - The cleanup sweep (every 5 min) only logs what it would delete unless `SWEEP_DELETE=1`
   is set in the Pi's `.env`. It never runs while a sync arrived in the last 90 s
@@ -189,6 +201,7 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 | POST | `/api/listen/sync` | Sync the open session |
 | POST | `/api/listen/close` | Close the open session |
 | GET | `/api/history` | Listened-to episodes no longer on the device, from ABS sessions |
+| GET | `/api/podcasts` | Every show in the podcast libraries: `{itemId, title, coverUrl}` only; 502 on an ABS error |
 | GET | `/api/stream/:itemId/:ino` | ABS audio stream proxy (range-aware) |
 | GET | `/api/brightness` | Read backlight value |
 | POST | `/api/brightness` | Set backlight value `{value: 0–31}` |
