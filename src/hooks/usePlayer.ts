@@ -3,6 +3,7 @@ import type { Episode } from '../types'
 import { isPlayed, savedProgress } from '../lib/library'
 import { createListenTracker } from '../lib/listenTracker'
 import { SAVE_TIMEOUT_MS } from '../config/library'
+import { useSpeechChain, type SpeechChainControls } from './useSpeechChain'
 
 export interface PlayerState {
   audioRef: React.RefObject<HTMLAudioElement | null>
@@ -24,6 +25,7 @@ export interface PlayerState {
   seekTo: (ratio: number) => void
   setSleepTimer: (minutes: number) => void
   cancelSleepTimer: () => void
+  speech: SpeechChainControls          // the podcast's speech chain and output gain
 }
 
 const sendJson = (method: 'POST' | 'PATCH', path: string, body: unknown, signal?: AbortSignal) =>
@@ -55,6 +57,7 @@ export function usePlayer(
   onFinishing: (episode: Episode) => void,
 ): PlayerState {
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const speech = useSpeechChain(audioRef)
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null)
   // Ref mirrors state so play() can read the current episode without a stale closure.
   // Both must be updated together in select() and clear(). Do not remove the ref.
@@ -249,8 +252,11 @@ export function usePlayer(
       sessionRef.current = (prev ? prev.then(() => tracker.close(position, total)) : Promise.resolve())
         .then(() => tracker.open(ep.podcast.itemId, ep.id))
     }
+    // Before play(), inside the same gesture, so the audio context may start.
+    // Never throws: playback goes ahead whatever happens to the chain.
+    speech.start()
     el.play().then(() => setPlaying(true)).catch(console.error)
-  }, [tracker])
+  }, [tracker, speech])
 
   const stop = useCallback(() => {
     audioRef.current?.pause()
@@ -286,6 +292,6 @@ export function usePlayer(
 
   return {
     audioRef, currentEpisode, playing, progress, elapsed, duration, sleepTimer,
-    select, play, stop, unload, settled, skip, seekTo, setSleepTimer, cancelSleepTimer,
+    select, play, stop, unload, settled, skip, seekTo, setSleepTimer, cancelSleepTimer, speech,
   }
 }

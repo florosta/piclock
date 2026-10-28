@@ -5,29 +5,32 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *
  * The server drives the PipeWire sink (or an ALSA control, if that is all the Pi
  * has). If it finds neither it says so — `supported: false` — and rather than
- * presenting a control that silently does nothing we fall back to the <audio>
- * element's own gain, which at least covers the podcast.
+ * presenting a control that silently does nothing we fall back to the podcast's
+ * own gain, which at least covers the podcast. That gain is the speech chain's
+ * output gain (useSpeechChain), applied to the <audio> element itself only until
+ * the element is routed through the chain, or if it never is: once routed, the
+ * element's volume is not relied on.
  *
  * That fallback is a substitute, never a second stage. When the server is
- * driving the sink the element stays wide open: attenuating in both places
+ * driving the sink the podcast's gain stays wide open: attenuating in both places
  * multiplies (80% sink x 80% element = 64%), so the podcast would sit quieter
  * than the alarm at every setting and disappear at low ones — and mpv plays the
  * alarm straight to the same sink, so it would never match.
  *
- * Writes are optimistic and throttled: dragging the slider must feel immediate,
- * but must not shell out on every animation frame.
+ * Writes are optimistic and throttled: holding a stepper must feel immediate,
+ * but must not shell out on every repeat.
  */
 
 const WRITE_MS = 120
 
 export interface VolumeState {
   value: number
-  /** False when the server found no ALSA control — the slider is then local. */
+  /** False when the server found no ALSA control — the control is then local. */
   systemVolume: boolean
   set: (value: number) => void
 }
 
-export function useVolume(audioRef: React.RefObject<HTMLAudioElement | null>): VolumeState {
+export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
   const [value, setValue] = useState(50)
   const [systemVolume, setSystemVolume] = useState(true)
   const pending = useRef<number | null>(null)
@@ -74,11 +77,11 @@ export function useVolume(audioRef: React.RefObject<HTMLAudioElement | null>): V
     }
   }, [flush])
 
-  // One place owns the element's gain, so it also corrects itself if the server
+  // One place owns the podcast's gain, so it also corrects itself if the server
   // turns out not to support system volume after the first write.
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = systemVolume ? 1 : value / 100
-  }, [audioRef, systemVolume, value])
+    setPodcastGain(systemVolume ? 1 : value / 100)
+  }, [setPodcastGain, systemVolume, value])
 
   return { value, systemVolume, set }
 }

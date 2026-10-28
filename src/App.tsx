@@ -23,7 +23,7 @@ export default function App() {
   const alarms = useAlarms()
   const ha = useHA()
   const house = useHouse()
-  const volume = useVolume(player.audioRef)
+  const volume = useVolume(player.speech.setGain)
   const backlight = useBacklight()
   const settings = useSettings(backlight.setFullBrightness)
 
