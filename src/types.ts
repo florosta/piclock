@@ -46,3 +46,18 @@ export interface LiveSession {
   episodeId: string
   lastSync: number
 }
+
+// A show in the podcast libraries, whether or not any of its episodes are on the device.
+export interface PodcastSummary {
+  itemId: string      // the ABS library item id
+  title: string
+  coverUrl: string
+}
+
+// A show as the picker's podcast level lists it.
+export interface PodcastRow extends PodcastSummary {
+  unplayed: number        // on-device episodes not finished
+  inProgress: boolean     // any of them started
+  lastActivity: number    // ms: newest lastUpdate of its episodes or listenedAt of its history; 0 if none
+  hasSelected: boolean    // the selected episode is one of its own
+}

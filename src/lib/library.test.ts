@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {
   isPlayed, episodeState, unplayed, pickDefaultEpisode,
   buildHistory, isLive, savedProgress, isSweepCandidate, hidePending, releasePending, withoutId,
+  buildPodcastRows,
 } from './library.ts'
-import type { Episode, ListenSession } from '../types.ts'
+import type { Episode, HistoryEntry, ListenSession, PodcastSummary } from '../types.ts'
 import { PLAYED_THRESHOLD } from '../config/library.ts'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -192,4 +193,82 @@ test('savedProgress: at or past the threshold it stays below it, so a save canno
     assert.ok(progress < PLAYED_THRESHOLD, `${position}: ${progress}`)
     assert.equal(isPlayed(progress * 100, 100), false)
   }
+})
+
+// ── buildPodcastRows ─────────────────────────────────────────────────────
+const show = (itemId: string, title = itemId): PodcastSummary => ({ itemId, title, coverUrl: `cover-${itemId}` })
+const onShow = (id: string, itemId: string, over: Partial<Episode> = {}) =>
+  ep(id, { podcast: { title: itemId, itemId, coverUrl: `cover-${itemId}` }, ...over })
+const heard = (itemId: string, listenedAt: number, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
+  itemId, episodeId: `h-${itemId}-${listenedAt}`, title: 'Heard', show: `Show ${itemId}`,
+  outcome: 'played', fraction: 1, listenedAt, ...over,
+})
+
+test('buildPodcastRows: empty input lists nothing', () => {
+  assert.deepEqual(buildPodcastRows([], [], [], null), [])
+})
+
+test('buildPodcastRows: counts, in progress and activity per show', () => {
+  const rows = buildPodcastRows(
+    [show('a', 'Alpha')],
+    [onShow('1', 'a', { lastUpdate: 5 }), onShow('2', 'a', { startTime: 30, lastUpdate: 9 })],
+    [heard('a', 7)],
+    null,
+  )
+  assert.deepEqual(rows, [{
+    itemId: 'a', title: 'Alpha', coverUrl: 'cover-a',
+    unplayed: 2, inProgress: true, lastActivity: 9, hasSelected: false,
+  }])
+})
+
+test('buildPodcastRows: finished episodes are not counted as unplayed', () => {
+  const [row] = buildPodcastRows([show('a')], [onShow('1', 'a'), onShow('2', 'a', { isFinished: true })], [], null)
+  assert.equal(row.unplayed, 1)
+})
+
+test('buildPodcastRows: most recent activity first, then title', () => {
+  const rows = buildPodcastRows(
+    [show('q', 'Quiet'), show('b', 'Beta'), show('a', 'Alpha'), show('h', 'Heard')],
+    [onShow('1', 'b', { lastUpdate: 20 }), onShow('2', 'a')],
+    [heard('h', 50)],
+    null,
+  )
+  assert.deepEqual(rows.map(r => r.itemId), ['h', 'b', 'a', 'q'])
+})
+
+test('buildPodcastRows: a show with nothing unplayed stays listed', () => {
+  const rows = buildPodcastRows([show('a'), show('b')], [onShow('1', 'a')], [], null)
+  assert.deepEqual(rows.map(r => [r.itemId, r.unplayed, r.inProgress]), [['a', 1, false], ['b', 0, false]])
+})
+
+test('buildPodcastRows: the selected episode\'s show comes first, whatever its activity', () => {
+  const rows = buildPodcastRows(
+    [show('a', 'Alpha'), show('z', 'Zed')],
+    [onShow('1', 'a', { lastUpdate: 99 })],
+    [],
+    'z',
+  )
+  assert.deepEqual(rows.map(r => [r.itemId, r.hasSelected]), [['z', true], ['a', false]])
+})
+
+test('buildPodcastRows: a show known only from episodes is listed from them', () => {
+  const rows = buildPodcastRows([], [onShow('1', 'a', { lastUpdate: 3 })], [], null)
+  assert.deepEqual(rows, [{
+    itemId: 'a', title: 'a', coverUrl: 'cover-a',
+    unplayed: 1, inProgress: false, lastActivity: 3, hasSelected: false,
+  }])
+})
+
+test('buildPodcastRows: a show known only from history is listed from it, without a cover', () => {
+  const rows = buildPodcastRows([], [], [heard('a', 4), heard('a', 8)], 'a')
+  assert.deepEqual(rows, [{
+    itemId: 'a', title: 'Show a', coverUrl: '',
+    unplayed: 0, inProgress: false, lastActivity: 8, hasSelected: true,
+  }])
+})
+
+test('buildPodcastRows: the summary wins over episode data for title and cover', () => {
+  const [row] = buildPodcastRows([show('a', 'From the library')], [onShow('1', 'a')], [heard('a', 1)], null)
+  assert.equal(row.title, 'From the library')
+  assert.equal(row.coverUrl, 'cover-a')
 })

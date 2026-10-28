@@ -1,5 +1,5 @@
 import { PLAYED_THRESHOLD, LIVE_SESSION_MS, HISTORY_LIMIT, RECENT_MS } from '../config/library.ts'
-import type { Episode, ListenSession, HistoryEntry, LiveSession } from '../types.ts'
+import type { Episode, ListenSession, HistoryEntry, LiveSession, PodcastRow, PodcastSummary } from '../types.ts'
 
 export function isPlayed(position: number, duration: number): boolean {
   if (!Number.isFinite(position) || !Number.isFinite(duration)) return false
@@ -100,3 +100,38 @@ export function releasePending(
 
 export const withoutId = (ids: ReadonlySet<string>, id: string): ReadonlySet<string> =>
   new Set([...ids].filter(other => other !== id))
+
+// The picker's podcast level: every show the clock knows of, from the library list
+// first and then from its episodes and history, so a show still lists when the
+// library list failed. The selected episode's show leads; the rest go by most
+// recent activity, then title. A show with nothing unplayed stays listed.
+export function buildPodcastRows(
+  podcasts: PodcastSummary[], episodes: Episode[], history: HistoryEntry[], selectedItemId: string | null,
+): PodcastRow[] {
+  const shows = new Map<string, PodcastSummary>()
+  const learn = (summary: PodcastSummary) => { if (!shows.has(summary.itemId)) shows.set(summary.itemId, summary) }
+  podcasts.forEach(learn)
+  episodes.forEach(ep => learn({ itemId: ep.podcast.itemId, title: ep.podcast.title, coverUrl: ep.podcast.coverUrl }))
+  history.forEach(h => learn({ itemId: h.itemId, title: h.show, coverUrl: '' }))
+
+  const left = unplayed(episodes)
+  return [...shows.values()]
+    .map((summary): PodcastRow => {
+      const own = left.filter(ep => ep.podcast.itemId === summary.itemId)
+      const times = [
+        ...own.map(ep => ep.lastUpdate),
+        ...history.filter(h => h.itemId === summary.itemId).map(h => h.listenedAt),
+      ]
+      return {
+        ...summary,
+        unplayed: own.length,
+        inProgress: own.some(ep => episodeState(ep) === 'inProgress'),
+        lastActivity: Math.max(0, ...times),
+        hasSelected: summary.itemId === selectedItemId,
+      }
+    })
+    .sort((a, b) =>
+      Number(b.hasSelected) - Number(a.hasSelected)
+      || b.lastActivity - a.lastActivity
+      || a.title.localeCompare(b.title))
+}
