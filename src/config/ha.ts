@@ -69,6 +69,12 @@ export function isScene(e: { domain: string }): boolean {
   return SCENE_DOMAINS.has(e.domain)
 }
 
+/** The service call that runs a script or scene; null for anything else. */
+export function sceneCall(e: { domain: string; entity_id: string }):
+  { domain: string; service: 'turn_on'; entity_id: string } | null {
+  return isScene(e) ? { domain: e.domain, service: 'turn_on', entity_id: e.entity_id } : null
+}
+
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean', 'cover', 'lock'])
 
 /** Returns true for entities that should appear in the house panel. */

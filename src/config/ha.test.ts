@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { configFor, iconFor, isScene, scenesIn, showInHousePanel } from './ha.ts'
+import { configFor, iconFor, isScene, sceneCall, scenesIn, showInHousePanel } from './ha.ts'
 import type { DiscoveredEntity } from './ha.ts'
 
 function entity(entity_id: string, name = entity_id, extra: Partial<DiscoveredEntity> = {}): DiscoveredEntity {
@@ -58,4 +58,16 @@ test('a script or scene is drawn with the moon', () => {
   assert.equal(config.type, 'scene')
   assert.equal(iconFor(config, 'off'), 'moon')
   assert.equal(iconFor(configFor(entity('scene.movie_night', 'Movie Night')), 'unknown'), 'moon')
+})
+
+test('sceneCall runs a script or scene with turn_on', () => {
+  assert.deepEqual(sceneCall(entity('script.goodnight')),
+    { domain: 'script', service: 'turn_on', entity_id: 'script.goodnight' })
+  assert.deepEqual(sceneCall(entity('scene.movie_night')),
+    { domain: 'scene', service: 'turn_on', entity_id: 'scene.movie_night' })
+})
+
+test('sceneCall refuses anything that is not a script or scene', () => {
+  assert.equal(sceneCall(entity('light.lamp')), null)
+  assert.equal(sceneCall(entity('switch.kettle')), null)
 })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { sceneCall } from '../config/ha'
 import type { DiscoveredEntity } from '../config/ha'
 
 /**
@@ -21,9 +22,11 @@ export interface HouseState {
   configured: boolean
   refresh: () => void
   toggle: (entity: DiscoveredEntity) => void
-  /** Run a script or scene. Only ever on a tap: nothing here runs one by itself. */
+  /** Run a script or scene. Only ever on a tap: nothing here runs one by itself.
+   *  Anything else is ignored, as is a repeat tap while the first is in flight or lit. */
   activate: (entity: DiscoveredEntity) => void
-  /** The script or scene just run, lit for SCENE_FEEDBACK_MS; null otherwise. */
+  /** The script or scene HA just accepted, lit for SCENE_FEEDBACK_MS; null otherwise.
+   *  A call that fails never lights. */
   activated: string | null
 }
 
@@ -32,6 +35,13 @@ export interface HouseState {
  * to idle at once, so without this the tap would show nothing.
  */
 const SCENE_FEEDBACK_MS = 2000
+
+/**
+ * turn_on returns as soon as HA has started a script, not when it has finished
+ * switching things, so the panel looks again this long after the tap (and once
+ * more when the tile goes out).
+ */
+const SCENE_SETTLE_MS = 1500
 
 /** Domains do not share one on/off service — a cover opens, a lock locks. */
 function serviceFor(domain: string, state: string): { domain: string; service: string } | null {
@@ -87,21 +97,41 @@ export function useHouse(): HouseState {
   }, [])
 
   const [activated, setActivated] = useState<string | null>(null)
-  const unlight = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(unlight.current), [])
+  // The scene in flight or lit: a ref, so a second tap in the same frame sees it.
+  const running = useRef<string | null>(null)
+  const sceneTimers = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(() => () => sceneTimers.current.forEach(clearTimeout), [])
+  const after = useCallback((ms: number, fn: () => void) => {
+    sceneTimers.current.push(setTimeout(fn, ms))
+  }, [])
 
   const activate = useCallback((entity: DiscoveredEntity) => {
-    setActivated(entity.entity_id)
-    clearTimeout(unlight.current)
-    unlight.current = setTimeout(() => setActivated(null), SCENE_FEEDBACK_MS)
-    // Both domains run on turn_on. Refreshed once the call has landed, so the
-    // lights it switched show their new state.
+    const call = sceneCall(entity)
+    const id = entity.entity_id
+    if (!call || running.current === id) return
+    running.current = id
+    after(SCENE_SETTLE_MS, refresh)
+    // Lit only once HA has accepted the call: a failed tap leaves the tile idle.
+    // useHouse has no error state to report it through, so idle is the signal.
     fetch('/api/ha/service', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain: entity.domain, service: 'turn_on', entity_id: entity.entity_id }),
-    }).catch(() => {}).finally(refresh)
-  }, [refresh])
+      body: JSON.stringify(call),
+    })
+      .then(r => r.ok, () => false)
+      .then(ok => {
+        if (!ok) {
+          if (running.current === id) running.current = null
+          return
+        }
+        setActivated(id)
+        after(SCENE_FEEDBACK_MS, () => {
+          setActivated(current => (current === id ? null : current))
+          if (running.current === id) running.current = null
+          refresh()
+        })
+      })
+  }, [refresh, after])
 
   return { areas, loading, configured, refresh, toggle, activate, activated }
 }
