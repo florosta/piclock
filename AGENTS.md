@@ -13,9 +13,10 @@ src/
                          HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
                          (closes a swiped-open row), TRACKER_TIMEOUT_MS,
                          SAVE_TIMEOUT_MS; shared by client and server
-    audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, LEVELLER,
-                         MAKEUP_GAIN, LIMITER) and VOLUME_STEP; starting guesses,
-                         tuned by ear
+    audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
+                         LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
+                         GAIN_SMOOTHING_S, VOLUME_STEP. MAKEUP_GAIN is a trim that
+                         matches levelling on to off (measured); the rest tuned by ear
   lib/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates, the podcast
@@ -24,7 +25,7 @@ src/
                          snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
     speechChain.ts     — createSpeechChain: high-pass → leveller → makeup gain →
-                         limiter, with a bypass (setEnabled) (+ test)
+                         limiter, with a bypass (setEnabled); contextOutcome (+ test)
     volume.ts          — stepVolume: a stepper press, clamped 0–100 (+ test)
   hooks/
     usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
@@ -33,7 +34,9 @@ src/
                          currentEpisodeRef mirrors state to avoid stale closure in play() — do not remove
     useSpeechChain.ts  — the podcast's Web Audio path, called by usePlayer: built on
                          the first play, the element wrapped only once the context
-                         runs; any failure plays unprocessed. Owns the output gain
+                         runs; any failure plays unprocessed. A context that will not
+                         run again after the wrap: saves, reloads, and the chain stays
+                         off until the browser restarts. Owns the output gain
     useEpisodes.ts     — ABS episode fetching; unplayed on-device list, plus
                          listening history from /api/history and every show
                          from /api/podcasts
