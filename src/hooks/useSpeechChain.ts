@@ -10,7 +10,9 @@ import { GAIN_SMOOTHING_S, RESUME_TIMEOUT_MS } from '../config/audio'
  * context is known to be running: createMediaElementSource redirects the
  * element's sound into the graph for good, and a context that never starts
  * would leave the podcast silent. Until then, and if anything fails before the
- * wrap, the element plays straight to the speakers, unprocessed.
+ * wrap, the element plays straight to the speakers, unprocessed. If the chain
+ * fails after the wrap, it plays unprocessed through the context, which is
+ * still kept, resumed and watched as below.
  *
  * After the wrap the podcast can only be heard through the context, and an
  * element cannot be unwrapped. So a context that stops running while playing is
@@ -33,10 +35,13 @@ export interface SpeechChainControls {
   setGain: (gain: number) => void
 }
 
+// Exists once the element is wrapped, whatever else failed: the context is then
+// the only way the podcast is heard, so it is kept and watched. chain and gain
+// are null when building them failed and the source went straight on.
 interface Graph {
   ctx: AudioContext
-  chain: SpeechChain
-  gain: GainNode
+  chain: SpeechChain | null
+  gain: GainNode | null
 }
 
 // Set when the chain was given up on; read before building it. Survives a
@@ -51,19 +56,24 @@ function markSpeechOffThisBoot() {
   try { sessionStorage.setItem(SPEECH_OFF_KEY, '1') } catch { /* the reload then tries the chain again */ }
 }
 
-// Wrap the element and wire it. If anything after the wrap fails, the source
-// goes straight to the speakers rather than nowhere, and the error is rethrown.
-function wire(ctx: AudioContext, el: HTMLAudioElement): Graph {
-  const source = ctx.createMediaElementSource(el)
+// Wire an already wrapped element. Never throws: if the chain cannot be built
+// the source goes through the output gain alone, and failing that straight to
+// the speakers, rather than nowhere.
+function wire(ctx: AudioContext, source: MediaElementAudioSourceNode): Graph {
+  let gain: GainNode | null = null
   try {
-    const chain = createSpeechChain(ctx, source)
-    const gain = ctx.createGain()
-    chain.output.connect(gain)
+    gain = ctx.createGain()
     gain.connect(ctx.destination)
+    const chain = createSpeechChain(ctx, source)
+    chain.output.connect(gain)
     return { ctx, chain, gain }
   } catch (e) {
+    console.error('Speech chain: could not be built, playing unprocessed', e)
+    try {
+      if (gain) { source.connect(gain); return { ctx, chain: null, gain } }
+    } catch { /* fall through to the speakers */ }
     source.connect(ctx.destination)
-    throw e
+    return { ctx, chain: null, gain: null }
   }
 }
 
@@ -117,7 +127,7 @@ export function useSpeechChain(
   const applyGain = useCallback((glide: boolean) => {
     const el = audioRef.current
     const graph = graphRef.current
-    if (graph) {
+    if (graph?.gain) {
       const param = graph.gain.gain
       if (glide) param.setTargetAtTime(gainRef.current, graph.ctx.currentTime, GAIN_SMOOTHING_S)
       else param.value = gainRef.current
@@ -144,10 +154,11 @@ export function useSpeechChain(
           ctx.close().catch(() => {})
           throw new Error(`audio context is ${ctx.state}`)
         }
-        const graph = wire(ctx, el)
+        // Throws if the element cannot be wrapped: then nothing is, and it
+        // still plays directly. Past this line the context is kept for good.
+        const source = ctx.createMediaElementSource(el)
+        const graph = wire(ctx, source)
         graphRef.current = graph
-        graph.chain.setEnabled(levellingRef.current)
-        applyGain(false)
         // A context that stops while the podcast plays is asked to run again.
         ctx.addEventListener('statechange', () => {
           if (ctx.state === 'closed') giveUp(ctx.state)
@@ -155,9 +166,12 @@ export function useSpeechChain(
             ctx.resume().then(() => check(ctx), () => giveUp(ctx.state))
           }
         })
+        graph.chain?.setEnabled(levellingRef.current)
+        applyGain(false)
       })
       .catch(e => {
-        ctxRef.current = null
+        // Once wrapped, the context stays: every play must still resume it.
+        if (!graphRef.current) ctxRef.current = null
         fail('could not start, playing unprocessed', e)
       })
   }, [applyGain, check, fail, giveUp])
@@ -182,7 +196,7 @@ export function useSpeechChain(
 
   const setLevelling = useCallback((on: boolean) => {
     levellingRef.current = on
-    graphRef.current?.chain.setEnabled(on)
+    graphRef.current?.chain?.setEnabled(on)
   }, [])
 
   const setGain = useCallback((gain: number) => {
