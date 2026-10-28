@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DiscoveredEntity } from '../config/ha'
 
 /**
@@ -21,7 +21,17 @@ export interface HouseState {
   configured: boolean
   refresh: () => void
   toggle: (entity: DiscoveredEntity) => void
+  /** Run a script or scene. Only ever on a tap: nothing here runs one by itself. */
+  activate: (entity: DiscoveredEntity) => void
+  /** The script or scene just run, lit for SCENE_FEEDBACK_MS; null otherwise. */
+  activated: string | null
 }
+
+/**
+ * How long a scene tile stays lit after a tap. A script's own state goes back
+ * to idle at once, so without this the tap would show nothing.
+ */
+const SCENE_FEEDBACK_MS = 2000
 
 /** Domains do not share one on/off service — a cover opens, a lock locks. */
 function serviceFor(domain: string, state: string): { domain: string; service: string } | null {
@@ -76,5 +86,22 @@ export function useHouse(): HouseState {
     }).catch(() => {})
   }, [])
 
-  return { areas, loading, configured, refresh, toggle }
+  const [activated, setActivated] = useState<string | null>(null)
+  const unlight = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(unlight.current), [])
+
+  const activate = useCallback((entity: DiscoveredEntity) => {
+    setActivated(entity.entity_id)
+    clearTimeout(unlight.current)
+    unlight.current = setTimeout(() => setActivated(null), SCENE_FEEDBACK_MS)
+    // Both domains run on turn_on. Refreshed once the call has landed, so the
+    // lights it switched show their new state.
+    fetch('/api/ha/service', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: entity.domain, service: 'turn_on', entity_id: entity.entity_id }),
+    }).catch(() => {}).finally(refresh)
+  }, [refresh])
+
+  return { areas, loading, configured, refresh, toggle, activate, activated }
 }

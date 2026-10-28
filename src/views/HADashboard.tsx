@@ -1,4 +1,4 @@
-import { configFor, iconFor, showInHousePanel, sortAreas, sortEntities, valueFor } from '../config/ha'
+import { configFor, iconFor, isScene, scenesIn, showInHousePanel, sortAreas, sortEntities, valueFor } from '../config/ha'
 import type { DiscoveredEntity, EntityConfig } from '../config/ha'
 import type { HouseState } from '../hooks/useHouse'
 import Icon from '../ui/Icon'
@@ -13,13 +13,16 @@ interface Props {
 }
 
 export default function HADashboard({ house, onClose }: Props) {
-  const { areas, loading, configured, toggle } = house
+  const { areas, loading, configured, toggle, activate, activated } = house
 
   // Everything below is derived from what HA reported — no entity, area or
-  // ordering is written down in this repo.
+  // ordering is written down in this repo, bar SCENE_ORDER and AREA_ORDER.
+  // Scripts and scenes lead, as their own section: Goodnight is why the panel
+  // gets opened at night.
+  const scenes = scenesIn(areas)
   const sections = sortAreas(areas).map(({ area, entities }) => {
     const withConfig = entities
-      .filter(entity => showInHousePanel(entity))
+      .filter(entity => showInHousePanel(entity) && !isScene(entity))
       .map(entity => ({ entity, config: configFor(entity) }))
       .filter(({ config }) => config.label)
     const order = sortEntities(withConfig.map(w => w.config))
@@ -37,10 +40,25 @@ export default function HADashboard({ house, onClose }: Props) {
         <div style={sheet.status}>Loading…</div>
       ) : !configured ? (
         <div style={sheet.status}>Home Assistant is not configured</div>
-      ) : sections.length === 0 ? (
+      ) : sections.length === 0 && scenes.length === 0 ? (
         <div style={sheet.status}>Nothing to show</div>
       ) : (
         <Scroller style={{ ...sheet.body, minHeight: 0 }}>
+          {scenes.length > 0 && (
+            <div style={s.section}>
+              <div style={sheet.sectionLabel}>Scenes</div>
+              <div style={s.row}>
+                {scenes.map(entity => (
+                  <SceneTile
+                    key={entity.entity_id}
+                    entity={entity}
+                    lit={activated === entity.entity_id}
+                    onActivate={activate}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           {sections.map(({ area, items }) => (
             <div key={area} style={s.section}>
               <div style={sheet.sectionLabel}>{area}</div>
@@ -59,6 +77,30 @@ export default function HADashboard({ house, onClose }: Props) {
         </Scroller>
       )}
     </Sheet>
+  )
+}
+
+/**
+ * A script or scene: twice a light's width, with a label you can read from the
+ * pillow. Its own state goes straight back to idle, so the lit state is the
+ * hook's brief acknowledgement of the tap, not HA's.
+ */
+function SceneTile({ entity, lit, onActivate }: {
+  entity: DiscoveredEntity
+  lit: boolean
+  onActivate: (entity: DiscoveredEntity) => void
+}) {
+  const config = configFor(entity)
+  return (
+    <Touchable
+      onClick={() => onActivate(entity)}
+      active={lit}
+      aria-label={config.label}
+      style={{ ...s.tile, ...s.sceneTile }}
+    >
+      <Icon name={iconFor(config, entity.state)} style={{ fontSize: 'var(--t-lg)' }} />
+      <span style={s.sceneLabel}>{config.label}</span>
+    </Touchable>
   )
 }
 
@@ -103,6 +145,7 @@ function EntityTile({ entity, config, onToggle }: {
 }
 
 const TILE = '15vw'
+const SCENE_TILE_HEIGHT = '10vw'
 
 const s: Record<string, React.CSSProperties> = {
   section: { display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' },
@@ -133,6 +176,19 @@ const s: Record<string, React.CSSProperties> = {
     overflow: 'hidden', maxWidth: '100%',
   },
   wideTile: { gridColumn: 'span 2' },
+  // Wide rather than tall: the row of scenes should not push the rooms off screen.
+  sceneTile: {
+    gridColumn: 'span 2',
+    height: SCENE_TILE_HEIGHT,
+    flexDirection: 'row', gap: 'var(--s-2)',
+    padding: '0 var(--s-3)',
+  },
+  sceneLabel: {
+    fontSize: 'var(--t-md)',
+    textAlign: 'left', lineHeight: 1.15,
+    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+    overflow: 'hidden', minWidth: 0,
+  },
   wordValue: { fontSize: 'var(--t-md)' },
   tileIcon: { fontSize: 'var(--t-md)', opacity: 'var(--o-tertiary)', display: 'flex' },
   tileValue: {
