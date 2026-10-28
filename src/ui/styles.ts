@@ -3,6 +3,14 @@
  * sheet header, status line, label and section heading is literally the same
  * object rather than four near-identical copies that drift apart.
  */
+// A row's meta line. The history row is already quiet at the row, so its meta
+// line takes this as it is; an on-device row's adds its own opacity.
+export const meta: React.CSSProperties = {
+  fontSize: 'var(--t-xs)',
+  marginTop: 'var(--s-1)',
+  textAlign: 'left',
+}
+
 export const s: Record<string, React.CSSProperties> = {
   overlay: {
     position: 'fixed', inset: 0,
@@ -29,17 +37,21 @@ export const s: Record<string, React.CSSProperties> = {
     background: 'var(--surface-track)',
   },
   header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--s-3)',
     padding: 'var(--s-2) var(--s-4) var(--s-3)',
     flexShrink: 0,
   },
+  // The back arrow and the title. Takes what the actions leave, so a long title
+  // (a show's name) ellipses rather than pushing the close button off.
+  lead: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 'var(--s-1)' },
   title: {
     fontSize: 'var(--t-sm)',
     letterSpacing: 'var(--track-wide)',
     textTransform: 'uppercase',
     opacity: 'var(--o-secondary)',
+    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
-  actions: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center' },
+  actions: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexShrink: 0 },
   iconBtn: {
     background: 'none', border: 'none',
     fontSize: 'var(--t-lg)',
@@ -70,5 +82,36 @@ export const s: Record<string, React.CSSProperties> = {
     opacity: 'var(--o-tertiary)',
     letterSpacing: 'var(--track-wide)',
     textTransform: 'uppercase',
+  },
+
+  /* List rows: the episode list and the podcast list draw theirs the same */
+  list: {
+    flex: 1, minHeight: 0,
+    padding: '0 var(--s-4) var(--s-4)',
+  },
+  rows: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
+  row: {
+    flex: 1, minWidth: 0,
+    display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
+    padding: 'var(--s-2) var(--s-3)',
+    borderRadius: 'var(--r-md)',
+    textAlign: 'left',
+    opacity: 1,
+  },
+  cover: {
+    width: '10vw', height: '10vw', borderRadius: 'var(--r-sm)',
+    objectFit: 'cover', flexShrink: 0,
+    background: 'var(--surface)',
+  },
+  info: { flex: 1, overflow: 'hidden', minWidth: 0 },
+  epTitle: {
+    fontSize: 'var(--t-md)',
+    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    textAlign: 'left',
+  },
+  epMeta: { ...meta, opacity: 'var(--o-tertiary)' },
+  mark: {
+    width: 'var(--t-lg)', fontSize: 'var(--t-lg)', flexShrink: 0,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
 }

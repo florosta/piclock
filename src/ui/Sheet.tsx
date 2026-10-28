@@ -25,10 +25,12 @@ interface Props {
   onClose: () => void
   /** Extra icon buttons in the header, left of the close button. */
   actions?: React.ReactNode
+  /** Shows a back arrow left of the title: up a level within the sheet. */
+  onBack?: () => void
   children: React.ReactNode
 }
 
-export default function Sheet({ title, onClose, actions, children }: Props) {
+export default function Sheet({ title, onClose, actions, onBack, children }: Props) {
   const down = useRef<{ x: number; y: number; onBackdrop: boolean } | null>(null)
   const swipe = useRef<number | null>(null)
 
@@ -68,7 +70,10 @@ export default function Sheet({ title, onClose, actions, children }: Props) {
         </div>
 
         <div style={s.header}>
-          <span style={s.title}>{title}</span>
+          <div style={s.lead}>
+            {onBack && <IconButton name="back" label="Back" onClick={onBack} />}
+            <span style={s.title}>{title}</span>
+          </div>
           <div style={s.actions}>
             {actions}
             <IconButton name="close" label="Close" onClick={onClose} />
