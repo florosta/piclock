@@ -286,14 +286,20 @@ const s: Record<string, React.CSSProperties> = {
   showLine: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
     lineHeight: 1, minHeight: 'var(--t-sm)',
+    maxWidth: '100%',
     fontSize: 'var(--t-xs)',
     letterSpacing: 'var(--track-wide)',
     textTransform: 'uppercase',
   },
-  show: { opacity: 'var(--o-secondary)' },
+  // One line, always: a long show name ellipses rather than wrapping into the clock.
+  show: {
+    opacity: 'var(--o-secondary)',
+    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
+  },
   // Tier 2: a step up from the show's name beside it, in size and in light.
   sleep: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
+    flexShrink: 0,
     fontSize: 'var(--t-sm)',
     letterSpacing: 'var(--track-label)',
     opacity: 'var(--o-primary)',
