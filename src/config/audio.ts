@@ -6,10 +6,11 @@
  * server) never passes through it.
  *
  * Chromium's DynamicsCompressorNode adds its own automatic makeup gain, growing
- * with how hard the threshold and ratio squeeze (measured: about +15 dB over the
- * bypass with no trim). MAKEUP_GAIN is the trim that cancels it, so levelling on
- * and off play speech at the same level. Change LEVELLER or LIMITER and the trim
- * that matches moves too.
+ * with how hard the threshold and ratio squeeze (the limiter alone adds a flat
+ * +3.4 dB). MAKEUP_GAIN is the trim that cancels it, so levelling on and off
+ * play speech at about the same level. How much it cancels depends on the
+ * signal (the compressor senses peaks), and changing LEVELLER or LIMITER moves
+ * the trim that matches.
  */
 
 export interface CompressorSettings {
@@ -37,9 +38,11 @@ export const LEVELLER: CompressorSettings = {
   releaseS: 0.25,    // 250 ms: shorter pumps on pauses, longer drags speech down after a bang
 }
 
-// A trim after the leveller that matches ON to OFF in level: 0.3 (about -10.5 dB)
-// measured -0.2 dB on -18 dBFS speech. Raise it to lift speech above the bypass.
-export const MAKEUP_GAIN = 0.3
+// A trim after the leveller that roughly matches ON to OFF in level: 0.65 (about
+// -3.7 dB) measured, on speech-like noise, ON -2.7 / -0.7 / +1.2 dB against OFF at
+// -18 / -21 / -24 dBFS RMS: never louder at normal levels, lifting quiet shows a
+// little. Confirm by ear on real podcasts. Raise it to lift speech above the bypass.
+export const MAKEUP_GAIN = 0.65
 
 // The limiter: a ceiling for whatever the leveller let through. Not meant to work
 // on speech, only on peaks.
