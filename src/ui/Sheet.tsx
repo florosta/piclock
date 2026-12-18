@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import Icon from './Icon'
 import Touchable from './Touchable'
 import { s } from './styles'
+import { useIdle } from '../hooks/useIdle'
 
 /**
  * The one bottom sheet. Episodes, alarms and the house panel were each
@@ -14,11 +15,14 @@ import { s } from './styles'
  *    came up on the backdrop without travelling — so flicking a list and
  *    lifting off past its edge no longer throws the sheet away;
  *  - a downward swipe on the grab handle closes, which is where a hand
- *    reaches first.
+ *    reaches first;
+ *  - left alone, it closes itself after IDLE_CLOSE_MS, so a sheet opened
+ *    at night is not still glowing over the clock in the morning.
  */
 
 const TAP_SLOP = 12
 const SWIPE_CLOSE = 60
+const IDLE_CLOSE_MS = 60 * 1000  // well inside the backlight's 2 min dim
 
 interface Props {
   title: string
@@ -31,6 +35,7 @@ interface Props {
 export default function Sheet({ title, onClose, actions, children }: Props) {
   const down = useRef<{ x: number; y: number; onBackdrop: boolean } | null>(null)
   const swipe = useRef<number | null>(null)
+  useIdle(IDLE_CLOSE_MS, onClose)
 
   function backdropDown(e: React.PointerEvent) {
     down.current = { x: e.clientX, y: e.clientY, onBackdrop: e.target === e.currentTarget }
