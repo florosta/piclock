@@ -11,7 +11,7 @@ echo "→ building..."
 npm run build
 
 echo "→ syncing to pi..."
-rsync -a --exclude='node_modules' --exclude='.git' --exclude='.env' ./ $PI:/home/florence/piclock-app/
+rsync -a --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude='.env' ./ $PI:/home/florence/piclock-app/
 
 echo "→ restarting server..."
 ssh $PI 'chmod +x /home/florence/piclock-app/restart.sh && /home/florence/piclock-app/restart.sh'
