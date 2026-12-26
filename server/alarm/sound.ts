@@ -1,17 +1,22 @@
 /**
  * What the alarm plays: the day's own piece, made ahead of time, or the bundled
  * one if that is missing. It repeats until someone answers. Ringing never
- * waits: by then everything is a file on disk.
+ * waits: by then everything is a file on disk. The voice is a second version of
+ * the start, used only if it was ready in time.
  */
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import {
-  ALARM_VOLUME, COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS,
+  ALARM_VOLUME, COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS, RISE_DARK_S, RISE_S,
 } from '../../src/config/alarmSound.ts'
+import { VOICE_ATTEMPTS, VOICE_FRESH_MS } from '../../src/config/voice.ts'
+import { mixOpening, readWav } from '../voice/opening.ts'
+import type { Say } from '../voice/say.ts'
 import type { Day } from './compose.ts'
 import { localDate } from './day.ts'
+import { wav } from './synth.ts'
 
 /** Plays start once, then loop over and over. */
 interface Sound { start: string; loop: string }
@@ -32,6 +37,8 @@ export interface AlarmSoundDeps {
   setVolume: (percent: number) => void
   readDay: (at: Date) => Promise<Day>
   compose?: (folder: string, day: Day) => Promise<void>
+  /** Makes the clip of the voice. Without it the alarm is music alone. */
+  say?: Say
   play?: (args: string[]) => ChildProcess
   now?: () => Date
 }
@@ -68,11 +75,15 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
   const own = () => (deps.override && existsSync(deps.override) ? deps.override : null)
   const present = (s: Sound) => existsSync(s.start) && existsSync(s.loop)
   const bundled = pair(deps.sounds, 'morning', 'mp3')
+  const voicedStart = (date: string) => path.join(deps.cache, `${date}-voiced.wav`)
 
   let player: ChildProcess | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
-  let composing = false
+  let preparing = false
   const attempts = new Map<string, number>()
+  // Which alarm the voiced start was made for. Only in memory: after a restart the time in it may be wrong.
+  let voicedFor: number | null = null
+  let voiceTries = { at: 0, count: 0 }
 
   function silence() {
     clearTimeout(retry)
@@ -100,6 +111,45 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
     proc.on('close', next)
   }
 
+  async function prepareMusic(next: Date) {
+    const date = localDate(next)
+    const tried = attempts.get(date) ?? 0
+    if (tried >= COMPOSE_ATTEMPTS || present(pair(deps.cache, date, 'wav'))) return
+    attempts.set(date, tried + 1)
+    try {
+      mkdirSync(deps.cache, { recursive: true })
+      for (const file of readdirSync(deps.cache)) {
+        if (!file.startsWith(date)) rmSync(path.join(deps.cache, file), { force: true })
+      }
+      const day = await deps.readDay(next)
+      await compose(deps.cache, day)
+      console.log('alarm composed:', JSON.stringify(day))
+    } catch (e) {
+      console.error('alarm not composed:', e instanceof Error ? e.message : e)
+    }
+  }
+
+  async function prepareVoice(next: Date, snoozed: boolean) {
+    const at = next.getTime(), date = localDate(next)
+    if (!deps.say || voicedFor === at || !present(pair(deps.cache, date, 'wav'))) return
+    if (voiceTries.at !== at) voiceTries = { at, count: 0 }
+    if (voiceTries.count >= VOICE_ATTEMPTS) return
+    voiceTries.count++
+    voicedFor = null
+    try {
+      const said = await deps.say(next, snoozed)
+      if (!said) return
+      const open = readWav(readFileSync(path.join(deps.cache, `${date}-open.wav`)))
+      const mixed = mixOpening(open, readWav(readFileSync(said.clip)), said.dark ? RISE_DARK_S : RISE_S)
+      const file = voicedStart(date)
+      writeFileSync(`${file}.part`, wav(mixed))
+      renameSync(`${file}.part`, file)
+      voicedFor = at
+    } catch (e) {
+      console.error('alarm voice not added:', e instanceof Error ? e.message : e)
+    }
+  }
+
   return {
     ring() {
       const queue: Sound[] = []
@@ -108,33 +158,30 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
       else {
         if (deps.override) console.error(`Alarm sound not found, playing the day's piece: ${deps.override}`)
         const today = pair(deps.cache, localDate(now()), 'wav')
-        if (present(today)) queue.push(today)
+        if (present(today)) {
+          const late = voicedFor === null ? Infinity : now().getTime() - voicedFor
+          const voiced = voicedStart(localDate(now()))
+          if (late >= 0 && late <= VOICE_FRESH_MS && existsSync(voiced)) queue.push({ start: voiced, loop: today.loop })
+          queue.push(today)
+        }
       }
       playFrom([...queue, bundled])
     },
 
     stop: silence,
 
-    /** Call often, with when the next alarm is: composes its piece once it is close. */
-    async prepare(next: Date | null): Promise<void> {
-      if (!next || composing || own() || next.getTime() - now().getTime() > COMPOSE_LEAD_MS) return
-      const date = localDate(next)
-      const tried = attempts.get(date) ?? 0
-      if (tried >= COMPOSE_ATTEMPTS || present(pair(deps.cache, date, 'wav'))) return
-      composing = true
-      attempts.set(date, tried + 1)
+    /**
+     * Call often, with when it next rings and whether that is the end of a snooze:
+     * composes the day's piece once it is close, then adds the voice.
+     */
+    async prepare(next: Date | null, snoozed = false): Promise<void> {
+      if (!next || preparing || own() || next.getTime() - now().getTime() > COMPOSE_LEAD_MS) return
+      preparing = true
       try {
-        mkdirSync(deps.cache, { recursive: true })
-        for (const file of readdirSync(deps.cache)) {
-          if (!file.startsWith(date)) rmSync(path.join(deps.cache, file), { force: true })
-        }
-        const day = await deps.readDay(next)
-        await compose(deps.cache, day)
-        console.log('alarm composed:', JSON.stringify(day))
-      } catch (e) {
-        console.error('alarm not composed:', e instanceof Error ? e.message : e)
+        await prepareMusic(next)
+        await prepareVoice(next, snoozed)
       } finally {
-        composing = false
+        preparing = false
       }
     },
   }
