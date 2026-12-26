@@ -15,6 +15,7 @@ src/
     useEpisodes.ts     — ABS episode fetching
     useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
     useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
+    useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the <audio>
                          element's gain when the Pi reports no ALSA control
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
@@ -27,7 +28,8 @@ src/
                          evenodd. No strokes, no emoji
     Touchable.tsx      — every pressable thing: press feedback on pointerdown,
                          drag past 12px cancels the tap, optional hold-to-repeat
-    Sheet.tsx          — the one bottom sheet + IconButton
+    Sheet.tsx          — the one bottom sheet + IconButton; closes itself after
+                         1 min untouched (useIdle)
     Scroller.tsx       — scroll container; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
     styles.ts          — style fragments shared across sheets (header, label, status)
