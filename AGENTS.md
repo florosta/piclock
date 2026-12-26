@@ -43,6 +43,7 @@ src/
                          from /api/podcasts
     useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
     useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
+    useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the Pi reports no ALSA control
     useSettings.ts     — brightness, accent colour, Speech levelling (localStorage), power off
@@ -59,7 +60,8 @@ src/
     Touchable.tsx      — every pressable thing: press feedback on pointerdown,
                          drag past 12px cancels the tap, optional hold-to-repeat
     Sheet.tsx          — the one bottom sheet + IconButton; optional back arrow
-                         left of the title (onBack)
+                         left of the title (onBack); closes itself after 1 min
+                         untouched (useIdle)
     Scroller.tsx       — scroll container; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
     styles.ts          — style fragments shared across sheets (header, label, status,
