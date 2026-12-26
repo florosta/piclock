@@ -25,7 +25,6 @@
   --amber: #e8c97a;
   --amber-dim: rgba(232, 201, 122, 0.4);
   --amber-faint: rgba(232, 201, 122, 0.12);
-  --text-dim: rgba(232, 201, 122, 0.5);
   --font: 'Space Grotesk', system-ui, sans-serif;
   /* The big numerals only — clock face and firing alarm. Alien Block's glyphs
      are drawn wider than their advance width, so at this tracking they fuse
@@ -94,14 +93,11 @@ html, body, #root {
   html, body, #root { cursor: none; }
 }
 
-button, input {
+button {
   font-family: var(--font);
   color: var(--amber);
   touch-action: manipulation;
 }
-
-input { caret-color: var(--amber); }
-input::placeholder { color: var(--text-dim); opacity: 1; }
 
 button { -webkit-user-select: none; user-select: none; }
 

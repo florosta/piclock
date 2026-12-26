@@ -7,12 +7,14 @@ Bedside clock, podcast radio, and alarm system running on a Raspberry Pi kiosk.
 ```
 src/
   config/
-    ha.ts              — typed HA entity list (id, label, section, type, format)
-                         add/remove entities here; nothing else needs to change
+    ha.ts              — the clock's two readings (CLOCK_ENTITIES), and how a discovered
+                         entity is filtered (showInHousePanel), named, ordered and drawn
+                         (+ ha.test.ts)
     library.ts         — library constants: PLAYED_THRESHOLD (0.975), LIVE_SESSION_MS,
                          HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
                          (closes a swiped-open row), TRACKER_TIMEOUT_MS,
-                         SAVE_TIMEOUT_MS; shared by client and server
+                         SAVE_TIMEOUT_MS, EPISODES_RETRY_MS (asking again when the first
+                         list fails: ABS starts after the page); shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
                          ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
     alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
@@ -60,7 +62,7 @@ src/
                          (localhost) dims or sleeps, never a browser on the LAN
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
-                         output gain (useSpeechChain) when the Pi reports no ALSA control
+                         output gain (useSpeechChain) when the server finds no control
     useSettings.ts     — brightness (from useBacklight), accent colour, Speech levelling (localStorage), power off
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
@@ -79,6 +81,8 @@ src/
                          untouched (useIdle)
     Scroller.tsx       — scroll container; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
+    ListStatus.tsx     — a list's loading, error or empty line
+    Cover.tsx          — a list row's cover art
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
   views/
@@ -134,17 +138,17 @@ server/library.ts      — ABS listening-session proxy, hard delete, finish, his
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
 alarm-state.json       — what is ringing or snoozed (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
-sounds/alarm.mp3, rooster.wav — earlier alarms; play only if ALARM_SOUND names one
+docs/screens/*.png      — the README's pictures, 1280×720, with invented data
 install-voice.sh       — run once on the Pi: Piper and Alba into ~/piclock-voice
-deploy.sh              — build → rsync → restart server → reload Chromium
-restart.sh             — Pi-side server restart (used by deploy.sh and labwc autostart)
-serve.sh               — runs the server and starts it again whenever it stops
+systemd/               — the Pi's two user services: piclock (the server, always started
+                         again) and piclock-kiosk (Chromium)
+deploy.sh              — build → rsync → restart both services
 ```
 
 ## Design principles
 
 - **Function from form**: all logic in hooks, views are purely presentational — no `fetch()` in views
-- **Config-driven display**: HA entities defined in `src/config/ha.ts`; `HADashboard` has zero hardcoded IDs
+- **Config-driven display**: entity choices live in `src/config/ha.ts`; `HADashboard` has zero hardcoded IDs
 - `Alarm` type canonical in `src/types.ts`; the server imports it and adds `armedAt`, `lastFired`
 - All sizing in `vw` — targets 1280×720 landscape touchscreen
 - Inline `React.CSSProperties` styles — no CSS modules or Tailwind, no external UI libraries
@@ -188,7 +192,7 @@ If scrolling ever breaks again, first check what the panel reports:
 `document.addEventListener('pointerdown', e => console.log(e.pointerType))` in the
 kiosk. `mouse` means labwc/Chromium is not treating the DSI panel as a touchscreen
 — `Scroller` covers that case, but `--touch-events=enabled` on the Chromium command
-line in `~/.config/labwc/autostart` is the underlying fix.
+line in `systemd/piclock-kiosk.service` is the underlying fix.
 
 ## Pi
 
@@ -196,13 +200,19 @@ line in `~/.config/labwc/autostart` is the underlying fix.
   pass it to `npm run deploy -- <pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
 - **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi
+- **Cursor**: labwc's `mouseEmulation` draws an arrow from boot until the first touch, which
+  the page's CSS cannot hide. So `~/.config/labwc/environment` sets `XCURSOR_THEME=blank`, a
+  transparent theme in `~/.local/share/icons/blank`. A mouse plugged into the Pi is invisible too
 - **Backlight**: `/sys/class/backlight/panel_backlight@1/brightness` (max 31)
 - **Node**: 22 via nvm at `~/.nvm`
 - **App**: `/home/florence/piclock-app/`
-- **Server**: `restart.sh` → `serve.sh` (a restart loop) → `tsx server/index.ts` with `NODE_ENV=production`
-- **Kiosk**: Chromium at `http://localhost:3000`
-- **Autostart**: `~/.config/labwc/autostart`
-- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `SWEEP_DELETE` — never commit
+- **Server**: `piclock.service`, a systemd user service linked from `systemd/` in the app
+  folder, so a deploy updates it. Logs: `journalctl --user-unit piclock`
+- **Kiosk**: `piclock-kiosk.service`, Chromium at `http://localhost:3000`
+- **Autostart**: `~/.config/labwc/autostart` runs kanshi, passes the display to systemd and
+  starts the kiosk. The server does not depend on it
+- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `ALARM_VOLUME`,
+  `ALARM_SOUND`, `SWEEP_DELETE` — never commit. README.md describes each
 
 ## Audiobookshelf (ABS)
 
@@ -289,6 +299,8 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - The cleanup sweep (every 5 min) only logs what it would delete unless `SWEEP_DELETE=1`
   is set in the Pi's `.env`. It never runs while a sync arrived in the last 90 s
   (`LIVE_SESSION_MS`)
+- ABS auto-downloads only episodes newer than the newest one on the device, so deleting an
+  old episode does not bring it back, but deleting the newest can
 - ABS's hard-delete response echoes the podcast's private feed URL: server code must
   never log or return ABS response bodies
 
@@ -297,11 +309,12 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - HA at `192.168.4.254:8123`
 - `GET /api/ha/states?ids=...` — fetches any entity IDs in parallel from HA
 - `POST /api/ha/service` — proxies `{domain, service, entity_id, data}` to HA services API
-- **The house panel is discovered, not configured.** `GET /api/ha/house` returns every
-  entity worth showing, grouped by HA area; add a room or a lamp in Home Assistant and
-  it appears. `configFor` in `src/config/ha.ts` turns a discovered entity into the
-  same `EntityConfig` the rest of the app uses; `AREA_ORDER` pins which rooms come
-  first and `OVERRIDES` relabels or hides a specific entity
+- **The house panel is discovered, not configured.** `GET /api/ha/house` returns more than
+  the panel draws (sensors, covers, locks), grouped by HA area; `showInHousePanel` keeps
+  scenes, scripts, lights and plugs. Add a lamp in Home Assistant and it appears.
+  `configFor` in `src/config/ha.ts` turns a discovered entity into the same `EntityConfig`
+  the rest of the app uses; `AREA_ORDER` pins which rooms come first and `OVERRIDES`
+  relabels or hides a specific entity
 - **Scenes lead the panel.** Every `script.*` and `scene.*` (they have no area) gets a
   tile in a Scenes section above the rooms, drawn with the moon. `SCENE_ORDER` pins
   which come first (`script.goodnight`, which turns the house lights off); the rest
@@ -326,9 +339,12 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 | POST | `/api/listen/close` | Close the open session |
 | GET | `/api/history` | Listened-to episodes no longer on the device, from ABS sessions |
 | GET | `/api/podcasts` | Every show in the podcast libraries: `{itemId, title, coverUrl}` only; 502 on an ABS error |
+| PATCH | `/api/abs-progress/:itemId/:episodeId` | Save the position in ABS |
 | GET | `/api/stream/:itemId/:ino` | ABS audio stream proxy (range-aware) |
 | GET | `/api/brightness` | Read backlight value |
 | POST | `/api/brightness` | Set backlight value `{value: 0–31}` |
+| GET | `/api/volume` | System volume `{value: 0–100, supported}` |
+| POST | `/api/volume` | Set system volume `{value: 0–100}` |
 | GET | `/api/alarms` | List alarms |
 | POST | `/api/alarms` | Create alarm (time must be HH:MM) |
 | PATCH | `/api/alarms/:id` | Update alarm |
@@ -339,11 +355,12 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |
 | GET | `/api/ha/house` | Every entity worth showing, grouped by HA area |
 | POST | `/api/ha/service` | Call HA service |
+| POST | `/api/system/shutdown` | Power the Pi off (needs passwordless `sudo shutdown`) |
 
 ## Dev workflow
 
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
 npm test         # unit tests (node:test via tsx): src/lib and server
-npm run deploy -- <pi-ip>  # build → rsync → restart Pi server → reload Chromium
+npm run deploy -- <pi-ip>  # build → rsync → restart the Pi's services
 ```

@@ -372,7 +372,7 @@ app.get('/api/stream/:itemId/:ino', async (req, res) => {
 // Detect the right volume backend at startup. Preference: wpctl (PipeWire
 // native, works on Trixie) → amixer scanned across all cards → unsupported.
 // The server already has XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS in its
-// environment (inherited from the session that ran restart.sh), so wpctl can
+// environment (systemd's user manager sets them), so wpctl can
 // reach the PipeWire socket without any extra env setup.
 type VolumeBackend =
   | { kind: 'wpctl' }
@@ -486,7 +486,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.listen(PORT, '0.0.0.0', err => {
-  // Exit rather than run without a screen to dismiss from: serve.sh tries again.
+  // Exit rather than run without a screen to dismiss from: systemd tries again.
   if (err) { console.error(`could not listen on :${PORT}:`, err.message); process.exit(1) }
   console.log(`piclock on :${PORT}`)
   // Only now, so two servers can never both ring.

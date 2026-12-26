@@ -15,11 +15,11 @@
  */
 
 export type IconName =
-  | 'rewind' | 'play' | 'pause' | 'stop'
+  | 'rewind' | 'play' | 'pause'
   | 'volumeDown' | 'volumeUp'
   | 'list' | 'alarm' | 'home'
-  | 'close' | 'refresh' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
-  | 'chevronUp' | 'chevronDown' | 'back'
+  | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
+  | 'back'
   | 'toggleOn' | 'toggleOff'
   | 'bulb' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
@@ -37,7 +37,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
   rewind: <path d="M11.4 4.8v14.4L2.6 12zM21.4 4.8v14.4L12.6 12z" />,
   play: <path d="M5.4 3.4 21.4 12 5.4 20.6z" />,
   pause: <path d="M5.2 3.6h4.6v16.8H5.2zM14.2 3.6h4.6v16.8h-4.6z" />,
-  stop: <rect x="4" y="4" width="16" height="16" rx="2.2" />,
 
   // ── volume: cone plus filled arc bands, computed as annulus sectors ────
   volumeDown: <>
@@ -61,17 +60,11 @@ const PATHS: Record<IconName, React.ReactNode> = {
 
   // ── controls ───────────────────────────────────────────────────────────
   close: <path d="m6.6 4.6 5.4 5.4 5.4-5.4 2 2-5.4 5.4 5.4 5.4-2 2-5.4-5.4-5.4 5.4-2-2 5.4-5.4L4.6 6.6z" />,
-  refresh: <>
-    <path d="M17.79 5.11A9 9 0 1 1 8.92 3.54L9.88 6.17A6.2 6.2 0 1 0 15.99 7.25Z" />
-    <path d="M19.07 3.57 14.83 8.63 13.07 4.37Z" />
-  </>,
   moon: <path d="M20.4 14.6A8.8 8.8 0 0 1 9.4 3.6 9 9 0 1 0 20.4 14.6z" />,
   check: <path d="m9.5 18.8-5.9-5.9 2.2-2.2 3.7 3.7 8.7-8.7 2.2 2.2z" />,
   plus: <path d="M10.4 4.4h3.2v5.9h5.9v3.4h-5.9v5.9h-3.2v-5.9H4.5v-3.4h5.9z" />,
   minus: <path d="M4.5 10.3h15v3.4h-15z" />,
   trash: <path d="M9.4 3.4h5.2l.7 1.9h4.9v2.9H3.8V5.3h4.9zM5.6 9.6h12.8l-.9 10.4a1.2 1.2 0 0 1-1.2 1.1H7.7a1.2 1.2 0 0 1-1.2-1.1z" />,
-  chevronUp: <path d="M12 7.6 21 16.4H3z" />,
-  chevronDown: <path d="M12 16.4 3 7.6h18z" />,
   // Up a level: an arrow pointing left. Head and shaft are both 3 units thick.
   back: <path d="M10.2 4.2 2.4 12l7.8 7.8 2.1-2.1-4.2-4.2h13.5v-3H8.1l4.2-4.2z" />,
 

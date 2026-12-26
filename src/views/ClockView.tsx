@@ -28,7 +28,7 @@ interface Props {
   night: boolean
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
   nextAlarm: string | null
-  /** Entities flagged `clock: true` in config/ha.ts — weather and outdoor temp. */
+  /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
   clockEntities: ClockEntity[]
   onShowPicker: () => void
   onShowAlarms: () => void

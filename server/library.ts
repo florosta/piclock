@@ -1,6 +1,6 @@
 import type { Express } from 'express'
 import { SWEEP_MS, LIVE_SESSION_MS } from '../src/config/library.ts'
-import { buildHistory, isLive, isSweepCandidate } from '../src/lib/library.ts'
+import { buildHistory, isSweepCandidate } from '../src/lib/library.ts'
 import type { Episode, ListenSession, LiveSession, PodcastSummary } from '../src/types.ts'
 
 export type Abs = {

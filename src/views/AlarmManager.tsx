@@ -249,13 +249,6 @@ const s: Record<string, React.CSSProperties> = {
     letterSpacing: 'var(--track-label)',
     opacity: 'var(--o-secondary)',
   },
-  labelInput: {
-    background: 'var(--surface-raised)', border: 'none',
-    borderRadius: 'var(--r-md)',
-    fontSize: 'var(--t-md)',
-    padding: 'var(--s-1) var(--s-3)',
-    width: '100%', textAlign: 'center',
-  },
   addActions: {
     display: 'flex', gap: 'var(--s-3)', justifyContent: 'center',
     width: '100%',
