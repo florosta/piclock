@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { EPISODES_RETRY_MS } from '../config/library'
 import type { Episode, HistoryEntry, PodcastSummary } from '../types'
 import { hidePending, releasePending, unplayed, withoutId } from '../lib/library'
 
@@ -81,6 +82,15 @@ export function useEpisodes(): EpisodesState {
   }
 
   useEffect(() => { fetchEpisodes() }, [])
+
+  // After a power cut the page is up before ABS is. With no list there is nothing to
+  // play, so keep asking until one lands.
+  const failedEmpty = error !== null && fetched.length === 0
+  useEffect(() => {
+    if (!failedEmpty) return
+    const id = setTimeout(() => fetchEpisodes(), EPISODES_RETRY_MS)
+    return () => clearTimeout(id)
+  }, [failedEmpty])
 
   return { episodes, history, podcasts, loading, error, refresh: () => fetchEpisodes(), remove, hide, unhide, settle }
 }
