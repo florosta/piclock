@@ -139,7 +139,8 @@ alarms.json            — alarm store (created on Pi at runtime, never committe
 alarm-state.json       — what is ringing or snoozed (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
 docs/screens/*.png      — the README's pictures, 1280×720, with invented data
-install-voice.sh       — run once on the Pi: Piper and Alba into ~/piclock-voice
+install.sh             — run on the Pi, safe to repeat: packages, services, screen and autostart
+                         files (if missing), Piper and Alba into ~/piclock-voice
 systemd/               — the Pi's two user services: piclock (the server, always started
                          again) and piclock-kiosk (Chromium)
 deploy.sh              — build → rsync → restart both services
@@ -267,7 +268,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - Made after the piece is composed (within 10 min), and again during a snooze
 - The voiced start plays only if the alarm rings within a minute of the time it was made
   for (`VOICE_FRESH_MS`): one that rings late, or again after a restart, is music alone
-- Needs `./install-voice.sh` run once on the Pi. Without it, or if Piper fails: music alone.
+- Needs Piper and Alba, which `install.sh` puts on the Pi. Without them, or if Piper fails: music alone.
   No voice either with `ALARM_SOUND` or the bundled piece
 - Time and day, the day's weather in one sentence, then the temperature now and the high.
   After a snooze, only the time. Whatever HA cannot say is left out

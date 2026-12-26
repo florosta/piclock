@@ -40,11 +40,6 @@ Install Raspberry Pi OS with the desktop (labwc), then:
 
 - [Audiobookshelf](https://www.audiobookshelf.org/), on port 13378, with a podcast library
 - Node.js 22, through [nvm](https://github.com/nvm-sh/nvm)
-- `mpv`, which plays the alarm, and `kanshi`, which rotates the screen:
-
-```sh
-sudo apt install mpv kanshi
-```
 
 ### 2. Put the app on the Pi
 
@@ -52,8 +47,6 @@ On the Pi:
 
 ```sh
 git clone https://github.com/florosta/piclock.git ~/piclock-app
-cd ~/piclock-app
-npm install
 ```
 
 Create `~/piclock-app/.env`:
@@ -81,31 +74,24 @@ HA_SCENE=scene.alarm_wake_up
 With Home Assistant, also check the entity names in `src/config/ha.ts` (`CLOCK_ENTITIES`, the
 two readings above the clock) and `src/config/alarmSound.ts` (the weather the alarm uses).
 
-### 3. Start it with the Pi
+### 3. Install
 
-Two systemd services keep the clock running: `piclock` is the server, and `piclock-kiosk` is the
-browser on the Pi's screen. On the Pi:
-
-```sh
-systemctl --user enable --now ~/piclock-app/systemd/piclock.service
-systemctl --user link ~/piclock-app/systemd/piclock-kiosk.service
-```
-
-Rotate the screen in `~/.config/kanshi/config`. `wlr-randr` lists the name of your output:
-
-```
-profile {
-  output DSI-2 transform 270
-}
-```
-
-Then put this in `~/.config/labwc/autostart`:
+On the Pi:
 
 ```sh
-kanshi &
-systemctl --user import-environment WAYLAND_DISPLAY
-systemctl --user restart piclock-kiosk
+~/piclock-app/install.sh
 ```
+
+It is safe to run again. It installs:
+
+- `mpv`, which plays the alarm, `kanshi`, which rotates the screen, and the app's own packages
+- two systemd services: `piclock` is the server, and `piclock-kiosk` is the browser on the Pi's screen
+- `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate the screen and start the
+  browser. If you already have either file, it is left alone, and you add the lines from `install.sh`
+- the alarm's voice, Piper and Alba, about 260 MB. If that fails, the alarm plays music alone
+
+The screen is taken to be `DSI-2`. `wlr-randr` lists the name of yours; if it differs, change it in
+`~/.config/kanshi/config`.
 
 The Pi must log in to the desktop by itself, which Raspberry Pi OS does unless you turned it off.
 
@@ -122,19 +108,13 @@ npm run deploy -- <pi-ip>
 
 This builds the app, copies it to the Pi, restarts the server and the browser.
 Repeat the last command for every update. It does not install packages, so when the
-dependencies change, run `npm install` on the Pi as well.
+dependencies change, run `install.sh` on the Pi again.
 
 Then restart the Pi once, and the clock comes up on its screen.
 
-### 5. Optional extras
+### 5. Optional: power off from Settings
 
-**A voice on the alarm.** Run this once on the Pi. It installs Piper and a voice, about 260 MB:
-
-```sh
-~/piclock-app/install-voice.sh
-```
-
-**Power off from Settings.** The server needs to run `shutdown` without a password:
+The server needs to run `shutdown` without a password:
 
 ```sh
 echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/piclock
