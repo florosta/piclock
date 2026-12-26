@@ -1,4 +1,4 @@
-/** Words → a WAV of Alba saying them, made by Piper (see install-voice.sh). */
+/** Words → a WAV of Alba saying them, made by Piper (see install.sh). */
 import { spawn } from 'child_process'
 import { mkdirSync, renameSync, rmSync } from 'fs'
 import { homedir } from 'os'
