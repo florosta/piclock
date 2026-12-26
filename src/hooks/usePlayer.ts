@@ -11,7 +11,6 @@ export interface PlayerState {
   playing: boolean
   progress: number        // 0–1
   elapsed: number         // seconds
-  duration: number        // seconds
   sleepTimer: number | null  // seconds remaining, null = off
   select: (episode: Episode) => void   // load without playing
   play: () => void                     // play current episode
@@ -69,7 +68,6 @@ export function usePlayer(
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
   const [elapsed, setElapsed] = useState(0)
-  const [duration, setDuration] = useState(0)
   const [sleepTimerEnds, setSleepTimerEnds] = useState<number | null>(null)
   const [sleepTimer, setSleepTimerDisplay] = useState<number | null>(null)
   // Desired seek position to apply once duration is known after a src change
@@ -102,7 +100,7 @@ export function usePlayer(
     const el = audioRef.current
     if (el) { el.pause(); el.src = '' }
     setPlaying(false)
-    setProgress(0); setElapsed(0); setDuration(0)
+    setProgress(0); setElapsed(0)
     setSleepTimerEnds(null)
     currentEpisodeRef.current = null
     setCurrentEpisode(null)
@@ -155,7 +153,6 @@ export function usePlayer(
       }
     }
     const onDurationChange = () => {
-      setDuration(el.duration || 0)
       if (startTimeRef.current > 0 && el.duration) {
         el.currentTime = startTimeRef.current
         startTimeRef.current = 0
@@ -230,7 +227,6 @@ export function usePlayer(
     setPlaying(false)
     setProgress(episode.startTime > 0 && episode.duration > 0 ? episode.startTime / episode.duration : 0)
     setElapsed(episode.startTime ?? 0)
-    setDuration(0)
     setSleepTimerEnds(null)
     currentEpisodeRef.current = episode
     setCurrentEpisode(episode)
@@ -245,7 +241,7 @@ export function usePlayer(
     // Only reset src if we're loading a different episode
     if (!el.src.endsWith(ep.audioTrack.ino)) {
       el.src = src
-      setProgress(0); setElapsed(0); setDuration(0)
+      setProgress(0); setElapsed(0)
     }
     // One session per play: keep it if already playing, otherwise replace any left open
     // (the tracker drops an open session without closing it).
@@ -299,7 +295,7 @@ export function usePlayer(
   const settled = useCallback(() => lastSettleRef.current, [])
 
   return {
-    audioRef, currentEpisode, playing, progress, elapsed, duration, sleepTimer,
+    audioRef, currentEpisode, playing, progress, elapsed, sleepTimer,
     select, play, stop, unload, settled, skip, seekTo, setSleepTimer, cancelSleepTimer, speech,
   }
 }

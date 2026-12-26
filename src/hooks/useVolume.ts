@@ -25,7 +25,7 @@ const WRITE_MS = 120
 
 export interface VolumeState {
   value: number
-  /** False when the server found no ALSA control — the control is then local. */
+  /** False when the server found no volume control — the control is then local. */
   systemVolume: boolean
   set: (value: number) => void
 }

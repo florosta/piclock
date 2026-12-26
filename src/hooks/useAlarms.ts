@@ -3,8 +3,6 @@ import { SNOOZE_MINUTES } from '../config/alarms'
 import { findNextAlarm, nextAlarmLabel } from '../lib/alarms'
 import type { Alarm } from '../types'
 
-export type { Alarm }
-
 /** How often the next alarm is worked out again as time passes. */
 const NEXT_ALARM_MS = 30_000
 

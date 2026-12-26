@@ -92,11 +92,10 @@ export default function Sheet({ title, onClose, actions, onBack, children }: Pro
 }
 
 /** Bare icon button for sheet headers and rows — no chrome, just the mark. */
-export function IconButton({ name, label, onClick, tone = 'secondary' }: {
+export function IconButton({ name, label, onClick }: {
   name: React.ComponentProps<typeof Icon>['name']
   label: string
   onClick: () => void
-  tone?: 'secondary' | 'tertiary'
 }) {
   return (
     <Touchable
@@ -104,7 +103,7 @@ export function IconButton({ name, label, onClick, tone = 'secondary' }: {
       onClick={onClick}
       style={{
         ...s.iconBtn,
-        opacity: tone === 'secondary' ? 'var(--o-secondary)' : 'var(--o-tertiary)',
+        opacity: 'var(--o-secondary)',
       }}
     >
       <Icon name={name} />
