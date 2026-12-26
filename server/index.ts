@@ -5,8 +5,12 @@ import { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
 import { spawn, execSync } from 'child_process'
 import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
+import { findNextAlarm } from '../src/lib/alarms.ts'
+import { readDay } from './alarm/day.ts'
+import { createAlarmSound, parseVolume, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 
@@ -15,8 +19,6 @@ const app = express()
 const PORT = 3000
 const ABS = `http://localhost:13378`
 const TOKEN = process.env.ABS_TOKEN!
-const ALARM_SOUND = process.env.ALARM_SOUND || path.join(__dirname, '../sounds/rooster.wav')
-const FALLBACK_SOUND = path.join(__dirname, '../sounds/alarm.mp3')
 const HA_URL = process.env.HA_URL
 const HA_TOKEN = process.env.HA_TOKEN
 const HA_SCENE = process.env.HA_SCENE
@@ -88,8 +90,16 @@ app.delete('/api/alarms/:id', (req, res) => {
 // Audio
 // ---------------------------------------------------------------------------
 
-let audioProc: ReturnType<typeof spawn> | null = null
-let alarmLoopTimer: ReturnType<typeof setTimeout> | null = null
+// What the alarm plays, and making it ahead of time, live in alarm/sound.ts
+const alarmSound = createAlarmSound({
+  cache: path.join(tmpdir(), 'piclock-alarm'),
+  sounds: path.join(__dirname, '../sounds'),
+  override: process.env.ALARM_SOUND,
+  volume: parseVolume(process.env.ALARM_VOLUME),
+  setVolume: setAlarmVolume,
+  readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
+})
+if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
 
 // Bounded: these run on the way to ringing, and a stuck sound server must not stop it.
 const run = (cmd: string) => execSync(cmd, { timeout: 2000 }).toString()
@@ -109,14 +119,15 @@ function readVolume(): string | null {
   return null
 }
 
-function setAlarmVolume() {
+/** Percent on the volume slider's scale. */
+function setAlarmVolume(percent: number) {
   try {
     if (volumeBackend.kind === 'wpctl') {
-      run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${WPCTL_MAX}`)
+      run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(percent)}`)
       run('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
     } else if (volumeBackend.kind === 'amixer') {
       const { card, control } = volumeBackend
-      run(`amixer -M -c ${card} set "${control}" 100% unmute`)
+      run(`amixer -M -c ${card} set "${control}" ${percent}% unmute`)
     }
   } catch {}
 }
@@ -132,36 +143,15 @@ function restoreVolume(volume: string) {
   } catch {}
 }
 
-function silence() {
-  if (alarmLoopTimer) { clearTimeout(alarmLoopTimer); alarmLoopTimer = null }
-  const proc = audioProc
-  audioProc = null
-  proc?.kill()
-}
-
-function playAlarmOnce(sound: string) {
-  const proc = spawn('mpv', [sound])
-  audioProc = proc
-  proc.on('error', e => console.error('mpv failed to start:', e.message))
-  proc.stderr?.on('data', (d: Buffer) => console.error('mpv:', d.toString().trim()))
-  proc.on('close', () => {
-    // Only the sound still wanted repeats, not one silenced or replaced.
-    if (audioProc === proc) alarmLoopTimer = setTimeout(playAlarmOnce, 2000, sound)
-  })
-}
-
-/** Rings at full volume. Returns the level to go back to: the one already held, or the current one. */
+/** Starts the alarm's sound. Returns the level to go back to: the one already held, or the current one. */
 function startAlarmAudio(held: string | null): string | null {
   const volume = held ?? readVolume()
-  setAlarmVolume()
-  silence()
-  if (!existsSync(ALARM_SOUND)) console.error(`Alarm sound not found, using the built-in one: ${ALARM_SOUND}`)
-  playAlarmOnce(existsSync(ALARM_SOUND) ? ALARM_SOUND : FALLBACK_SOUND)
+  alarmSound.ring()
   return volume
 }
 
 function stopAlarmAudio(volume: string | null) {
-  silence()
+  alarmSound.stop()
   if (volume) restoreVolume(volume)
 }
 
@@ -424,6 +414,8 @@ console.log(
 const WPCTL_MIN = 0
 const WPCTL_MAX = 0.25
 
+const sliderToWpctl = (percent: number) => (WPCTL_MIN + ((percent / 100) ** 2) * (WPCTL_MAX - WPCTL_MIN)).toFixed(4)
+
 app.get('/api/volume', (_req, res) => {
   if (volumeBackend.kind === 'unsupported') return res.json({ value: 50, supported: false })
   try {
@@ -449,8 +441,7 @@ app.post('/api/volume', (req, res) => {
   if (volumeBackend.kind === 'unsupported') return res.json({ ok: false, value: clamped })
   try {
     if (volumeBackend.kind === 'wpctl') {
-      const linear = (WPCTL_MIN + ((clamped / 100) ** 2) * (WPCTL_MAX - WPCTL_MIN)).toFixed(4)
-      execSync(`wpctl set-volume -l ${WPCTL_MAX} @DEFAULT_AUDIO_SINK@ ${linear}`)
+      execSync(`wpctl set-volume -l ${WPCTL_MAX} @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(clamped)}`)
       execSync('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
       return res.json({ ok: true, value: clamped })
     }
@@ -496,7 +487,12 @@ app.listen(PORT, '0.0.0.0', err => {
   if (err) { console.error(`could not listen on :${PORT}:`, err.message); process.exit(1) }
   console.log(`piclock on :${PORT}`)
   // Only now, so two servers can never both ring.
+  stopStrayPlayers()
   alarmClock.start()
-  alarmClock.tick()
-  setInterval(alarmClock.tick, ALARM_TICK_MS)
+  const tick = () => {
+    alarmClock.tick()
+    void alarmSound.prepare(findNextAlarm(alarmClock.list(), new Date())?.at ?? null)
+  }
+  tick()
+  setInterval(tick, ALARM_TICK_MS)
 })

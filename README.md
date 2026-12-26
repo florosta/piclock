@@ -47,8 +47,10 @@ HA_TOKEN=your_ha_long_lived_token
 HA_URL=http://your-ha-host:8123
 HA_SCENE=scene.alarm_wake_up   # fired when alarm rings
 
-# Optional alarm sound override (defaults to sounds/alarm.mp3)
+# Optional: one fixed alarm sound, instead of a new piece composed each day
 # ALARM_SOUND=/path/to/custom.mp3
+# Optional: how loud the alarm is, 1–100 (default 85; the Pi's output distorts near 100)
+# ALARM_VOLUME=85
 ```
 
 Get your ABS token: Audiobookshelf → Settings → Users → API Keys.  
@@ -76,7 +78,8 @@ Manage via the ⏰ button on the clock screen.
 - **One-off**: leave days empty — fires at next occurrence, then auto-disables
 - **Snooze**: 9 minutes
 - **Missed**: if the Pi was off or the server down, it rings late, up to an hour after
-- **Sound**: `sounds/alarm.mp3` (two-tone beep, ffmpeg-generated). Override with `ALARM_SOUND` in `.env`
+- **Sound**: a new piece for soft bowls each day, composed on the Pi from the date, weather, temperature and sunrise. It rises over about 15 seconds. If nobody answers for 3 minutes, a harsh backstop takes over
+- **Loudness**: `ALARM_VOLUME` in `.env` (default 85). To play one fixed sound instead, set `ALARM_SOUND`
 - **HA scene**: when `HA_SCENE` is set, piclock calls HA to activate it on alarm fire (best-effort — alarm still rings if HA is down)
 
 ## Night
