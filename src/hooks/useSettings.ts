@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { BacklightState } from './useBacklight'
 
 const COLOUR_KEY = 'piclock-accent'
 const DEFAULT_COLOUR = '#e8c97a'
@@ -26,8 +27,7 @@ export interface SettingsState {
   setSpeechLevelling: (on: boolean) => void
 }
 
-export function useSettings(onBrightness: (value: number) => void): SettingsState {
-  const [brightness, setBrightnessState] = useState(15)
+export function useSettings(backlight: BacklightState): SettingsState {
   const [accentColor, setAccentColorState] = useState(
     () => localStorage.getItem(COLOUR_KEY) ?? DEFAULT_COLOUR
   )
@@ -35,25 +35,7 @@ export function useSettings(onBrightness: (value: number) => void): SettingsStat
     () => localStorage.getItem(LEVELLING_KEY) !== 'off'
   )
 
-  useEffect(() => {
-    fetch('/api/brightness')
-      .then(r => r.json())
-      .then(({ value }: { value: number }) => setBrightnessState(value))
-      .catch(() => {})
-  }, [])
-
   useEffect(() => { applyAccent(accentColor) }, [accentColor])
-
-  function setBrightness(value: number) {
-    const v = Math.max(Math.round(31 * 0.05), Math.min(31, value))
-    setBrightnessState(v)
-    onBrightness(v)
-    fetch('/api/brightness', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: v }),
-    }).catch(() => {})
-  }
 
   function shutdown() {
     fetch('/api/system/shutdown', { method: 'POST' }).catch(() => {})
@@ -70,7 +52,7 @@ export function useSettings(onBrightness: (value: number) => void): SettingsStat
   }
 
   return {
-    brightness, setBrightness, shutdown, accentColor, setAccentColor,
+    brightness: backlight.brightness, setBrightness: backlight.setBrightness, shutdown, accentColor, setAccentColor,
     speechLevelling, setSpeechLevelling,
   }
 }

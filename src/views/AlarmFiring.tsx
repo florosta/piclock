@@ -1,25 +1,35 @@
-import type { Alarm } from '../types'
+import { useEffect, useState } from 'react'
+import { SNOOZE_MINUTES } from '../config/alarms'
 import Icon from '../ui/Icon'
 import Touchable from '../ui/Touchable'
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
 interface Props {
-  alarm: Alarm
   onDismiss: () => void
   onSnooze: () => void
 }
 
-export default function AlarmFiring({ alarm, onDismiss, onSnooze }: Props) {
+export default function AlarmFiring({ onDismiss, onSnooze }: Props) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+
   return (
     <div style={s.root}>
       <div style={s.icon}><Icon name="alarm" /></div>
-      <div style={s.time}>{alarm.time || 'Alarm'}</div>
+      {/* The time now, not the time it was set for: after a snooze, or ringing
+          late, the set time would be read as the time. */}
+      <div style={s.time}>{pad(now.getHours())}:{pad(now.getMinutes())}</div>
 
       {/* Half awake, in the dark: two targets, far apart, impossible to
           confuse — snooze on the left, dismiss lit on the right. */}
       <div style={s.btns}>
         <Touchable onClick={onSnooze} style={s.btn}>
           <Icon name="moon" />
-          <span>Snooze 9m</span>
+          <span>Snooze {SNOOZE_MINUTES}m</span>
         </Touchable>
         <Touchable onClick={onDismiss} active style={s.btn}>
           <Icon name="close" />

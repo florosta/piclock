@@ -14,6 +14,7 @@ import EpisodePicker from './views/EpisodePicker'
 import AlarmManager from './views/AlarmManager'
 import AlarmFiring from './views/AlarmFiring'
 import HADashboard from './views/HADashboard'
+import NightFace from './views/NightFace'
 import SettingsSheet from './views/SettingsSheet'
 import VolumeSheet from './views/VolumeSheet'
 
@@ -24,8 +25,8 @@ export default function App() {
   const ha = useHA()
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
-  const backlight = useBacklight()
-  const settings = useSettings(backlight.setFullBrightness)
+  const backlight = useBacklight(alarms.firingAlarm !== null)
+  const settings = useSettings(backlight)
   useEffect(() => {
     player.speech.setLevelling(settings.speechLevelling)
   }, [player.speech, settings.speechLevelling])
@@ -53,6 +54,7 @@ export default function App() {
       <ClockView
         player={player}
         volume={volume}
+        night={backlight.night}
         nextAlarm={alarms.nextAlarm}
         clockEntities={CLOCK_ENTITIES.map(config => ({
           config,
@@ -124,11 +126,12 @@ export default function App() {
         />
       )}
 
+      {backlight.shielded && <NightFace dark={backlight.night && backlight.asleep} />}
+
       {alarms.firingAlarm && (
         <AlarmFiring
-          alarm={alarms.firingAlarm}
           onDismiss={alarms.dismiss}
-          onSnooze={alarms.snooze}
+          onSnooze={() => alarms.snooze()}
         />
       )}
     </>

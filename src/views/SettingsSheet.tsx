@@ -1,3 +1,4 @@
+import { MAX_LEVEL, MIN_LEVEL } from '../config/screen'
 import { useCallback, useEffect, useRef } from 'react'
 import type { SettingsState } from '../hooks/useSettings'
 import Icon from '../ui/Icon'
@@ -5,7 +6,6 @@ import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import Touchable from '../ui/Touchable'
 
-const MIN_BRIGHTNESS = Math.round(31 * 0.05)  // ≈ 2 (6% of 31)
 
 const COLOUR_ROWS = [
   [
@@ -87,15 +87,15 @@ function BrightnessSlider({ brightness, setBrightness }: {
   const track = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
 
-  const pct = Math.round((brightness / 31) * 100)
-  const fillPct = ((brightness - MIN_BRIGHTNESS) / (31 - MIN_BRIGHTNESS)) * 100
+  const pct = Math.round((brightness / MAX_LEVEL) * 100)
+  const fillPct = ((brightness - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL)) * 100
 
   const setFromX = useCallback((clientX: number) => {
     const node = track.current
     if (!node) return
     const r = node.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width))
-    setBrightness(Math.round(MIN_BRIGHTNESS + ratio * (31 - MIN_BRIGHTNESS)))
+    setBrightness(Math.round(MIN_LEVEL + ratio * (MAX_LEVEL - MIN_LEVEL)))
   }, [setBrightness])
 
   useEffect(() => {
