@@ -17,6 +17,8 @@ src/
                          ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
     alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
                          compose, the HA entities read
+    voice.ts           — what the alarm's voice mentions (when the day ends, how windy is
+                         windy), and Alba's pace
     screen.ts          — backlight levels, idle times, the hours that count as night
                          (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
@@ -121,12 +123,17 @@ server/alarm/          — the sound (each with a test beside it):
   render.ts            — the composer as its own process; also makes samples by hand
   day.ts               — reads weather, temperature and sunrise from HA
   sound.ts             — createAlarmSound: prepare ahead, ring, fall back, stop
+server/voice/          — the alarm's voice (each with a test beside it). Not wired in yet:
+  words.ts             — pure: time + forecast → the sentences; every HA condition's words
+  forecast.ts          — the hourly forecast from HA
+  clip.ts              — makeVoiceClip: Piper → a WAV, or null; never throws
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
 alarm-state.json       — what is ringing or snoozed (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
 sounds/alarm.mp3, rooster.wav — earlier alarms; play only if ALARM_SOUND names one
+install-voice.sh       — run once on the Pi: Piper and Alba into ~/piclock-voice
 deploy.sh              — build → rsync → restart server → reload Chromium
 restart.sh             — Pi-side server restart (used by deploy.sh and labwc autostart)
 serve.sh               — runs the server and starts it again whenever it stops
@@ -239,6 +246,17 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - Players carry `--title=piclock-alarm`, so a restarted server can stop one its
   predecessor left playing
 - To hear a day: `npx tsx server/alarm/render.ts /tmp/out '{"date":"2026-12-30","sky":"sunny","temperature":4}'`
+
+## Alarm voice
+
+- **Not wired in yet**: nothing plays it. Meant for the quiet opening of the piece, once,
+  with the rise held back until she finishes
+- Time and day, the day's weather in one sentence, then the temperature now and the high.
+  After a snooze, only the time. Whatever HA cannot say is left out
+- One change at most, and wet beats dry. Clouding over is not worth a mention; when rain
+  starts or stops is. Full sentences with connecting words: a clipped version was disliked
+- Ice is a guess ("might"): damp air at or below 0°, as HA has no word for it
+- Wind comes from the forecast's speed, not only from the `windy` condition
 
 ## Night
 
