@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "concurrently \"vite\" \"tsx watch server/index.ts\"",
     "build": "tsc -b && vite build",
-    "start": "node dist/server/index.js",
     "deploy": "./deploy.sh",
     "lint": "oxlint",
     "preview": "vite preview",
