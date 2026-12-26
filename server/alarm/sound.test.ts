@@ -5,9 +5,10 @@ import type { ChildProcess } from 'node:child_process'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { ALARM_VOLUME, BACKSTOP_AFTER_MS } from '../../src/config/alarmSound.ts'
+import { ALARM_VOLUME } from '../../src/config/alarmSound.ts'
 import { createAlarmSound, parseVolume, type AlarmSoundDeps } from './sound.ts'
 
+const HOUR = 3_600_000
 const morning = new Date(2027, 0, 4, 7, 30)
 const before = (minutes: number) => new Date(morning.getTime() - minutes * 60_000)
 
@@ -18,7 +19,7 @@ function setup(t: TestContext, over: Partial<AlarmSoundDeps> = {}) {
   const [cache, sounds] = ['cache', 'sounds'].map(n => mkdtempSync(path.join(tmpdir(), `piclock-${n}-`)))
   t.after(() => [cache, sounds].forEach(d => rmSync(d, { recursive: true, force: true })))
   const add = (folder: string, ...names: string[]) => names.forEach(n => writeFileSync(path.join(folder, n), ''))
-  add(sounds, 'morning-start.mp3', 'morning-loop.mp3', 'backstop.mp3')
+  add(sounds, 'morning-start.mp3', 'morning-loop.mp3')
 
   type Player = EventEmitter & { file: string; killed: boolean; kill: () => void }
   const players: Player[] = []
@@ -43,14 +44,14 @@ function setup(t: TestContext, over: Partial<AlarmSoundDeps> = {}) {
   return { sound, players, volumes, composed, cache, sounds, add, wait: (ms: number) => t.mock.timers.tick(ms), files: () => players.map(p => p.file) }
 }
 
-test('plays the day\'s piece below full volume, then the backstop at full', t => {
+test('plays the day\'s piece at the alarm\'s volume, and only that, until answered', t => {
   const { sound, add, cache, files, volumes, players, wait } = setup(t)
   add(cache, '2027-01-04-start.wav', '2027-01-04-loop.wav')
   sound.ring()
-  wait(BACKSTOP_AFTER_MS - 1); assert.deepEqual(files(), ['2027-01-04-start.wav'])
-  wait(1); assert.deepEqual(files(), ['2027-01-04-start.wav', 'backstop.mp3'])
-  assert.ok(players[0].killed)
-  assert.deepEqual(volumes, [ALARM_VOLUME, 100])
+  wait(HOUR)
+  assert.deepEqual(files(), ['2027-01-04-start.wav'])
+  assert.ok(!players[0].killed)
+  assert.deepEqual(volumes, [ALARM_VOLUME])
 })
 
 test('nothing composed, or only half of it: the bundled piece', t => {
@@ -60,19 +61,20 @@ test('nothing composed, or only half of it: the bundled piece', t => {
   assert.deepEqual(files(), ['morning-start.mp3'])
 })
 
-test('a player that dies moves on, and the backstop never gives up', t => {
-  const { sound, players, files, wait } = setup(t)
+test('a player that dies moves on to the bundled piece, which never gives up', t => {
+  const { sound, players, files, wait, add, cache } = setup(t)
+  add(cache, '2027-01-04-start.wav', '2027-01-04-loop.wav')
   sound.ring()
   for (let i = 0; i < 3; i++) { players[i].emit('error', new Error('no')); players[i].emit('close'); wait(2000) }
-  assert.deepEqual(files(), ['morning-start.mp3', 'backstop.mp3', 'backstop.mp3', 'backstop.mp3'])
+  assert.deepEqual(files(), ['2027-01-04-start.wav', 'morning-start.mp3', 'morning-start.mp3', 'morning-start.mp3'])
 })
 
-test('stop means silence: nothing retries or escalates', t => {
+test('stop means silence: nothing retries', t => {
   const { sound, players, wait } = setup(t)
   sound.ring(); sound.stop()
-  wait(BACKSTOP_AFTER_MS * 2)
+  wait(HOUR)
   assert.equal(players.length, 1); assert.ok(players[0].killed)
-  sound.ring(); players[1].emit('close'); sound.stop(); wait(BACKSTOP_AFTER_MS * 2)
+  sound.ring(); players[1].emit('close'); sound.stop(); wait(HOUR)
   assert.equal(players.length, 2)
 })
 

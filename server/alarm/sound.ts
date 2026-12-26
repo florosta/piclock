@@ -1,20 +1,20 @@
 /**
- * What the alarm plays: the day's own piece, made ahead of time, then the
- * bundled one if that is missing, then the backstop. Ringing never waits: by
- * then everything is a file on disk.
+ * What the alarm plays: the day's own piece, made ahead of time, or the bundled
+ * one if that is missing. It repeats until someone answers. Ringing never
+ * waits: by then everything is a file on disk.
  */
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import {
-  ALARM_VOLUME, BACKSTOP_AFTER_MS, BACKSTOP_VOLUME, COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS,
+  ALARM_VOLUME, COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS,
 } from '../../src/config/alarmSound.ts'
 import type { Day } from './compose.ts'
 import { localDate } from './day.ts'
 
 /** Plays start once, then loop over and over. */
-interface Sound { start: string; loop: string; volume: number }
+interface Sound { start: string; loop: string }
 
 const RETRY_MS = 2000
 /** Marks our players, so one that outlived its server can be found and stopped. */
@@ -63,16 +63,14 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
   const { compose = composeApart, play = playWithMpv, now = () => new Date() } = deps
   const volume = deps.volume ?? ALARM_VOLUME
   const pair = (folder: string, name: string, ext: string): Sound => ({
-    start: path.join(folder, `${name}-start.${ext}`), loop: path.join(folder, `${name}-loop.${ext}`), volume,
+    start: path.join(folder, `${name}-start.${ext}`), loop: path.join(folder, `${name}-loop.${ext}`),
   })
   const own = () => (deps.override && existsSync(deps.override) ? deps.override : null)
   const present = (s: Sound) => existsSync(s.start) && existsSync(s.loop)
-  const backstopFile = path.join(deps.sounds, 'backstop.mp3')
-  const backstop: Sound = { start: backstopFile, loop: backstopFile, volume: BACKSTOP_VOLUME }
+  const bundled = pair(deps.sounds, 'morning', 'mp3')
 
   let player: ChildProcess | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
-  let escalate: ReturnType<typeof setTimeout> | undefined
   let composing = false
   const attempts = new Map<string, number>()
 
@@ -87,7 +85,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
   function playFrom(queue: Sound[]) {
     silence()
     const [sound, ...rest] = queue
-    deps.setVolume(sound.volume)
+    deps.setVolume(volume)
     // The loop has an end, so that no player goes on for ever by itself.
     const proc = play([PLAYER_MARK, '--no-video', '--msg-level=all=error', sound.start, '--{', '--loop-file=500', sound.loop, '--}'])
     player = proc
@@ -104,22 +102,18 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
 
   return {
     ring() {
-      clearTimeout(escalate)
       const queue: Sound[] = []
       const file = own()
-      if (file) queue.push({ start: file, loop: file, volume })
+      if (file) queue.push({ start: file, loop: file })
       else {
         if (deps.override) console.error(`Alarm sound not found, playing the day's piece: ${deps.override}`)
-        queue.push(...[pair(deps.cache, localDate(now()), 'wav'), pair(deps.sounds, 'morning', 'mp3')].filter(present))
+        const today = pair(deps.cache, localDate(now()), 'wav')
+        if (present(today)) queue.push(today)
       }
-      escalate = setTimeout(playFrom, BACKSTOP_AFTER_MS, [backstop])
-      playFrom([...queue, backstop])
+      playFrom([...queue, bundled])
     },
 
-    stop() {
-      clearTimeout(escalate)
-      silence()
-    },
+    stop: silence,
 
     /** Call often, with when the next alarm is: composes its piece once it is close. */
     async prepare(next: Date | null): Promise<void> {

@@ -15,8 +15,8 @@ src/
                          SAVE_TIMEOUT_MS; shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
                          ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
-    alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when the
-                         backstop takes over, when to compose, the HA entities read
+    alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
+                         compose, the HA entities read
     screen.ts          — backlight levels, idle times, the hours that count as night
                          (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
@@ -120,13 +120,12 @@ server/alarm/          — the sound (each with a test beside it):
   synth.ts             — strikes → audio: bowls, room, small-speaker mix, WAV
   render.ts            — the composer as its own process; also makes samples by hand
   day.ts               — reads weather, temperature and sunrise from HA
-  sound.ts             — createAlarmSound: prepare ahead, ring, fall back, escalate, stop
+  sound.ts             — createAlarmSound: prepare ahead, ring, fall back, stop
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
 alarm-state.json       — what is ringing or snoozed (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
-sounds/backstop.mp3    — harsh 520 Hz pulses, for when nobody answers (ffmpeg-generated)
 sounds/alarm.mp3, rooster.wav — earlier alarms; play only if ALARM_SOUND names one
 deploy.sh              — build → rsync → restart server → reload Chromium
 restart.sh             — Pi-side server restart (used by deploy.sh and labwc autostart)
@@ -233,10 +232,10 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - `writeTune` picks at random among good drafts, not the best one: the best are all alike
 - Composed once the next alarm is within 10 min, in a separate low-priority process, into
   `<tmp>/piclock-alarm/<date>-start.wav` (quiet, layers joining) and `-loop.wav` (repeats)
-- Falls through: `ALARM_SOUND` if set and present → the day's piece → `sounds/morning-*`
-  → the backstop. A player that dies moves on to the next
-- Unanswered for 3 min: the backstop, at full volume. The music stays at `ALARM_VOLUME`
-  (85), as 100 is where the Pi's output saturates
+- Falls through: `ALARM_SOUND` if set and present → the day's piece → `sounds/morning-*`.
+  A player that dies moves on to the next
+- Repeats until answered, at `ALARM_VOLUME` (85): 100 is where the Pi's output saturates.
+  No harsh sound takes over if nobody answers: a deliberate choice, not an omission
 - Players carry `--title=piclock-alarm`, so a restarted server can stop one its
   predecessor left playing
 - To hear a day: `npx tsx server/alarm/render.ts /tmp/out '{"date":"2026-12-30","sky":"sunny","temperature":4}'`

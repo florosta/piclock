@@ -6,16 +6,11 @@ export const RISE_DARK_S = 18
 /** How far below full the rise begins. */
 export const RISE_FROM_DB = -18
 
-/** No answer after this long and the harsh backstop takes over. */
-export const BACKSTOP_AFTER_MS = 3 * 60_000
-
 /**
- * Slider percent the composed alarm plays at. 100 is where the Pi's output
- * saturates, so the music stays under it; only the backstop goes all the way.
- * ALARM_VOLUME in .env overrides it.
+ * Slider percent the alarm plays at. 100 is where the Pi's output saturates, so
+ * the music stays under it. ALARM_VOLUME in .env overrides it.
  */
 export const ALARM_VOLUME = 85
-export const BACKSTOP_VOLUME = 100
 
 /** The day's piece is composed once an alarm is this close. */
 export const COMPOSE_LEAD_MS = 10 * 60_000

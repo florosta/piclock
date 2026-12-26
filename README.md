@@ -78,7 +78,7 @@ Manage via the ⏰ button on the clock screen.
 - **One-off**: leave days empty — fires at next occurrence, then auto-disables
 - **Snooze**: 9 minutes
 - **Missed**: if the Pi was off or the server down, it rings late, up to an hour after
-- **Sound**: a new piece for soft bowls each day, composed on the Pi from the date, weather, temperature and sunrise. It rises over about 15 seconds. If nobody answers for 3 minutes, a harsh backstop takes over
+- **Sound**: a new piece for soft bowls each day, composed on the Pi from the date, weather, temperature and sunrise. It rises over about 15 seconds and repeats until answered
 - **Loudness**: `ALARM_VOLUME` in `.env` (default 85). To play one fixed sound instead, set `ALARM_SOUND`
 - **HA scene**: when `HA_SCENE` is set, piclock calls HA to activate it on alarm fire (best-effort — alarm still rings if HA is down)
 
