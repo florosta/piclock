@@ -15,6 +15,8 @@ src/
                          SAVE_TIMEOUT_MS; shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
                          ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
+    alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
+                         compose, the HA entities read
     screen.ts          — backlight levels, idle times, the hours that count as night
                          (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
@@ -110,14 +112,21 @@ src/
   types.ts             — canonical shared types: Episode, Alarm, history/session types
   App.tsx              — thin orchestration; wires hooks to views, nothing else
 
-server/index.ts        — Express: ABS proxy, alarm routes and sound, SSE, backlight, HA proxy
+server/index.ts        — Express: ABS proxy, alarm routes, volume, SSE, backlight, HA proxy
 server/alarms.ts       — createAlarmClock: store, schedule, ring/snooze/dismiss, and
                          what survives a restart (+ alarms.test.ts)
+server/alarm/          — the sound (each with a test beside it):
+  compose.ts           — pure: the day → a plan (chords, tune, layers) → strikes in time
+  synth.ts             — strikes → audio: bowls, room, small-speaker mix, WAV
+  render.ts            — the composer as its own process; also makes samples by hand
+  day.ts               — reads weather, temperature and sunrise from HA
+  sound.ts             — createAlarmSound: prepare ahead, ring, fall back, stop
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
 alarm-state.json       — what is ringing or snoozed (likewise)
-sounds/alarm.mp3       — placeholder two-tone alarm (ffmpeg-generated, committed)
+sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
+sounds/alarm.mp3, rooster.wav — earlier alarms; play only if ALARM_SOUND names one
 deploy.sh              — build → rsync → restart server → reload Chromium
 restart.sh             — Pi-side server restart (used by deploy.sh and labwc autostart)
 serve.sh               — runs the server and starts it again whenever it stops
@@ -202,14 +211,34 @@ line in `~/.config/labwc/autostart` is the underlying fix.
   failed write is logged and memory carries on. Files are written whole, then renamed
 - Ringing, snooze and the volume to go back to are kept in `alarm-state.json`, so a
   restart rings on, or snoozes on
-- On fire: repeats `mpv $ALARM_SOUND` (the built-in sound if that file is missing),
-  pushes SSE `alarm` event, calls `HA_SCENE` (best-effort)
+- On fire: plays the day's piece (see Alarm sound), pushes SSE `alarm` event, calls
+  `HA_SCENE` (best-effort)
 - `/api/events` sends the current state on connecting, so a page that loads mid-alarm
   can stop it
 - `HA_SCENE` entity domain is auto-detected from prefix (scene.x, switch.x, light.x etc.)
 - One-off alarms (empty `days[]`) auto-disable after firing
 - Snooze: 9 min default
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
+
+## Alarm sound
+
+- **A new piece each day, composed on the Pi.** The date seeds every choice (tune, beat,
+  form, chords, accompaniment, key); weather sets how full it is, temperature its tone and
+  key, sunrise how fast it rises. About one day in five is bowls with no tune
+- **What must not change** without listening again, because it is what keeps it pleasant:
+  pure tuning on a major scale, no ii chord, main notes on the chord, other notes only as
+  steps, whole-number overtones, soft attacks, nothing much above 1 kHz. Unusual scales,
+  detuning and weather sound effects were tried and disliked
+- `writeTune` picks at random among good drafts, not the best one: the best are all alike
+- Composed once the next alarm is within 10 min, in a separate low-priority process, into
+  `<tmp>/piclock-alarm/<date>-start.wav` (quiet, layers joining) and `-loop.wav` (repeats)
+- Falls through: `ALARM_SOUND` if set and present → the day's piece → `sounds/morning-*`.
+  A player that dies moves on to the next
+- Repeats until answered, at `ALARM_VOLUME` (85): 100 is where the Pi's output saturates.
+  No harsh sound takes over if nobody answers: a deliberate choice, not an omission
+- Players carry `--title=piclock-alarm`, so a restarted server can stop one its
+  predecessor left playing
+- To hear a day: `npx tsx server/alarm/render.ts /tmp/out '{"date":"2026-12-30","sky":"sunny","temperature":4}'`
 
 ## Night
 
