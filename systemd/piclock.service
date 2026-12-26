@@ -1,0 +1,18 @@
+# The server: no server, no alarm, so it is started again whenever it stops, for as long as it takes.
+[Unit]
+Description=piclock server
+Wants=wireplumber.service
+After=wireplumber.service
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/piclock-app
+Environment=NODE_ENV=production NODE_VERSION=22
+# The server looks for a volume control once, as it starts, so give the sound up to 10 s to be ready.
+ExecStartPre=-/bin/sh -c 'timeout 10 sh -c "until wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q Volume; do sleep 0.5; done" 2>/dev/null'
+ExecStart=%h/.nvm/nvm-exec node --import tsx server/index.ts
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
