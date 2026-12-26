@@ -69,7 +69,9 @@ test('alarms stored before armedAt existed do not ring again after an upgrade', 
 test('a snooze survives a restart, and rings late if it was missed', t => {
   const { log, boot } = setup(t)
   const clock = boot(at(0, 0)); clock.add(weekday)
+  assert.equal(clock.snoozedUntil(), null)
   clock.tickAt(at(7, 30)); clock.snooze(9)
+  assert.deepEqual(clock.snoozedUntil(), at(7, 39))
   const after = boot(at(7, 35))
   assert.equal(after.ringing(), null)
   after.tickAt(at(7, 38)); assert.equal(log.length, 2)

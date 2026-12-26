@@ -123,10 +123,12 @@ server/alarm/          — the sound (each with a test beside it):
   render.ts            — the composer as its own process; also makes samples by hand
   day.ts               — reads weather, temperature and sunrise from HA
   sound.ts             — createAlarmSound: prepare ahead, ring, fall back, stop
-server/voice/          — the alarm's voice (each with a test beside it). Not wired in yet:
+server/voice/          — the alarm's voice (tests beside them):
   words.ts             — pure: time + forecast → the sentences; every HA condition's words
   forecast.ts          — the hourly forecast from HA
   clip.ts              — makeVoiceClip: Piper → a WAV, or null; never throws
+  opening.ts           — pure: her clip mixed into the day's opening, the rise held back
+  say.ts               — createSay: reads HA, picks the words, makes the clip
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
@@ -249,8 +251,14 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 
 ## Alarm voice
 
-- **Not wired in yet**: nothing plays it. Meant for the quiet opening of the piece, once,
-  with the rise held back until she finishes
+- She speaks once, over the quiet opening of the day's piece; the rise waits until she ends.
+  `sound.ts` mixes her into `<date>-voiced.wav`, a second version of the start. The plain
+  start is always there too, and the loop never has her in it
+- Made after the piece is composed (within 10 min), and again during a snooze
+- The voiced start plays only if the alarm rings within a minute of the time it was made
+  for (`VOICE_FRESH_MS`): one that rings late, or again after a restart, is music alone
+- Needs `./install-voice.sh` run once on the Pi. Without it, or if Piper fails: music alone.
+  No voice either with `ALARM_SOUND` or the bundled piece
 - Time and day, the day's weather in one sentence, then the temperature now and the high.
   After a snooze, only the time. Whatever HA cannot say is left out
 - One change at most, and wet beats dry. Clouding over is not worth a mention; when rain

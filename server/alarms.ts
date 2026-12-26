@@ -176,6 +176,9 @@ export function createAlarmClock(deps: AlarmDeps) {
 
     ringing: (): Alarm | null => state.ringing?.alarm ?? null,
 
+    /** When a snooze ends; null if there is none. */
+    snoozedUntil: (): Date | null => (state.snooze ? new Date(state.snooze.until) : null),
+
     list: load,
 
     // These throw if the write fails: the caller must hear that an alarm was not set.

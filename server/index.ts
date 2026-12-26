@@ -12,6 +12,7 @@ import { findNextAlarm } from '../src/lib/alarms.ts'
 import { readDay } from './alarm/day.ts'
 import { createAlarmSound, parseVolume, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
+import { createSay } from './voice/say.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -91,13 +92,15 @@ app.delete('/api/alarms/:id', (req, res) => {
 // ---------------------------------------------------------------------------
 
 // What the alarm plays, and making it ahead of time, live in alarm/sound.ts
+const alarmCache = path.join(tmpdir(), 'piclock-alarm')
 const alarmSound = createAlarmSound({
-  cache: path.join(tmpdir(), 'piclock-alarm'),
+  cache: alarmCache,
   sounds: path.join(__dirname, '../sounds'),
   override: process.env.ALARM_SOUND,
   volume: parseVolume(process.env.ALARM_VOLUME),
   setVolume: setAlarmVolume,
   readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
+  say: createSay(alarmCache, { url: HA_URL, token: HA_TOKEN }),
 })
 if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
 
@@ -491,7 +494,10 @@ app.listen(PORT, '0.0.0.0', err => {
   alarmClock.start()
   const tick = () => {
     alarmClock.tick()
-    void alarmSound.prepare(findNextAlarm(alarmClock.list(), new Date())?.at ?? null)
+    const alarm = findNextAlarm(alarmClock.list(), new Date())?.at ?? null
+    const snooze = alarmClock.snoozedUntil()
+    const snoozeFirst = snooze !== null && (!alarm || snooze <= alarm)
+    void alarmSound.prepare(snoozeFirst ? snooze : alarm, snoozeFirst)
   }
   tick()
   setInterval(tick, ALARM_TICK_MS)

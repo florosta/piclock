@@ -16,3 +16,11 @@ export const VOICE_PACE = 1.15
 export const VOICE_PAUSE_S = 0.4
 /** Piper takes under 2 s on the Pi; past this it is stuck. */
 export const VOICE_TIMEOUT_MS = 30_000
+
+/** She starts this long into the music, which stays quiet until she is done. */
+export const VOICE_FROM_S = 2.5
+export const VOICE_LEVEL_DB = -20
+export const VOICE_PEAK = 0.7
+/** What she says includes the time, so it only plays if the alarm rings this close to it. */
+export const VOICE_FRESH_MS = 60_000
+export const VOICE_ATTEMPTS = 2
