@@ -75,8 +75,15 @@ Manage via the ⏰ button on the clock screen.
 - **Recurring**: pick days (Mon–Sun)
 - **One-off**: leave days empty — fires at next occurrence, then auto-disables
 - **Snooze**: 9 minutes
+- **Missed**: if the Pi was off or the server down, it rings late, up to an hour after
 - **Sound**: `sounds/alarm.mp3` (two-tone beep, ffmpeg-generated). Override with `ALARM_SOUND` in `.env`
 - **HA scene**: when `HA_SCENE` is set, piclock calls HA to activate it on alarm fire (best-effort — alarm still rings if HA is down)
+
+## Night
+
+From 21:00 to 07:00 the screen drops to its lowest light, and after 30 seconds the time
+disappears, leaving a faint glow. Touch anywhere to see it: that first touch only wakes the
+screen. Settings remembers a separate night brightness; the hours are in `src/config/screen.ts`.
 
 ## House panel
 

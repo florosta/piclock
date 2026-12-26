@@ -1,17 +1,30 @@
 import { useEffect, useState } from 'react'
+import { SNOOZE_MINUTES } from '../config/alarms'
+import { findNextAlarm, nextAlarmLabel } from '../lib/alarms'
 import type { Alarm } from '../types'
 
 export type { Alarm }
+
+/** How often the next alarm is worked out again as time passes. */
+const NEXT_ALARM_MS = 30_000
+
+const fetchList = () => fetch('/api/alarms').then(r => r.json() as Promise<Alarm[]>)
 
 export function useAlarms() {
   const [alarms, setAlarms] = useState<Alarm[]>([])
   const [firingAlarm, setFiringAlarm] = useState<Alarm | null>(null)
 
+  const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    function fetchAlarms() {
-      fetch('/api/alarms').then(r => r.json()).then(setAlarms).catch(() => {})
-    }
+    const id = setInterval(() => setNow(new Date()), NEXT_ALARM_MS)
+    return () => clearInterval(id)
+  }, [])
 
+  function fetchAlarms() {
+    fetchList().then(setAlarms).catch(() => {})
+  }
+
+  useEffect(() => {
     fetchAlarms()
 
     const es = new EventSource('/api/events')
@@ -20,35 +33,36 @@ export function useAlarms() {
     es.addEventListener('alarm', (e: MessageEvent) => {
       const { alarm } = JSON.parse(e.data)
       setFiringAlarm(alarm)
+      fetchAlarms()  // a one-off has just turned itself off
     })
+    // Also sent on connecting when nothing is ringing, so a stale overlay clears.
+    es.addEventListener('alarm-dismissed', () => setFiringAlarm(null))
     return () => es.close()
   }, [])
 
-  async function addAlarm(data: Omit<Alarm, 'id'>) {
-    const res = await fetch('/api/alarms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    const alarm = await res.json() as Alarm
-    setAlarms(prev => [...prev, alarm])
-    return alarm
+  // The list only ever shows what the server saved: after any change, whether or
+  // not it was accepted, it is read back rather than assumed.
+  async function change(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) {
+    try {
+      const res = await fetch(`/api/alarms${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      if (!res.ok) console.error(`Alarm not saved: ${res.status}`)
+    } catch (e) {
+      console.error('Alarm not saved', e)
+    }
+    fetchAlarms()
   }
+
+  const addAlarm = (data: Omit<Alarm, 'id'>) => change('', 'POST', data)
+  const editAlarm = (id: string, data: Omit<Alarm, 'id'>) => change(`/${id}`, 'PATCH', data)
+  const deleteAlarm = (id: string) => change(`/${id}`, 'DELETE')
 
   async function toggleAlarm(id: string) {
     const alarm = alarms.find(a => a.id === id)
-    if (!alarm) return
-    await fetch(`/api/alarms/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: !alarm.enabled }),
-    })
-    setAlarms(prev => prev.map(a => a.id === id ? { ...a, enabled: !a.enabled } : a))
-  }
-
-  async function deleteAlarm(id: string) {
-    await fetch(`/api/alarms/${id}`, { method: 'DELETE' })
-    setAlarms(prev => prev.filter(a => a.id !== id))
+    if (alarm) await change(`/${id}`, 'PATCH', { enabled: !alarm.enabled })
   }
 
   async function dismiss() {
@@ -56,7 +70,7 @@ export function useAlarms() {
     setFiringAlarm(null)
   }
 
-  async function snooze(minutes = 9) {
+  async function snooze(minutes = SNOOZE_MINUTES) {
     await fetch('/api/alarm/snooze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -65,36 +79,8 @@ export function useAlarms() {
     setFiringAlarm(null)
   }
 
-  const nextAlarm = (() => {
-    const now = new Date()
-    const nowMins = now.getHours() * 60 + now.getMinutes()
-    const today = now.getDay()
-    let earliest: { minsFromNow: number; alarm: Alarm } | null = null
-    for (const alarm of alarms.filter(a => a.enabled)) {
-      const [h, m] = alarm.time.split(':').map(Number)
-      const alarmMins = h * 60 + m
-      const days = alarm.days.length > 0 ? alarm.days : [0, 1, 2, 3, 4, 5, 6]
-      for (let offset = 0; offset < 8; offset++) {
-        const day = (today + offset) % 7
-        if (!days.includes(day)) continue
-        const minsFromNow = offset * 1440 + alarmMins - nowMins
-        if (minsFromNow <= 0) continue
-        if (!earliest || minsFromNow < earliest.minsFromNow) earliest = { minsFromNow, alarm }
-        break
-      }
-    }
-    return earliest?.alarm ?? null
-  })()
-
-  async function editAlarm(id: string, data: Omit<Alarm, 'id'>) {
-    const res = await fetch(`/api/alarms/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    const alarm = await res.json() as Alarm
-    setAlarms(prev => prev.map(a => a.id === id ? alarm : a))
-  }
+  const next = findNextAlarm(alarms, now)
+  const nextAlarm = next && nextAlarmLabel(next, now)
 
   return { alarms, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, dismiss, snooze }
 }

@@ -2,10 +2,12 @@ import 'dotenv/config'
 import express from 'express'
 import path from 'path'
 import { Readable } from 'stream'
+import { pipeline } from 'stream/promises'
 import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { spawn, execSync } from 'child_process'
-import { randomUUID } from 'crypto'
+import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
+import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -14,7 +16,7 @@ const PORT = 3000
 const ABS = `http://localhost:13378`
 const TOKEN = process.env.ABS_TOKEN!
 const ALARM_SOUND = process.env.ALARM_SOUND || path.join(__dirname, '../sounds/rooster.wav')
-const ALARMS_FILE = path.join(__dirname, '../alarms.json')
+const FALLBACK_SOUND = path.join(__dirname, '../sounds/alarm.mp3')
 const HA_URL = process.env.HA_URL
 const HA_TOKEN = process.env.HA_TOKEN
 const HA_SCENE = process.env.HA_SCENE
@@ -42,56 +44,43 @@ app.get('/api/events', (req, res) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
   sseClients.add(send)
+  // Where things stand, so a page that loads or reconnects mid-alarm can stop it.
+  const ringing = alarmClock.ringing()
+  if (ringing) send('alarm', { alarm: ringing })
+  else send('alarm-dismissed', {})
   req.on('close', () => sseClients.delete(send))
 })
 
 // ---------------------------------------------------------------------------
-// Alarm store
+// Alarms — the store, the schedule and what is ringing live in alarms.ts
 // ---------------------------------------------------------------------------
 
-// Mirrors src/types.ts Alarm — keep in sync
-interface Alarm {
-  id: string
-  time: string      // "07:30"
-  days: number[]    // 0=Sun..6=Sat; empty = one-off (next occurrence)
-  enabled: boolean
-}
+const alarmClock = createAlarmClock({
+  dir: path.join(__dirname, '..'),
+  startSound: startAlarmAudio,
+  stopSound: stopAlarmAudio,
+  onRing: alarm => { broadcast('alarm', { alarm }); activateScene() },
+  onQuiet: () => broadcast('alarm-dismissed', {}),
+})
 
-function loadAlarms(): Alarm[] {
-  if (!existsSync(ALARMS_FILE)) return []
-  try { return JSON.parse(readFileSync(ALARMS_FILE, 'utf8')) } catch { return [] }
-}
-
-function saveAlarms(alarms: Alarm[]) {
-  writeFileSync(ALARMS_FILE, JSON.stringify(alarms, null, 2))
-}
-
-app.get('/api/alarms', (_req, res) => res.json(loadAlarms()))
+app.get('/api/alarms', (_req, res) => res.json(alarmClock.list()))
 
 app.post('/api/alarms', (req, res) => {
-  const { time } = req.body
-  if (typeof time !== 'string' || !/^\d{2}:\d{2}$/.test(time)) {
-    return res.status(400).json({ error: 'time must be HH:MM' })
-  }
-  const alarms = loadAlarms()
-  const alarm: Alarm = { ...req.body, id: randomUUID(), enabled: req.body.enabled ?? true }
-  alarms.push(alarm)
-  saveAlarms(alarms)
-  res.json(alarm)
+  const input = parseAlarmInput(req.body)
+  if (!input?.time) return res.status(400).json({ error: 'time must be HH:MM' })
+  res.json(alarmClock.add({ time: input.time, days: input.days ?? [], enabled: input.enabled ?? true }))
 })
 
 app.patch('/api/alarms/:id', (req, res) => {
-  const alarms = loadAlarms()
-  const idx = alarms.findIndex(a => a.id === req.params.id)
-  if (idx === -1) return res.status(404).json({ error: 'not found' })
-  alarms[idx] = { ...alarms[idx], ...req.body }
-  saveAlarms(alarms)
-  res.json(alarms[idx])
+  const input = parseAlarmInput(req.body)
+  if (!input) return res.status(400).json({ error: 'invalid alarm' })
+  const alarm = alarmClock.update(req.params.id, input)
+  if (!alarm) return res.status(404).json({ error: 'not found' })
+  res.json(alarm)
 })
 
 app.delete('/api/alarms/:id', (req, res) => {
-  const alarms = loadAlarms().filter(a => a.id !== req.params.id)
-  saveAlarms(alarms)
+  alarmClock.remove(req.params.id)
   res.json({ ok: true })
 })
 
@@ -100,77 +89,80 @@ app.delete('/api/alarms/:id', (req, res) => {
 // ---------------------------------------------------------------------------
 
 let audioProc: ReturnType<typeof spawn> | null = null
-let savedVolume: string | null = null
 let alarmLoopTimer: ReturnType<typeof setTimeout> | null = null
+
+// Bounded: these run on the way to ringing, and a stuck sound server must not stop it.
+const run = (cmd: string) => execSync(cmd, { timeout: 2000 }).toString()
+
+/** The current level, in the form restoreVolume takes; null if it cannot be read. */
+function readVolume(): string | null {
+  try {
+    if (volumeBackend.kind === 'wpctl') {
+      return run('wpctl get-volume @DEFAULT_AUDIO_SINK@').match(/Volume:\s+([\d.]+)/)?.[1] ?? null
+    }
+    if (volumeBackend.kind === 'amixer') {
+      const { card, control } = volumeBackend
+      const percent = run(`amixer -M -c ${card} get "${control}"`).match(/\[(\d+)%\]/)?.[1]
+      return percent ? `${percent}%` : null
+    }
+  } catch {}
+  return null
+}
 
 function setAlarmVolume() {
   try {
     if (volumeBackend.kind === 'wpctl') {
-      const out = execSync('wpctl get-volume @DEFAULT_AUDIO_SINK@').toString()
-      const match = out.match(/Volume:\s+([\d.]+)/)
-      savedVolume = match ? match[1] : null
-      execSync(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${WPCTL_MAX}`)
-      execSync('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
+      run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${WPCTL_MAX}`)
+      run('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
     } else if (volumeBackend.kind === 'amixer') {
       const { card, control } = volumeBackend
-      const out = execSync(`amixer -M -c ${card} get "${control}"`).toString()
-      const match = out.match(/\[(\d+)%\]/)
-      savedVolume = match ? `${match[1]}%` : null
-      execSync(`amixer -M -c ${card} set "${control}" 100% unmute`)
+      run(`amixer -M -c ${card} set "${control}" 100% unmute`)
     }
   } catch {}
 }
 
-function restoreVolume() {
-  if (!savedVolume) return
+function restoreVolume(volume: string) {
   try {
     if (volumeBackend.kind === 'wpctl') {
-      execSync(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${savedVolume}`)
+      run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${volume}`)
     } else if (volumeBackend.kind === 'amixer') {
       const { card, control } = volumeBackend
-      execSync(`amixer -M -c ${card} set "${control}" ${savedVolume}`)
+      run(`amixer -M -c ${card} set "${control}" ${volume}`)
     }
   } catch {}
-  savedVolume = null
 }
 
-function playAlarmOnce() {
-  audioProc?.kill()
-  audioProc = spawn('mpv', [ALARM_SOUND])
-  audioProc.on('error', e => console.error('mpv failed to start:', e.message))
-  audioProc.stderr?.on('data', (d: Buffer) => console.error('mpv:', d.toString().trim()))
-  audioProc.on('close', () => {
-    if (audioProc !== null) alarmLoopTimer = setTimeout(playAlarmOnce, 2000)
+function silence() {
+  if (alarmLoopTimer) { clearTimeout(alarmLoopTimer); alarmLoopTimer = null }
+  const proc = audioProc
+  audioProc = null
+  proc?.kill()
+}
+
+function playAlarmOnce(sound: string) {
+  const proc = spawn('mpv', [sound])
+  audioProc = proc
+  proc.on('error', e => console.error('mpv failed to start:', e.message))
+  proc.stderr?.on('data', (d: Buffer) => console.error('mpv:', d.toString().trim()))
+  proc.on('close', () => {
+    // Only the sound still wanted repeats, not one silenced or replaced.
+    if (audioProc === proc) alarmLoopTimer = setTimeout(playAlarmOnce, 2000, sound)
   })
 }
 
-function startAlarmAudio() {
-  if (!existsSync(ALARM_SOUND)) {
-    console.error(`Alarm sound not found: ${ALARM_SOUND}`)
-    return
-  }
+/** Rings at full volume. Returns the level to go back to: the one already held, or the current one. */
+function startAlarmAudio(held: string | null): string | null {
+  const volume = held ?? readVolume()
   setAlarmVolume()
-  playAlarmOnce()
+  silence()
+  if (!existsSync(ALARM_SOUND)) console.error(`Alarm sound not found, using the built-in one: ${ALARM_SOUND}`)
+  playAlarmOnce(existsSync(ALARM_SOUND) ? ALARM_SOUND : FALLBACK_SOUND)
+  return volume
 }
 
-function stopAlarmAudio() {
-  if (alarmLoopTimer) { clearTimeout(alarmLoopTimer); alarmLoopTimer = null }
-  audioProc?.kill()
-  audioProc = null
-  restoreVolume()
-}
-
-// ---------------------------------------------------------------------------
-// Fire / dismiss / snooze
-// ---------------------------------------------------------------------------
-
-let snoozeTimer: ReturnType<typeof setTimeout> | null = null
-
-function fireAlarm(alarm: Alarm) {
-  console.log(`Firing alarm: ${alarm.time}`)
-  startAlarmAudio()
-  broadcast('alarm', { alarm })
-  activateScene()
+function stopAlarmAudio(volume: string | null) {
+  silence()
+  if (volume) restoreVolume(volume)
 }
 
 function activateScene() {
@@ -315,58 +307,22 @@ app.post('/api/ha/service', async (req, res) => {
 //   echo "florence ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/piclock
 app.post('/api/system/shutdown', (_req, res) => {
   res.json({ ok: true })
-  setTimeout(() => spawn('sudo', ['shutdown', '-h', 'now']), 500)
+  setTimeout(() => {
+    spawn('sudo', ['shutdown', '-h', 'now']).on('error', e => console.error('shutdown failed:', e.message))
+  }, 500)
 })
 
 app.post('/api/alarm/dismiss', (_req, res) => {
-  stopAlarmAudio()
-  if (snoozeTimer) { clearTimeout(snoozeTimer); snoozeTimer = null }
-  broadcast('alarm-dismissed', {})
+  alarmClock.dismiss()
   res.json({ ok: true })
 })
 
 app.post('/api/alarm/snooze', (req, res) => {
-  const minutes = req.body?.minutes ?? 9
-  stopAlarmAudio()
-  broadcast('alarm-dismissed', {})
-  snoozeTimer = setTimeout(() => {
-    fireAlarm({ id: 'snooze', time: '', days: [], enabled: true })
-  }, minutes * 60 * 1000)
+  const asked = req.body?.minutes
+  const minutes = Number.isFinite(asked) && asked > 0 ? asked : SNOOZE_MINUTES
+  alarmClock.snooze(minutes)
   res.json({ ok: true, snoozeMinutes: minutes })
 })
-
-// ---------------------------------------------------------------------------
-// Alarm scheduler — checks every 30s
-// ---------------------------------------------------------------------------
-
-const firedIds = new Set<string>()
-let lastCheckedMinute = ''
-
-setInterval(() => {
-  const now = new Date()
-  const minute = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`
-
-  if (minute !== lastCheckedMinute) { firedIds.clear(); lastCheckedMinute = minute }
-
-  const alarms = loadAlarms()
-  const toDisable: string[] = []
-
-  for (const alarm of alarms) {
-    if (!alarm.enabled) continue
-    const [h, m] = alarm.time.split(':').map(Number)
-    if (now.getHours() !== h || now.getMinutes() !== m) continue
-    if (alarm.days.length > 0 && !alarm.days.includes(now.getDay())) continue
-    if (firedIds.has(alarm.id)) continue
-
-    firedIds.add(alarm.id)
-    fireAlarm(alarm)
-    if (alarm.days.length === 0) toDisable.push(alarm.id)
-  }
-
-  if (toDisable.length > 0) {
-    saveAlarms(alarms.map(a => toDisable.includes(a.id) ? { ...a, enabled: false } : a))
-  }
-}, 30_000)
 
 // ---------------------------------------------------------------------------
 // Audiobookshelf
@@ -403,13 +359,17 @@ app.get('/api/stream/:itemId/:ino', async (req, res) => {
   if (!isSafeId(itemId) || !isSafeId(ino)) return res.status(400).json({ ok: false })
   const url = `${ABS}/api/items/${seg(itemId)}/file/${seg(ino)}`
   const headers = absHeaders(req.headers.range ? { Range: req.headers.range } : {})
-  const upstream = await fetch(url, { headers })
+  const upstream = await fetch(url, { headers }).catch(() => null)
+  if (!upstream) return res.status(502).json({ ok: false })
   res.status(upstream.status)
   for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
     const val = upstream.headers.get(key)
     if (val) res.setHeader(key, val)
   }
-  Readable.fromWeb(upstream.body as any).pipe(res)
+  if (!upstream.body) return res.end()
+  // Either end may go away mid-episode: ABS restarting, or the player switching.
+  // Unhandled, that error would take the server down, and the alarms with it.
+  await pipeline(Readable.fromWeb(upstream.body as any), res).catch(() => {})
 })
 
 // ---------------------------------------------------------------------------
@@ -531,4 +491,12 @@ if (process.env.NODE_ENV === 'production') {
   app.get('/{*path}', (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
 
-app.listen(PORT, '0.0.0.0', () => console.log(`piclock on :${PORT}`))
+app.listen(PORT, '0.0.0.0', err => {
+  // Exit rather than run without a screen to dismiss from: serve.sh tries again.
+  if (err) { console.error(`could not listen on :${PORT}:`, err.message); process.exit(1) }
+  console.log(`piclock on :${PORT}`)
+  // Only now, so two servers can never both ring.
+  alarmClock.start()
+  alarmClock.tick()
+  setInterval(alarmClock.tick, ALARM_TICK_MS)
+})

@@ -1,0 +1,65 @@
+import { ALARM_GRACE_MS } from '../config/alarms.ts'
+import type { Alarm } from '../types.ts'
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const DAY_MS = 24 * 60 * 60 * 1000
+
+type Schedule = Pick<Alarm, 'time' | 'days'>
+
+// Built from local calendar parts, so an alarm keeps its wall-clock time across
+// a clock change, and one set inside the skipped hour still rings.
+function occurrence(alarm: Schedule, now: Date, dayOffset: number): Date {
+  const [h, m] = alarm.time.split(':').map(Number)
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, m)
+}
+
+const runsOn = (alarm: Schedule, day: Date) => alarm.days.length === 0 || alarm.days.includes(day.getDay())
+
+/** The first time after `now` the alarm is set for. */
+export function nextOccurrence(alarm: Schedule, now: Date): Date | null {
+  for (let offset = 0; offset <= 7; offset++) {
+    const at = occurrence(alarm, now, offset)
+    if (at > now && runsOn(alarm, at)) return at
+  }
+  return null
+}
+
+/** The latest time at or before `now` the alarm was set for. */
+export function lastOccurrence(alarm: Schedule, now: Date): Date | null {
+  for (let offset = 0; offset >= -7; offset--) {
+    const at = occurrence(alarm, now, offset)
+    if (at <= now && runsOn(alarm, at)) return at
+  }
+  return null
+}
+
+/**
+ * Should it ring now? True from its time until ALARM_GRACE_MS after, so an alarm
+ * missed while the server was down rings late rather than never. `since` is when
+ * it was last set or last rang: a time before that is not owed.
+ */
+export function isDue(alarm: Alarm, now: Date, since: number): boolean {
+  if (!alarm.enabled) return false
+  const at = lastOccurrence(alarm, now)?.getTime()
+  return at !== undefined && at > since && now.getTime() - at <= ALARM_GRACE_MS
+}
+
+export interface NextAlarm {
+  alarm: Alarm
+  at: Date
+}
+
+export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
+  let next: NextAlarm | null = null
+  for (const alarm of alarms) {
+    if (!alarm.enabled) continue
+    const at = nextOccurrence(alarm, now)
+    if (at && (!next || at < next.at)) next = { alarm, at }
+  }
+  return next
+}
+
+/** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
+export function nextAlarmLabel({ alarm, at }: NextAlarm, now: Date): string {
+  return at.getTime() - now.getTime() < DAY_MS ? alarm.time : `${DAY_NAMES[at.getDay()]} ${alarm.time}`
+}

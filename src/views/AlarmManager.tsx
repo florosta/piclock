@@ -203,7 +203,8 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', inset: 0,
     borderRadius: 'var(--r-md)',
   },
-  rowLeft: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
+  // Above the edit overlay, whose fill would fade the time; taps still go through to it.
+  rowLeft: { position: 'relative', zIndex: 1, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
   rowRight: { position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 'var(--s-2)' },
   alarmTime: {
     fontSize: 'var(--t-xl)', fontWeight: 200, lineHeight: 1,

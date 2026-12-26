@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Written by the server as it runs
+alarms.json*
+alarm-state.json*

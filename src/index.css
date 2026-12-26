@@ -18,6 +18,7 @@
   /* Depth comes from stacked fills, never from strokes. There is deliberately
      no --border token: if an element needs separating, raise it a step. */
   --bg: #0a0a0a;         /* the page */
+  --night: #000;         /* the night face: as little light as the panel allows */
   --surface: #151515;    /* sheets and panels sitting on the page */
   --surface-raised: #202020;  /* buttons, tiles, rows sitting on a sheet */
   --surface-track: #262626;   /* progress tracks, grips — a fill, not a rule */
@@ -40,6 +41,7 @@
   --o-secondary: 0.5;
   --o-tertiary: 0.35;
   --o-disabled: 0.18;
+  --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
   /* Type scale — every font-size in the app comes from here */
   --t-display: 28vw;   /* the clock — measured: fills 1280px edge to edge */

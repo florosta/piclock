@@ -4,7 +4,6 @@ import type { EntityConfig } from '../config/ha'
 import type { HAState } from '../hooks/useHA'
 import type { PlayerState } from '../hooks/usePlayer'
 import type { VolumeState } from '../hooks/useVolume'
-import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
 import Touchable from '../ui/Touchable'
@@ -25,7 +24,10 @@ export interface ClockEntity {
 interface Props {
   player: PlayerState
   volume: VolumeState
-  nextAlarm: Alarm | null
+  /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
+  night: boolean
+  /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
+  nextAlarm: string | null
   /** Entities flagged `clock: true` in config/ha.ts — weather and outdoor temp. */
   clockEntities: ClockEntity[]
   onShowPicker: () => void
@@ -36,7 +38,7 @@ interface Props {
 }
 
 export default function ClockView({
-  player, volume, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowVolume, onShowSettings,
+  player, volume, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowVolume, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function ClockView({
   }
 
   return (
-    <div style={s.root}>
+    <div style={{ ...s.root, ...(night ? s.night : {}) }}>
 
       <div style={s.clock}>
         {/* Conditions and date sit above the numerals: read the room first,
@@ -158,14 +160,14 @@ export default function ClockView({
               the time it will go off. */}
           <Key
             icon="alarm"
-            label={nextAlarm ? `Alarms, next at ${nextAlarm.time}` : 'Alarms'}
+            label={nextAlarm ? `Alarms, next at ${nextAlarm}` : 'Alarms'}
             onClick={onShowAlarms}
             active={!!nextAlarm}
           >
             {nextAlarm ? (
               <span style={s.stack}>
                 <Icon name="alarm" size="0.7em" />
-                <span style={s.stackText}>{nextAlarm.time}</span>
+                <span style={s.stackText}>{nextAlarm}</span>
               </span>
             ) : null}
           </Key>
@@ -233,6 +235,7 @@ const s: Record<string, React.CSSProperties> = {
     width: '100%', height: '100%',
     display: 'flex', flexDirection: 'column',
   },
+  night: { opacity: 'var(--o-night)' },
   settingsBtn: {
     position: 'absolute', right: 0,
     width: '5vw', height: '5vw',
@@ -346,6 +349,7 @@ const s: Record<string, React.CSSProperties> = {
     alignItems: 'center', gap: '0.5vw',
   },
   stackText: {
+    whiteSpace: 'nowrap',
     fontSize: 'var(--t-sm)',
     fontVariantNumeric: 'tabular-nums',
   },

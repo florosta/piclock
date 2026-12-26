@@ -13,6 +13,10 @@ src/
                          HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
                          (closes a swiped-open row), TRACKER_TIMEOUT_MS,
                          SAVE_TIMEOUT_MS; shared by client and server
+    alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
+                         ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
+    screen.ts          — backlight levels, idle times, the hours that count as night
+                         (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
                          LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
                          GAIN_SMOOTHING_S, VOLUME_STEP. MAKEUP_GAIN is a trim that
@@ -22,6 +26,9 @@ src/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates, the podcast
                          list's rows (buildPodcastRows) (+ library.test.ts)
+    alarms.ts          — pure schedule: next/last occurrence, isDue, the next alarm
+                         and its label ("Mon 07:30" past 24 h) (+ test)
+    screen.ts          — pure: isNight, screenLevel (+ test)
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
@@ -41,12 +48,16 @@ src/
     useEpisodes.ts     — ABS episode fetching; unplayed on-device list, plus
                          listening history from /api/history and every show
                          from /api/podcasts
-    useAlarms.ts       — alarm CRUD, SSE listener, firingAlarm state, nextAlarm calc
-    useBacklight.ts    — auto-dim backlight after 2min inactivity via /api/brightness
+    useAlarms.ts       — alarm CRUD (always read back from the server), SSE listener,
+                         firingAlarm state, the next alarm's label
+    useBacklight.ts    — the panel's state: brightness (day and night remembered apart),
+                         night, asleep, and the shield that stops the waking touch
+                         pressing anything. Full while an alarm rings. Only the kiosk
+                         (localhost) dims or sleeps, never a browser on the LAN
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the Pi reports no ALSA control
-    useSettings.ts     — brightness, accent colour, Speech levelling (localStorage), power off
+    useSettings.ts     — brightness (from useBacklight), accent colour, Speech levelling (localStorage), power off
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
@@ -87,7 +98,10 @@ src/
     VolumeSheet.tsx    — big −/+ steppers (hold to repeat) either side of the level
     SettingsSheet.tsx  — brightness, colour, Speech levelling toggle, power off
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
-    AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m)
+    AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
+                         now, never the time it was set for
+    NightFace.tsx      — over everything but a ringing alarm while asleep: black with a
+                         faint glow and no time at night, see-through by day
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
                          reports: a Scenes section first (every script and scene,
                          wide tiles, SCENE_ORDER then alphabetical), then the
@@ -96,20 +110,24 @@ src/
   types.ts             — canonical shared types: Episode, Alarm, history/session types
   App.tsx              — thin orchestration; wires hooks to views, nothing else
 
-server/index.ts        — Express: ABS proxy, alarm store, scheduler, SSE, backlight, HA proxy
+server/index.ts        — Express: ABS proxy, alarm routes and sound, SSE, backlight, HA proxy
+server/alarms.ts       — createAlarmClock: store, schedule, ring/snooze/dismiss, and
+                         what survives a restart (+ alarms.test.ts)
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
-alarms.json            — alarm store (created on Pi at runtime, not committed)
+alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
+alarm-state.json       — what is ringing or snoozed (likewise)
 sounds/alarm.mp3       — placeholder two-tone alarm (ffmpeg-generated, committed)
 deploy.sh              — build → rsync → restart server → reload Chromium
 restart.sh             — Pi-side server restart (used by deploy.sh and labwc autostart)
+serve.sh               — runs the server and starts it again whenever it stops
 ```
 
 ## Design principles
 
 - **Function from form**: all logic in hooks, views are purely presentational — no `fetch()` in views
 - **Config-driven display**: HA entities defined in `src/config/ha.ts`; `HADashboard` has zero hardcoded IDs
-- `Alarm` type canonical in `src/types.ts`; server has a local mirror with a keep-in-sync comment
+- `Alarm` type canonical in `src/types.ts`; the server imports it and adds `armedAt`, `lastFired`
 - All sizing in `vw` — targets 1280×720 landscape touchscreen
 - Inline `React.CSSProperties` styles — no CSS modules or Tailwind, no external UI libraries
 - **Every value comes from a token** in `src/index.css`: type (`--t-display`…`--t-xs`),
@@ -163,7 +181,7 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 - **Backlight**: `/sys/class/backlight/panel_backlight@1/brightness` (max 31)
 - **Node**: 22 via nvm at `~/.nvm`
 - **App**: `/home/florence/piclock-app/`
-- **Server**: `restart.sh` → `tsx server/index.ts` with `NODE_ENV=production`
+- **Server**: `restart.sh` → `serve.sh` (a restart loop) → `tsx server/index.ts` with `NODE_ENV=production`
 - **Kiosk**: Chromium at `http://localhost:3000`
 - **Autostart**: `~/.config/labwc/autostart`
 - **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `SWEEP_DELETE` — never commit
@@ -177,12 +195,30 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 ## Alarm system
 
 - Alarms in `alarms.json` (JSON array); CRUD via `/api/alarms`
-- Scheduler: `setInterval` every 30s — loads once per tick, saves once after loop (no double-load race)
-- On fire: plays `mpv --loop=inf $ALARM_SOUND`, pushes SSE `alarm` event, calls `HA_SCENE` (best-effort)
+- Scheduler: every 10 s. An alarm is due from its time until an hour after, unless it
+  was set (`armedAt`) or rang (`lastFired`) since: one missed while the server was
+  down rings late rather than never
+- **Ringing never waits on anything**: sound first, then the disk, the page and HA. A
+  failed write is logged and memory carries on. Files are written whole, then renamed
+- Ringing, snooze and the volume to go back to are kept in `alarm-state.json`, so a
+  restart rings on, or snoozes on
+- On fire: repeats `mpv $ALARM_SOUND` (the built-in sound if that file is missing),
+  pushes SSE `alarm` event, calls `HA_SCENE` (best-effort)
+- `/api/events` sends the current state on connecting, so a page that loads mid-alarm
+  can stop it
 - `HA_SCENE` entity domain is auto-detected from prefix (scene.x, switch.x, light.x etc.)
 - One-off alarms (empty `days[]`) auto-disable after firing
-- Snooze: 9 min default, re-fires via server-side setTimeout
+- Snooze: 9 min default
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
+
+## Night
+
+- From 21:00 to 07:00 (`config/screen.ts`) the backlight sits at 1, the driver's lowest
+  lit step (0 is no light at all), and the clock face is drawn at `--o-night`: going
+  darker is a matter of blacker pixels
+- 30 s without a touch and the time goes, leaving `NightFace`. By day, 2 min and it dims
+  but stays a clock
+- The touch that wakes the screen presses nothing
 
 ## Library
 
@@ -244,7 +280,7 @@ line in `~/.config/labwc/autostart` is the underlying fix.
 | DELETE | `/api/alarms/:id` | Delete alarm |
 | POST | `/api/alarm/dismiss` | Stop audio, clear firing state |
 | POST | `/api/alarm/snooze` | Stop audio, re-fire in `{minutes}` |
-| GET | `/api/events` | SSE stream (`alarm` event) |
+| GET | `/api/events` | SSE stream (`alarm`, `alarm-dismissed`); the current one is sent on connecting |
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |
 | GET | `/api/ha/house` | Every entity worth showing, grouped by HA area |
 | POST | `/api/ha/service` | Call HA service |
