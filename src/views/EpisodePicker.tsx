@@ -64,7 +64,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
 
   if (!podcast) {
     return (
-      <Sheet title="Podcasts" shown="podcasts" onClose={onClose}>
+      <Sheet title="Podcasts" onClose={onClose}>
         <PodcastList rows={rows} loading={loading} error={error} onOpen={setPodcastId} />
       </Sheet>
     )
@@ -73,7 +73,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
   return (
     <Sheet
       title={podcast.title}
-      shown={`${podcast.itemId} ${showEpisodes.map(ep => ep.id)}`}
+      shown={String(showEpisodes.map(ep => ep.id))}
       onBack={() => setPodcastId(null)}
       onClose={onClose}
       actions={
