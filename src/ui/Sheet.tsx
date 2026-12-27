@@ -19,7 +19,7 @@ const HEAD = 72  // to the first row, level with the side bar's podcast
 interface Props {
   title: string
   onClose: () => void
-  /** HeadToggles, left of the cross. */
+  /** A HeadToggle or HeadPlus, left of the cross. */
   actions?: React.ReactNode
   /** Up a level within the panel: the title and an arrow before it are then the key for it. */
   onBack?: () => void
@@ -65,6 +65,15 @@ export function HeadToggle({ label, on, onClick, children }: {
   )
 }
 
+/** The plus in the header: it opens what makes a new one. */
+export function HeadPlus({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Touchable aria-label={label} onClick={onClick} style={{ ...s.key, ...s.toggle }}>
+      <Icon name="plus" style={s.plus} />
+    </Touchable>
+  )
+}
+
 // The header's marks are 36 high, as the side bar's cog is, and stand flush with the rows below. An
 // icon has space of its own around its shape: these are the sizes, and the shifts, that allow for it.
 const s: Record<string, React.CSSProperties> = {
@@ -88,8 +97,9 @@ const s: Record<string, React.CSSProperties> = {
   arrow: { fontSize: u(43.2), margin: `0 ${u(-18)} 0 ${u(-5.4)}` },
   close: { justifyContent: 'flex-end', paddingRight: u(STAGE.edge) },
   cross: { fontSize: u(41.2), marginRight: u(-2.6) },
-  // A gap on each side of its touch; the padding keeps the word 102 from the cross, middle to middle.
+  // A gap on each side of its touch; the padding keeps its mark 102 from the cross, middle to middle.
   toggle: { margin: `0 ${u(STAGE.gap)}`, paddingLeft: u(24) },
+  plus: { fontSize: u(48) },
   word: { height: u(36), lineHeight: u(36), padding: `0 ${u(16)}`, borderRadius: u(18), color: 'var(--quiet)' },
   wordOn: { background: 'var(--ink)', color: 'var(--ground)' },
 }

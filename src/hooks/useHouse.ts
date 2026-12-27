@@ -34,7 +34,7 @@ export interface HouseState {
  * How long a scene tile stays lit after a tap. A script's own state goes back
  * to idle at once, so without this the tap would show nothing.
  */
-const SCENE_FEEDBACK_MS = 2000
+const SCENE_FEEDBACK_MS = 1500
 
 /**
  * turn_on returns as soon as HA has started a script, not when it has finished

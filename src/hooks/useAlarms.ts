@@ -6,10 +6,13 @@ import type { Alarm } from '../types'
 /** How often the next alarm is worked out again as time passes. */
 const NEXT_ALARM_MS = 30_000
 
+const NO_ALARMS: Alarm[] = []
+
 const fetchList = () => fetch('/api/alarms').then(r => r.json() as Promise<Alarm[]>)
 
 export function useAlarms() {
-  const [alarms, setAlarms] = useState<Alarm[]>([])
+  const [saved, setSaved] = useState<Alarm[] | null>(null)  // null until the server has answered
+  const alarms = saved ?? NO_ALARMS
   const [firingAlarm, setFiringAlarm] = useState<Alarm | null>(null)
 
   const [now, setNow] = useState(() => new Date())
@@ -19,7 +22,7 @@ export function useAlarms() {
   }, [])
 
   function fetchAlarms() {
-    fetchList().then(setAlarms).catch(() => {})
+    fetchList().then(setSaved).catch(() => {})
   }
 
   useEffect(() => {
@@ -76,5 +79,5 @@ export function useAlarms() {
   const next = findNextAlarm(alarms, now)
   const nextAlarm = next && nextAlarmLabel(next, now)
 
-  return { alarms, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, dismiss, snooze }
+  return { alarms, loading: saved === null, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, dismiss, snooze }
 }

@@ -27,7 +27,7 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
   id: string
   open: boolean
   /** A delete is in flight: the row cannot be swiped open. */
-  locked: boolean
+  locked?: boolean
   onOpenChange: (open: boolean) => void
   revealed: React.ReactNode
   children: React.ReactNode
