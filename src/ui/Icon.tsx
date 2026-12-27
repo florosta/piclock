@@ -21,7 +21,7 @@ export type IconName =
   | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
   | 'back'
   | 'toggleOn' | 'toggleOff'
-  | 'bulb' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
+  | 'bulb' | 'plug' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
   | 'sun' | 'cloud' | 'cloudSun' | 'rain' | 'snow' | 'fog' | 'wind' | 'unknown'
   | 'settings'
@@ -61,8 +61,8 @@ const PATHS: Record<IconName, React.ReactNode> = {
   close: <path d="m5 1.5 7 7 7-7L22.5 5l-7 7 7 7-3.5 3.5-7-7-7 7L1.5 19l7-7-7-7z" />,
   moon: <path d="M20.4 14.6A8.8 8.8 0 0 1 9.4 3.6 9 9 0 1 0 20.4 14.6z" />,
   check: <path d="m9.5 18.8-5.9-5.9 2.2-2.2 3.7 3.7 8.7-8.7 2.2 2.2z" />,
-  plus: <path d="M10.4 4.4h3.2v5.9h5.9v3.4h-5.9v5.9h-3.2v-5.9H4.5v-3.4h5.9z" />,
-  minus: <path d="M4.5 10.3h15v3.4h-15z" />,
+  plus: <path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z" />,
+  minus: <path d="M3 9.5h18v5H3z" />,
   trash: <path d="M9 2h6v2h6v4H3V4h6zM4.5 10h15v12h-15z" />,
   // Up a level: a triangle pointing left.
   back: <path d="M14 2v20L3 12z" />,
@@ -72,6 +72,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
 
   // ── entities ───────────────────────────────────────────────────────────
   bulb: <path d="M12 1.8a6.9 6.9 0 0 0-3.9 12.6v2.9h7.8v-2.9A6.9 6.9 0 0 0 12 1.8zM8.9 18.5h6.2v1.5H8.9zm.6 3h5v1.1h-5z" />,
+  plug: <path d="M7 1.5h3V7h4V1.5h3V7h2.5v5.5A6 6 0 0 1 14 18.2V22.5h-4v-4.3a6 6 0 0 1-5.5-5.7V7H7z" />,
   thermometer: <path d="M12 1.6a3 3 0 0 0-3 3v9.1a5.4 5.4 0 1 0 6 0V4.6a3 3 0 0 0-3-3z" />,
   droplet: <path d="M12 2.4c3.7 4.4 6 7.3 6 10.2a6 6 0 1 1-12 0c0-2.9 2.3-5.8 6-10.2z" />,
   // A radiator, not a flame: the flame silhouette was a near-twin of the
