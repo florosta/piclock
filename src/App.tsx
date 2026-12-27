@@ -73,7 +73,6 @@ export default function App() {
         still={still}
         asleep={backlight.asleep}
         panel={panel.open}
-        timerLength={sleepTimerMinutes * 60}
         nextAlarm={alarms.nextAlarm}
         clockEntities={CLOCK_ENTITIES.map(config => ({
           config,

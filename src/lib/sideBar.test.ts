@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PALE } from '../config/clock.ts'
+import { FAINT, PALE } from '../config/clock.ts'
 import { COLOURS } from '../config/colours.ts'
 import { contrast, mix } from './colours.ts'
-import { alarmText, barAfter, barCloses, barOpen, panelAfter, placeText, stopFill, type Bar, type BarEvent } from './sideBar.ts'
+import { alarmText, barAfter, barCloses, barOpen, controlsFill, panelAfter, placeText, type Bar, type BarEvent } from './sideBar.ts'
 
 const shut: Bar = { opened: false, playing: false, panel: false, fingers: 0 }
 const after = (...events: BarEvent[]) => events.reduce(barAfter, shut)
@@ -95,30 +95,34 @@ test('a panel\'s key opens it, closes it if it is open, and swaps it for another
   assert.equal(panelAfter('house', 'alarms'), 'alarms')
 })
 
-const playing = { playing: true, sleepTimer: 900, timerLength: 900, elapsed: 300, duration: 1200 }
+const timed = { playing: true, sleepTimer: 600, elapsed: 300, duration: 1200 }
 
-test('stopFill: full when paused, whatever else', () => {
-  assert.equal(stopFill({ ...playing, playing: false }), 1)
-  assert.equal(stopFill({ playing: false, sleepTimer: null, timerLength: 0, elapsed: 0, duration: 0 }), 1)
+test('controlsFill: playing, solid to the place and pale to where the sleep timer stops', () => {
+  assert.deepEqual(controlsFill(timed), { fill: 0.25, paleTo: 0.75 })
+  // A skip back, and the stop comes back with it.
+  assert.deepEqual(controlsFill({ ...timed, elapsed: 0 }), { fill: 0, paleTo: 0.5 })
 })
 
-test('stopFill: playing, it fills as the sleep timer runs down', () => {
-  assert.equal(stopFill(playing), 0)
-  assert.equal(stopFill({ ...playing, sleepTimer: 675 }), 0.25)
-  assert.equal(stopFill({ ...playing, sleepTimer: 0 }), 1)
-  assert.equal(stopFill({ ...playing, timerLength: 1800 }), 0.5)
+test('controlsFill: paused, the place stays and it is pale to the end', () => {
+  assert.deepEqual(controlsFill({ ...timed, playing: false }), { fill: 0.25, paleTo: 1 })
 })
 
-test('stopFill: with no timer, it fills towards the end of the episode', () => {
-  assert.equal(stopFill({ ...playing, sleepTimer: null }), 0.25)
+test('controlsFill: with no timer, pale to the end', () => {
+  assert.deepEqual(controlsFill({ ...timed, sleepTimer: null }), { fill: 0.25, paleTo: 1 })
 })
 
-test('stopFill: within 0 to 1, and 0 for a length that is missing', () => {
-  assert.equal(stopFill({ ...playing, timerLength: 600 }), 0)
-  assert.equal(stopFill({ ...playing, sleepTimer: -5 }), 1)
-  assert.equal(stopFill({ ...playing, sleepTimer: null, elapsed: 1300 }), 1)
-  assert.equal(stopFill({ ...playing, timerLength: 0 }), 0)
-  for (const duration of [0, NaN]) assert.equal(stopFill({ ...playing, sleepTimer: null, duration }), 0)
+test('controlsFill: a timer that outlasts the episode, pale to the end', () => {
+  assert.deepEqual(controlsFill({ ...timed, sleepTimer: 1800 }), { fill: 0.25, paleTo: 1 })
+})
+
+test('controlsFill: with no length, no solid part and nothing fainter', () => {
+  for (const duration of [0, NaN])
+    assert.deepEqual(controlsFill({ ...timed, duration }), { fill: 0, paleTo: 1 })
+})
+
+test('controlsFill: a place outside the episode is kept within it', () => {
+  assert.deepEqual(controlsFill({ ...timed, elapsed: 1300 }), { fill: 1, paleTo: 1 })
+  assert.equal(controlsFill({ ...timed, elapsed: -5 }).fill, 0)
 })
 
 test('placeText: minutes and seconds, past the hour too', () => {
@@ -131,7 +135,8 @@ test('alarmText: the time alone, its day if it has one, and dashes for none', ()
   assert.deepEqual(alarmText(null), { time: '––:––', day: null, label: 'Alarms, none set' })
 })
 
-test('the pale part of the controls: what is on it reads, on every colour', () => {
+test('the pale and fainter parts of the controls: what is on them reads, on every colour', () => {
   for (const { ground, ink } of COLOURS)
-    assert.ok(contrast(ink, mix(ground, ink, PALE)) >= 4.5, ground)
+    for (const part of [PALE, FAINT])
+      assert.ok(contrast(ink, mix(ground, ink, part)) >= 4.5, `${ground} ${part}`)
 })

@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { PALE, STAGE } from '../config/clock'
+import { FAINT, PALE, STAGE } from '../config/clock'
 import type { useHoldDrag } from '../hooks/useHoldDrag'
 import { CORNER } from '../lib/slab'
 import type { Box } from '../lib/slab'
@@ -50,8 +50,10 @@ interface FaceProps {
   title: string
   duration: number
   playing: boolean
-  /** How full the controls are, 0 to 1. */
+  /** How far across the controls are solid, 0 to 1: the place in the episode. */
   fill: number
+  /** Where their pale part ends and the fainter one starts, 0 to 1: where the sleep timer stops. */
+  paleTo: number
   /** Where a drag has reached, in seconds; null when not held. */
   place: number | null
   alarmTime: string
@@ -61,10 +63,10 @@ interface FaceProps {
 
 /** The side bar as it looks, in the --ink and --ground around it. SideBar takes its touches. */
 export const SideBarFace = memo(function SideBarFace({
-  open, panel, corner, date, show, title, duration, playing, fill, place, alarmTime, alarmDay,
+  open, panel, corner, date, show, title, duration, playing, fill, paleTo, place, alarmTime, alarmDay,
 }: FaceProps) {
   const alarm = middle(ALARM), house = middle(HOUSE), low = middle(LOW)
-  const full = WIDE * fill
+  const full = WIDE * fill, paleEnd = WIDE * paleTo
   const block = (key: Panel) => key === panel ? PALE : 1
   const onBlock = (key: Panel) => key === panel ? 'var(--ink)' : 'var(--ground)'
   const controls = place === null && <>
@@ -91,8 +93,14 @@ export const SideBarFace = memo(function SideBarFace({
           <path d={LOW_SHAPE} />
           <g fill="var(--ground)">{controls}</g>
         </Slice>
-        <Slice from={full} to={WIDE}>
+        <Slice from={full} to={paleEnd}>
           <path d={LOW_SHAPE} opacity={PALE} />
+        </Slice>
+        <Slice from={paleEnd} to={WIDE}>
+          <path d={LOW_SHAPE} opacity={FAINT} />
+        </Slice>
+        {/* Cut only where the solid part ends, so no edge of the fainter one runs through a symbol. */}
+        <Slice from={full} to={WIDE}>
           <g opacity={show === null ? 0.35 : 1}>{controls}</g>
         </Slice>
 

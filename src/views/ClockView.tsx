@@ -11,7 +11,7 @@ import { useSideBar } from '../hooks/useSideBar'
 import { useStable } from '../hooks/useStable'
 import type { PlayerState } from '../hooks/usePlayer'
 import { fillAt, minuteOf } from '../lib/fill'
-import { alarmText, stopFill } from '../lib/sideBar'
+import { alarmText, controlsFill } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
 import { boxesAt, digitsAt } from '../lib/stacks'
 import SlabTime from '../ui/SlabTime'
@@ -40,8 +40,6 @@ interface Props {
   /** The one open beside the side bar. */
   panel: Panel | null
   player: PlayerState
-  /** How long the sleep timer is set to, in seconds. */
-  timerLength: number
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
   nextAlarm: string | null
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
@@ -53,7 +51,7 @@ interface Props {
 }
 
 export default function ClockView({
-  night, still, asleep, panel, player, timerLength, nextAlarm, clockEntities,
+  night, still, asleep, panel, player, nextAlarm, clockEntities,
   onPlay, onPanel,
 }: Props) {
   const { currentEpisode, playing, elapsed, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
@@ -81,9 +79,9 @@ export default function ClockView({
     .map(({ config, state }) => shortValueFor(config, state?.state ?? ''))
     .filter(Boolean).join(' ')
   const [h1, h2, m1, m2] = digitsAt(minuteOf(now))
-  // In whole seconds: the place comes in several times a second, and the bar is drawn for each change.
-  const toStop = stopFill({ playing, sleepTimer, timerLength, elapsed: Math.floor(elapsed), duration })
-  const fill = !currentEpisode ? 0 : place === null ? toStop : place / duration
+  // A drag takes the place with it, and so where the timer stops. Otherwise in whole seconds: the
+  // place comes in several times a second, and the bar is drawn for each change.
+  const { fill, paleTo } = controlsFill({ playing, sleepTimer, elapsed: place ?? Math.floor(elapsed), duration })
 
   return (
     <div style={s.root}>
@@ -104,6 +102,7 @@ export default function ClockView({
               duration={duration}
               playing={playing}
               fill={fill}
+              paleTo={paleTo}
               place={place}
               alarmTime={alarm.time}
               alarmDay={alarm.day}
