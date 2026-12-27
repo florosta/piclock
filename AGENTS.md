@@ -16,6 +16,7 @@ src/
                          SAVE_TIMEOUT_MS, EPISODES_RETRY_MS (asking again when the first
                          list fails: ABS starts after the page); shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
+                         ALARM_RING_MS (when an unanswered one gives up: 5 min),
                          ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
     alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
                          compose, the HA entities read
@@ -237,6 +238,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   can stop it
 - `HA_SCENE` entity domain is auto-detected from prefix (scene.x, switch.x, light.x etc.)
 - One-off alarms (empty `days[]`) auto-disable after firing
+- Unanswered for 5 min (`ALARM_RING_MS`), it stops itself, as if dismissed. Each ring gets its own
+  5 min: after a snooze, or a restart
 - Snooze: 9 min default
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
 
@@ -254,7 +257,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `<tmp>/piclock-alarm/<date>-start.wav` (quiet, layers joining) and `-loop.wav` (repeats)
 - Falls through: `ALARM_SOUND` if set and present → the day's piece → `sounds/morning-*`.
   A player that dies moves on to the next
-- Repeats until answered, at `ALARM_VOLUME` (85): 100 is where the Pi's output saturates.
+- Repeats until answered or given up on (`ALARM_RING_MS`), at `ALARM_VOLUME` (85): 100 is where the Pi's output saturates.
   No harsh sound takes over if nobody answers: a deliberate choice, not an omission
 - Players carry `--title=piclock-alarm`, so a restarted server can stop one its
   predecessor left playing

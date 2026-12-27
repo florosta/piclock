@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import path from 'path'
-import { ALARM_GRACE_MS } from '../src/config/alarms.ts'
+import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
 import { isDue } from '../src/lib/alarms.ts'
 import type { Alarm } from '../src/types.ts'
 
@@ -137,6 +137,14 @@ export function createAlarmClock(deps: AlarmDeps) {
     tick() {
       const at = now()
       const t = at.getTime()
+
+      // Nobody answered. Any snooze belongs to another alarm, and still stands.
+      if (state.ringing && t - state.ringing.since >= ALARM_RING_MS) {
+        console.log(`Alarm unanswered, giving up: ${state.ringing.alarm.time}`)
+        quiet()
+        setState({ ringing: null })
+        deps.onQuiet()
+      }
 
       const { snooze } = state
       if (snooze && t >= snooze.until) {
