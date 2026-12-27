@@ -91,7 +91,7 @@ src/
                          list rows)
   views/
     ClockView.tsx      — primary UI, in tiers: conditions/date along the top edge,
-                         clock, one row of keys: back 20s, play/pause (one wider
+                         clock, one row of equal keys: back 20s, play/pause (one
                          key; play arms the 15-min sleep timer, pause cancels
                          it), episodes, alarm, house, then one small now-playing
                          line (show, episode title, sleep timer as moon + m:ss

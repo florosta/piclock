@@ -185,7 +185,7 @@ export default function ClockView({
 /**
  * One key in the bottom row. The keys share the width by flex, so the row
  * divides the screen evenly whatever the display width — and every target is
- * comfortably larger than a fingertip. Play/pause takes a larger share.
+ * comfortably larger than a fingertip.
  */
 function Key({ icon, label, onClick, disabled, active, repeat, style, children }: {
   icon: IconName
@@ -294,8 +294,8 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', inset: '0 auto 0 0',
     background: 'var(--amber-dim)',
   },
-  // One height for the row rather than squares: the play key's larger share
-  // would otherwise make it taller too, and the now-playing line needs the room.
+  // Five equal keys at this height are close to golden rectangles. Squares would
+  // either take the clock's room or shrink and leave gaps.
   btnRow: { display: 'flex', gap: 'var(--s-2)', height: KEY_HEIGHT },
   key: {
     flex: 1,
@@ -303,9 +303,8 @@ const s: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     gap: '0.4vw',
   },
-  // Tier 1: the key you reach for in the dark is the widest, with the biggest mark.
+  // Tier 1: the key you reach for in the dark is the brightest, with the biggest mark.
   playKey: {
-    flex: 1.6,
     fontSize: 'var(--t-xl)',
     opacity: 'var(--o-full)',
   },
