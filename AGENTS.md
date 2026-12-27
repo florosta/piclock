@@ -149,7 +149,8 @@ install.sh             — run on the Pi, safe to repeat: packages, services, sc
                          files (if missing), Piper and Alba into ~/piclock-voice
 systemd/               — the Pi's user services: piclock (the server, always started again),
                          piclock-kiosk (Chromium) and piclock-desktop (see Desktop mode)
-deploy.sh              — build → rsync → restart both services
+deploy.sh              — build → rsync → npm ci on the Pi if package-lock.json changed
+                         (to one side, then swapped in) → restart both services
 ```
 
 ## Design principles
@@ -393,5 +394,5 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
 npm test         # unit tests (node:test via tsx): src/lib and server
-npm run deploy -- <pi-ip>  # build → rsync → restart the Pi's services
+npm run deploy -- <pi-ip>  # build → rsync → packages if changed → restart the Pi's services
 ```
