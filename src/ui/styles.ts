@@ -67,20 +67,20 @@ export const s: Record<string, React.CSSProperties> = {
   },
   status: {
     textAlign: 'center',
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
     padding: 'var(--s-3)',
     fontSize: 'var(--t-md)',
   },
   label: {
     fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
     letterSpacing: 'var(--track-label)',
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
     maxWidth: '100%',
   },
   sectionLabel: {
     fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
     letterSpacing: 'var(--track-wide)',
     textTransform: 'uppercase',
   },
@@ -110,7 +110,7 @@ export const s: Record<string, React.CSSProperties> = {
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
     textAlign: 'left',
   },
-  epMeta: { ...meta, opacity: 'var(--o-tertiary)' },
+  epMeta: { ...meta, opacity: 'var(--o-secondary)' },
   mark: {
     width: 'var(--t-lg)', fontSize: 'var(--t-lg)', flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',

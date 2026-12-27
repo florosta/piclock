@@ -30,7 +30,7 @@ export interface BacklightState {
   /** The level chosen for daytime, whatever the hour. */
   dayBrightness: number
   night: boolean
-  /** Untouched for a while: dimmed by day, the night face by night. */
+  /** Untouched for a while: dimmed, and by night the night face too. */
   asleep: boolean
   /** Asleep, or only just touched: taps wake the screen and press nothing. */
   shielded: boolean

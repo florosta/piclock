@@ -4,7 +4,7 @@ export const MIN_LEVEL = 1
 /** Until something else is chosen in Settings, which remembers day and night apart. */
 export const DAY_LEVEL = 15
 export const NIGHT_LEVEL = 1
-/** An untouched screen: by day still a clock, by night a black face with a faint glow. */
+/** An untouched screen: still a clock, by night with its contrast taken down too (--night). */
 export const DAY_IDLE_LEVEL = 2
 export const NIGHT_IDLE_LEVEL = 1
 

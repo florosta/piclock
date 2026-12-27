@@ -110,7 +110,7 @@ export default function ClockView({
       </div>
 
       <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" style={s.time} />
+        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} style={s.time} />
       </div>
 
       <div style={s.strip}>
@@ -151,6 +151,7 @@ export default function ClockView({
       {currentEpisode && (
         <div style={s.nowPlaying}>
           <span style={s.show}>{currentEpisode.podcast.title}</span>
+          <span>·</span>
           <span style={s.episodeTitle}>{currentEpisode.title}</span>
         </div>
       )}
@@ -158,7 +159,7 @@ export default function ClockView({
       {/* Full bleed on the very bottom edge, with no track behind it: at rest
           there is nothing to see, and playing draws a bar across the foot of
           the screen. While the sleep timer runs, the stretch it will still play
-          is lit, ending where it will stop. The paddingTop extends the hit area without changing the
+          is drawn dimmer, ending where it will stop. The paddingTop extends the hit area without changing the
           visual strip height. */}
       <div
         style={{ ...s.progressBar, cursor: currentEpisode ? 'pointer' : undefined }}
@@ -217,6 +218,13 @@ function Key({ icon, label, onClick, disabled, active, repeat, style, children }
 
 const KEY_HEIGHT = '11vw'
 
+// How far above the progress bar a touch still scrubs it.
+const BAR_REACH = '1.7vw'
+
+// Out to both sides, but for --s-1. The height is what is left between the weather and the
+// keys: it limits only the narrowest times, such as 11:11.
+const CLOCK_INK = { width: 98.4, height: 32 }
+
 const s: Record<string, React.CSSProperties> = {
   root: {
     width: '100%', height: '100%',
@@ -227,7 +235,7 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', right: 0,
     width: '5vw', height: '5vw',
     fontSize: 'var(--t-sm)',
-    opacity: 'var(--o-disabled)',
+    opacity: 'var(--o-secondary)',
   },
   clock: {
     flex: 1, minHeight: 0,
@@ -239,7 +247,7 @@ const s: Record<string, React.CSSProperties> = {
     flexShrink: 0,
     paddingTop: 'var(--s-1)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-4)',
-    fontSize: 'var(--t-md)',
+    fontSize: 'var(--t-sm)',
     opacity: 'var(--o-primary)',
     letterSpacing: 'var(--track-wide)',
     textTransform: 'uppercase',
@@ -256,26 +264,29 @@ const s: Record<string, React.CSSProperties> = {
     flexShrink: 0,
     padding: 'var(--s-1) var(--s-2)',
   },
+  // Nearer the bar it belongs to than the keys. It sits in the bar's reach, so it lets
+  // touches through.
   nowPlaying: {
     flexShrink: 0,
-    padding: '0 var(--s-2)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-2)',
-    fontSize: 'var(--t-xs)', lineHeight: 1.2,
+    padding: 'var(--s-1) var(--s-2) 0',
+    marginBottom: `calc(var(--s-1) - ${BAR_REACH})`,
+    pointerEvents: 'none',
+    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
+    fontSize: 'var(--t-sm)', lineHeight: 1.2,
+    opacity: 'var(--o-secondary)',
   },
   // A long show name gives way before it can crowd out the episode's.
   show: {
     flexShrink: 0, maxWidth: '40%',
-    opacity: 'var(--o-secondary)',
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   episodeTitle: {
     minWidth: 0,
-    opacity: 'var(--o-primary)',
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   progressBar: {
     flexShrink: 0,
-    paddingTop: '1.7vw',
+    paddingTop: BAR_REACH,
     background: 'transparent',
   },
   progressTrack: {
@@ -284,12 +295,12 @@ const s: Record<string, React.CSSProperties> = {
   },
   progressFill: {
     position: 'absolute', inset: '0 auto 0 0',
-    background: 'var(--amber-dim)',
+    background: 'var(--amber)',
+    opacity: 'var(--o-primary)',
   },
   sleepStretch: {
     position: 'absolute', top: 0, bottom: 0,
-    background: 'var(--amber)',
-    opacity: 'var(--o-primary)',
+    background: 'var(--amber-dim)',
   },
   btnRow: { display: 'flex', gap: 'var(--s-1)', height: KEY_HEIGHT },
   key: {

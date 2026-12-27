@@ -170,7 +170,6 @@ const s: Record<string, React.CSSProperties> = {
   // hand-written list's ever did — two lines rather than an ellipsis.
   tileLabel: {
     fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
     letterSpacing: 'var(--track-label)',
     textAlign: 'center', lineHeight: 1.15,
     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
@@ -191,7 +190,7 @@ const s: Record<string, React.CSSProperties> = {
     overflow: 'hidden', minWidth: 0,
   },
   wordValue: { fontSize: 'var(--t-md)' },
-  tileIcon: { fontSize: 'var(--t-md)', opacity: 'var(--o-tertiary)', display: 'flex' },
+  tileIcon: { fontSize: 'var(--t-md)', opacity: 'var(--o-secondary)', display: 'flex' },
   tileValue: {
     fontSize: 'var(--t-lg)', fontWeight: 200, lineHeight: 1,
     fontVariantNumeric: 'tabular-nums',

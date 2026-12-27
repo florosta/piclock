@@ -38,6 +38,7 @@ src/
     alarms.ts          — pure schedule: next/last occurrence, isDue, the next alarm
                          and its label ("Mon 07:30" past 24 h) (+ test)
     screen.ts          — pure: isNight, screenLevel (+ test)
+    fitInk.ts          — pure: the size at which a text's ink fills a box (+ test)
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
@@ -62,6 +63,8 @@ src/
                          night, asleep, and the shield that stops the waking touch
                          pressing anything. Full while an alarm rings. Only the kiosk
                          (localhost) dims or sleeps, never a browser on the LAN
+    useFittedText.ts   — measures a time in a clock face, once its font has loaded, for
+                         fitInk
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
@@ -97,7 +100,7 @@ src/
                          20s, play/pause (play arms the 15-min sleep timer, pause
                          cancels it), episodes, alarm, house; play and house are
                          wide, the rest square. While the sleep timer runs, the
-                         progress bar lights the stretch it will still play.
+                         progress bar dimly shows the stretch still to play.
                          Settings (which has the volume) and the progress bar
                          stay quiet. Entities in the line above the clock are
                          CLOCK_ENTITIES in config/ha.ts
@@ -114,8 +117,8 @@ src/
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
                          now, never the time it was set for
-    NightFace.tsx      — over everything but a ringing alarm while asleep: black with a
-                         faint glow and no time at night, see-through by day
+    NightFace.tsx      — over everything but a ringing alarm while asleep: takes
+                         the contrast of it all down at night, see-through by day
     HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
                          reports: a Scenes section first (every script and scene,
                          wide tiles, SCENE_ORDER then alphabetical), then the
@@ -165,6 +168,8 @@ deploy.sh              — build → rsync → npm ci on the Pi if package-lock.
   No raw `vw` font sizes or one-off opacities in a view — add a token instead
 - **Spacing**: `--s-2` at the edges and between sections, `--s-1` between rows, tiles and keys, and
   `--s-1` by `--s-2` inside a card. Anything pressed is at least `--tap` high
+- **Contrast**: text is never dimmer than `--o-secondary` (about 5:1 in the default amber), and never
+  dimmed twice, by itself and by its row. Night goes lower on purpose. `--o-disabled` is only for what cannot be pressed
 - Dark amber palette: `--amber: #e8c97a`, `--bg: #0a0a0a`
 - **No strokes anywhere.** There is no `--border` token: depth comes from stacked
   fills (`--bg` → `--surface` → `--surface-raised`), and separation between rows or
@@ -176,7 +181,8 @@ deploy.sh              — build → rsync → npm ci on the Pi if package-lock.
 - **Clock faces** are in `config/clockFaces.ts`, their `@font-face` rules in `src/index.css`. Each
   has a scale and a nudge measured from its glyphs over every time of day, so a face fits at its
   widest and changing it moves nothing else. To add one, measure it the same way. Draw the
-  time only through `ui/ClockTime`
+  time only through `ui/ClockTime`. The clock itself goes further: `fill` sizes each time to reach
+  both sides, so 11:11 is drawn larger than 08:38
 - Anything pressable goes through `ui/Touchable` — never a bare `<button onClick>`,
   or it will behave like a cursor target rather than a touch target
 - Anything symbolic goes through `ui/Icon` — never a glyph or an emoji in a string
@@ -299,8 +305,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - From 21:00 to 07:00 (`config/screen.ts`) the backlight sits at 1, the driver's lowest
   lit step (0 is no light at all), and the clock face is drawn at `--o-night`: going
   darker is a matter of blacker pixels
-- 30 s without a touch and the time goes, leaving `NightFace`. By day, 2 min and it dims
-  but stays a clock
+- 30 s without a touch and `NightFace` lays `--night` over everything: the time still shows, at much
+  lower contrast. It never goes black. By day, 2 min and the backlight dims
 - The touch that wakes the screen presses nothing
 
 ## Desktop mode
