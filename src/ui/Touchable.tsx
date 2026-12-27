@@ -117,11 +117,13 @@ interface ButtonProps {
   active?: boolean
   repeat?: boolean
   style?: React.CSSProperties
+  /** In place of the usual press state. */
+  pressStyle?: React.CSSProperties
   'aria-label'?: string
 }
 
 export default function Touchable({
-  children, onClick, disabled, active, repeat, style, ...rest
+  children, onClick, disabled, active, repeat, style, pressStyle = press, ...rest
 }: ButtonProps) {
   const { pressed, handlers } = useTouchable({ onActivate: onClick, disabled, repeat })
 
@@ -136,7 +138,7 @@ export default function Touchable({
         ...style,
         ...(active ? on : {}),
         ...(disabled ? off : {}),
-        ...(pressed && !disabled ? press : {}),
+        ...(pressed && !disabled ? pressStyle : {}),
       }}
     >
       {children}

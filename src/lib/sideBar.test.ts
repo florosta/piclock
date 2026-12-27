@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { barAfter, barCloses, barOpen, type Bar, type BarEvent } from './sideBar.ts'
+import { PALE } from '../config/clock.ts'
+import { COLOURS } from '../config/colours.ts'
+import { contrast, mix } from './colours.ts'
+import { alarmText, barAfter, barCloses, barOpen, placeText, stopFill, type Bar, type BarEvent } from './sideBar.ts'
 
 const shut: Bar = { opened: false, playing: false, held: false }
 const after = (...events: BarEvent[]) => events.reduce(barAfter, shut)
@@ -51,4 +54,45 @@ test('still hides it, even while playing, and waking then shows it', () => {
   assert.equal(barOpen(bar, true), false)
   assert.equal(barOpen(after('tap'), true), false)
   assert.equal(barOpen(barAfter(bar, 'wake'), false), true)
+})
+
+const playing = { playing: true, sleepTimer: 900, timerLength: 900, elapsed: 300, duration: 1200 }
+
+test('stopFill: full when paused, whatever else', () => {
+  assert.equal(stopFill({ ...playing, playing: false }), 1)
+  assert.equal(stopFill({ playing: false, sleepTimer: null, timerLength: 0, elapsed: 0, duration: 0 }), 1)
+})
+
+test('stopFill: playing, it fills as the sleep timer runs down', () => {
+  assert.equal(stopFill(playing), 0)
+  assert.equal(stopFill({ ...playing, sleepTimer: 675 }), 0.25)
+  assert.equal(stopFill({ ...playing, sleepTimer: 0 }), 1)
+  assert.equal(stopFill({ ...playing, timerLength: 1800 }), 0.5)
+})
+
+test('stopFill: with no timer, it fills towards the end of the episode', () => {
+  assert.equal(stopFill({ ...playing, sleepTimer: null }), 0.25)
+})
+
+test('stopFill: within 0 to 1, and 0 for a length that is missing', () => {
+  assert.equal(stopFill({ ...playing, timerLength: 600 }), 0)
+  assert.equal(stopFill({ ...playing, sleepTimer: -5 }), 1)
+  assert.equal(stopFill({ ...playing, sleepTimer: null, elapsed: 1300 }), 1)
+  assert.equal(stopFill({ ...playing, timerLength: 0 }), 0)
+  for (const duration of [0, NaN]) assert.equal(stopFill({ ...playing, sleepTimer: null, duration }), 0)
+})
+
+test('placeText: minutes and seconds, past the hour too', () => {
+  assert.deepEqual([0, 9.9, 892, 2290, 6130].map(placeText), ['0:00', '0:09', '14:52', '38:10', '102:10'])
+})
+
+test('alarmText: the time alone, its day if it has one, and dashes for none', () => {
+  assert.deepEqual(alarmText('07:30'), { time: '07:30', day: null, label: 'Alarms, next at 07:30' })
+  assert.deepEqual(alarmText('Tue 07:30'), { time: '07:30', day: 'Tue', label: 'Alarms, next on Tuesday at 07:30' })
+  assert.deepEqual(alarmText(null), { time: '––:––', day: null, label: 'Alarms, none set' })
+})
+
+test('the pale part of the controls: what is on it reads, on every colour', () => {
+  for (const { ground, ink } of COLOURS)
+    assert.ok(contrast(ink, mix(ground, ink, PALE)) >= 4.5, ground)
 })

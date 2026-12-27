@@ -1,0 +1,46 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { dragTo, HOLD_MS, holdAfter, placeOf, type Hold, type HoldEvent } from './holdDrag.ts'
+
+const SLOP = 12
+const after = (...events: HoldEvent[]) =>
+  events.reduce<Hold | null>((hold, event) => holdAfter(hold, event, SLOP), null)
+const down: HoldEvent = { type: 'down', x: 100, y: 100 }
+const move = (x: number, y = 100): HoldEvent => ({ type: 'move', x, y })
+const long: HoldEvent = { type: 'long', from: 600 }
+const place = (hold: Hold | null) => placeOf(hold, 372, 3720)
+
+test('dragTo: the whole width is the whole episode, counted from where the place was', () => {
+  const drag = (from: number, dx: number) => dragTo({ from, dx, width: 372, duration: 3720 })
+  assert.equal(drag(600, 0), 600)
+  assert.equal(drag(600, 10), 700)
+  assert.equal(drag(600, -10), 500)
+  assert.equal(drag(0, 372), 3720)
+})
+
+test('dragTo: never outside the episode', () => {
+  assert.equal(dragTo({ from: 600, dx: -900, width: 372, duration: 3720 }), 0)
+  assert.equal(dragTo({ from: 600, dx: 900, width: 372, duration: 3720 }), 3720)
+  assert.equal(dragTo({ from: 9000, dx: 0, width: 372, duration: 3720 }), 3720)
+})
+
+test('a press becomes a hold after 400 ms, and shows no place before', () => {
+  assert.equal(HOLD_MS, 400)
+  assert.equal(place(after(down)), null)
+  assert.equal(place(after(down, move(112))), null)
+  assert.equal(place(after(down, long)), 600)
+})
+
+test('more than 12 px sooner cancels it, whichever way, and it cannot become one later', () => {
+  assert.notEqual(after(down, move(112)), null)
+  assert.equal(after(down, move(113)), null)
+  assert.equal(after(down, move(100, 113)), null)
+  assert.equal(after(down, move(113), move(100), long), null)
+})
+
+test('held, it is counted from where the finger was then, however far it goes', () => {
+  assert.equal(place(after(down, move(110), long)), 600)
+  assert.equal(place(after(down, move(110), long, move(120))), 700)
+  assert.equal(place(after(down, long, move(100, 500), move(-900, 700))), 0)
+  assert.equal(place(after(down, long, move(-900), move(110))), 700)
+})

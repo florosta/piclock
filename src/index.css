@@ -62,6 +62,7 @@
   --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */
   --surface: #151515;    /* sheets and panels sitting on the page */
   --surface-raised: #202020;  /* buttons, tiles, rows sitting on a sheet */
+  --press: rgba(128, 128, 128, 0.35);  /* over a key of the side bar: shows on black and on white */
   --surface-track: #262626;   /* progress tracks, grips — a fill, not a rule */
   --amber: #e8c97a;
   --amber-dim: rgba(232, 201, 122, 0.4);
@@ -163,6 +164,11 @@ button { -webkit-user-select: none; user-select: none; }
 .colon { opacity: var(--o-colon); text-shadow: none; }
 .colon-pulse { animation: colon-pulse 2s ease-in-out infinite; }
 @keyframes colon-pulse { 50% { opacity: var(--o-secondary); } }
+
+/* The side bar's slide (views/SideBar) */
+@media (prefers-reduced-motion: reduce) {
+  .side-bar { transition: none !important; }
+}
 
 /* Never let a stray drag start a native text selection or image drag */
 img { -webkit-user-drag: none; user-drag: none; }

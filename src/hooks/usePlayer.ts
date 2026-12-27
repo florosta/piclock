@@ -290,7 +290,14 @@ export function usePlayer(
 
   const seekTo = useCallback((ratio: number) => {
     const el = audioRef.current
+    const ep = currentEpisodeRef.current
     if (el && el.duration) el.currentTime = ratio * el.duration
+    else if (ep) {
+      // Nothing loaded yet, as before the first play: start from there once it is.
+      startTimeRef.current = ratio * ep.duration
+      setProgress(ratio)
+      setElapsed(startTimeRef.current)
+    }
   }, [])
 
   const setSleepTimer = useCallback((minutes: number) => {

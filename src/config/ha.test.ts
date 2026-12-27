@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { configFor, iconFor, isScene, sceneCall, scenesIn, showInHousePanel } from './ha.ts'
+import { CONDITIONS } from '../../server/voice/words.ts'
+import { CLOCK_ENTITIES, configFor, iconFor, isScene, sceneCall, scenesIn, shortValueFor, showInHousePanel, valueFor } from './ha.ts'
 import type { DiscoveredEntity } from './ha.ts'
 
 function entity(entity_id: string, name = entity_id, extra: Partial<DiscoveredEntity> = {}): DiscoveredEntity {
@@ -70,4 +71,25 @@ test('sceneCall runs a script or scene with turn_on', () => {
 test('sceneCall refuses anything that is not a script or scene', () => {
   assert.equal(sceneCall(entity('light.lamp')), null)
   assert.equal(sceneCall(entity('switch.kettle')), null)
+})
+
+const [weather, outside] = CLOCK_ENTITIES
+
+test('every condition has a short word, of at most 7 letters', () => {
+  for (const condition of Object.keys(CONDITIONS))
+    assert.match(shortValueFor(weather, condition), /^[A-Z][a-z]{2,6}$/, condition)
+})
+
+test('the house panel keeps its longer words', () => {
+  assert.equal(shortValueFor(weather, 'partlycloudy'), 'Fair')
+  assert.equal(valueFor(weather, 'partlycloudy', {}), 'Partly cloudy')
+})
+
+test('the temperature is in whole degrees, and never minus zero', () => {
+  assert.deepEqual(['8.4', '8.6', '-10.2', '-0.3'].map(t => shortValueFor(outside, t)), ['8°', '9°', '-10°', '0°'])
+})
+
+test('what HA cannot say is empty', () => {
+  for (const config of [weather, outside])
+    for (const state of ['unavailable', 'unknown', '']) assert.equal(shortValueFor(config, state), '')
 })

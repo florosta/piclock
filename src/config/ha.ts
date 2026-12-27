@@ -196,6 +196,14 @@ const WEATHER_LABEL: Record<string, string> = {
   'lightning-rainy': 'Thunder', 'pouring': 'Heavy rain', 'exceptional': 'Extreme',
 }
 
+/** One word of at most 7 letters: the side bar's column holds "Thunder -10°" and no more. */
+const SHORT_WEATHER: Record<string, string> = {
+  'clear-night': 'Clear', 'cloudy': 'Cloudy', 'exceptional': 'Extreme', 'fog': 'Fog', 'hail': 'Hail',
+  'lightning': 'Thunder', 'lightning-rainy': 'Thunder', 'partlycloudy': 'Fair', 'pouring': 'Pouring',
+  'rainy': 'Rain', 'snowy': 'Snow', 'snowy-rainy': 'Sleet', 'sunny': 'Sunny',
+  'windy': 'Windy', 'windy-variant': 'Windy',
+}
+
 const SENSOR_ICON: Record<string, IconName> = {
   temp: 'thermometer', humidity: 'droplet', rate_gbp: 'bolt', cost_gbp: 'coin',
 }
@@ -250,3 +258,9 @@ export function valueFor(
   }
 }
 
+/** A clock entity as the side bar shows it: a short word, or whole degrees. Empty if HA cannot say. */
+export function shortValueFor(config: EntityConfig, state: string): string {
+  if (config.type === 'weather') return SHORT_WEATHER[state] ?? ''
+  const degrees = Math.round(parseFloat(state))
+  return isNaN(degrees) ? '' : `${degrees}°`
+}
