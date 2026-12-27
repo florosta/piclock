@@ -15,11 +15,13 @@ The data in these pictures is made up.
 
 - **Podcasts** from [Audiobookshelf](https://www.audiobookshelf.org/). Pick a show, then an
   episode. The list holds only what is left to hear; "All" adds what you have heard. Play
-  also starts a 15-minute sleep timer, and pause cancels it
-- **Alarms**, recurring or one-off, with a 9-minute snooze and a new piece of music each day
+  also starts a sleep timer (15 minutes unless changed), and pause cancels it
+- **Alarms**, recurring or one-off, with snooze and a new piece of music each day
 - **House panel** for Home Assistant: scenes, lights and plugs
-- **Night**: the face dims from 21:00 to 07:00, and the time disappears when nobody is touching it
+- **Night**: the face dims from 21:00 to 07:00, and further when nobody is touching it
 - **Speech levelling**, so quiet voices stay audible at a low volume
+- **Settings**, the same on the clock and on your phone: colour, clock face, night hours, sleep
+  timer, and the alarm's volume, voice and snooze
 
 Home Assistant is optional. Any browser on your network can open the clock too, at
 `http://<pi-ip>:3000`. There is no login, so keep it on a network you trust.
@@ -61,8 +63,6 @@ HA_TOKEN=your_ha_long_lived_token
 # Optional: turned on when the alarm rings
 HA_SCENE=scene.alarm_wake_up
 
-# Optional: how loud the alarm is, 1–100 (default 85; the output distorts near 100)
-# ALARM_VOLUME=85
 # Optional: one fixed sound instead of a new piece each day
 # ALARM_SOUND=/path/to/custom.mp3
 
@@ -150,7 +150,8 @@ echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/picloc
 
 After 30 seconds without a touch, everything fades to a much lower contrast, with the time still
 showing. The next touch only wakes the screen. By day, the screen dims after 2 minutes. Settings
-keeps separate day and night brightness; the hours and delays are in `src/config/screen.ts`.
+has the hours of the night, and keeps separate day and night brightness; the delays are in
+`src/config/screen.ts`.
 
 ### House panel
 
