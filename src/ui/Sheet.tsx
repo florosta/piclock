@@ -75,7 +75,7 @@ export function HeadToggle({ label, on, onClick, children }: {
 /** The plus in the header: it opens what makes a new one. */
 export function HeadPlus({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Touchable aria-label={label} onClick={onClick} style={{ ...s.key, ...s.toggle }}>
+    <Touchable aria-label={label} onClick={onClick} style={{ ...s.key, ...s.toggle }} pressStyle={s.pressed}>
       <Icon name="plus" style={s.plus} />
     </Touchable>
   )
