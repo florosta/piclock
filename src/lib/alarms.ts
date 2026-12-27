@@ -1,5 +1,5 @@
 import { ALARM_GRACE_MS } from '../config/alarms.ts'
-import type { Alarm } from '../types.ts'
+import type { Alarm, Snooze } from '../types.ts'
 
 export const LONG_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const DAY_NAMES = LONG_DAY_NAMES.map(name => name.slice(0, 3))
@@ -60,8 +60,9 @@ export interface NextAlarm {
   at: Date
 }
 
-export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
-  let next: NextAlarm | null = null
+/** What rings next, and when: one of the alarms, or the snooze if that ends no later. */
+export function findNextAlarm(alarms: Alarm[], now: Date, snooze: Snooze | null = null): NextAlarm | null {
+  let next: NextAlarm | null = snooze && { alarm: snooze.alarm, at: new Date(snooze.until) }
   for (const alarm of alarms) {
     if (!alarm.enabled) continue
     const at = nextOccurrence(alarm, now)
@@ -71,9 +72,14 @@ export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
 }
 
 /** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
-export function nextAlarmLabel({ alarm, at }: NextAlarm, now: Date): string {
-  return at.getTime() - now.getTime() < DAY_MS ? alarm.time : `${DAY_NAMES[at.getDay()]} ${alarm.time}`
+export function nextAlarmLabel({ at }: NextAlarm, now: Date): string {
+  const time = timeText(at.getHours(), at.getMinutes())
+  return at.getTime() - now.getTime() < DAY_MS ? time : `${DAY_NAMES[at.getDay()]} ${time}`
 }
+
+/** The alarms as they are listed: the snoozed one is on, though a one-off has turned itself off. */
+export const snoozedOn = (alarms: Alarm[], snooze: Snooze | null): Alarm[] =>
+  alarms.map(a => (a.id === snooze?.alarm.id ? { ...a, enabled: true } : a))
 
 const USUAL_DAYS: Record<string, string> = {
   '': 'Once', '12345': 'Weekdays', '60': 'Weekends', '1234560': 'Every day',

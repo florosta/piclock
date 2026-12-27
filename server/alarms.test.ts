@@ -16,6 +16,7 @@ function setup(t: { after: (fn: () => void) => void }) {
   const log: string[] = []
   let time = at(0, 0)
   let quiets = 0
+  const snoozes: (number | null)[] = []
   const boot = (when: Date) => {
     time = when
     const clock = createAlarmClock({
@@ -23,12 +24,13 @@ function setup(t: { after: (fn: () => void) => void }) {
       startSound: v => { log.push(`ring ${v}`); return v ?? '40%' },
       stopSound: v => { log.push(`quiet ${v}`) },
       onRing: () => {}, onQuiet: () => { quiets++ },
+      onSnooze: snooze => { snoozes.push(snooze && snooze.until) },
       now: () => time,
     })
     clock.start()
     return { ...clock, tickAt: (d: Date) => { time = d; clock.tick() } }
   }
-  return { dir, log, quiets: () => quiets, boot }
+  return { dir, log, quiets: () => quiets, snoozes, boot }
 }
 
 test('rings once at its time, and again the next day', t => {
@@ -70,9 +72,9 @@ test('alarms stored before armedAt existed do not ring again after an upgrade', 
 test('a snooze survives a restart, and rings late if it was missed', t => {
   const { log, boot } = setup(t)
   const clock = boot(at(0, 0)); clock.add(weekday)
-  assert.equal(clock.snoozedUntil(), null)
+  assert.equal(clock.snoozed(), null)
   clock.tickAt(at(7, 30)); clock.snooze(9)
-  assert.deepEqual(clock.snoozedUntil(), at(7, 39))
+  assert.equal(clock.snoozed()?.until, at(7, 39).getTime())
   const after = boot(at(7, 35))
   assert.equal(after.ringing(), null)
   after.tickAt(at(7, 38)); assert.equal(log.length, 2)
@@ -106,7 +108,7 @@ test('giving up tells the page, and leaves another alarm\'s snooze alone', t => 
   clock.tickAt(at(7, 30)); clock.snooze(9)
   clock.tickAt(at(7, 32)); clock.tickAt(at(7, 37))
   assert.equal(quiets(), 2)
-  assert.deepEqual(clock.snoozedUntil(), at(7, 39))
+  assert.equal(clock.snoozed()?.until, at(7, 39).getTime())
   clock.tickAt(at(7, 39)); assert.equal(clock.ringing()?.time, '07:30')
   assert.equal(log.length, 5)
 })
@@ -140,6 +142,66 @@ test('a disk that refuses writes: still rings, once, and a new alarm reports fai
   clock.tickAt(at(7, 30)); clock.dismiss(); clock.tickAt(at(7, 31))
   assert.deepEqual(log, ['ring null', 'quiet 40%'])
   assert.throws(() => clock.add(weekday))
+})
+
+test('a snoozed alarm turned off or deleted stays silent, and the page is told', t => {
+  for (const end of ['off', 'deleted', 'one-off, off already'] as const) {
+    const { log, quiets, snoozes, boot } = setup(t)
+    const clock = boot(at(0, 0))
+    const { id } = clock.add({ ...weekday, days: end === 'one-off, off already' ? [] : weekday.days })
+    clock.tickAt(at(7, 30)); clock.snooze(9)
+    if (end === 'deleted') clock.remove(id)
+    else clock.update(id, { enabled: false })
+    assert.equal(clock.snoozed(), null, end)
+    assert.deepEqual(snoozes, [at(7, 39).getTime(), null], end)
+    assert.equal(quiets(), 1, end)  // the snooze's own
+    boot(at(7, 38)).tickAt(at(7, 39))
+    assert.deepEqual(log, ['ring null', 'quiet 40%'], end)
+  }
+})
+
+test('a snooze stands when its alarm is edited, turned on, or not saved as off, and when another goes', t => {
+  const { dir, snoozes, boot } = setup(t)
+  const clock = boot(at(0, 0))
+  const { id } = clock.add({ ...weekday, days: [] }), other = clock.add({ ...weekday, time: '09:00' })
+  clock.tickAt(at(7, 30)); clock.snooze(9)
+  clock.update(id, { time: '08:00', days: [1], enabled: true })
+  clock.update(id, { enabled: true })
+  clock.update(other.id, { enabled: false }); clock.remove(other.id)
+  mkdirSync(path.join(dir, 'alarms.json.tmp'))
+  assert.throws(() => clock.update(id, { enabled: false }))
+  assert.throws(() => clock.remove(id))
+  assert.deepEqual(snoozes, [at(7, 39).getTime()])
+  clock.tickAt(at(7, 39)); assert.equal(clock.ringing()?.id, id)
+})
+
+test('ending one alarm\'s snooze leaves another that is ringing', t => {
+  const { log, quiets, boot } = setup(t)
+  const clock = boot(at(0, 0)), { id } = clock.add(weekday); clock.add({ ...weekday, time: '07:32' })
+  clock.tickAt(at(7, 30)); clock.snooze(9)
+  clock.tickAt(at(7, 32)); clock.update(id, { enabled: false })
+  assert.equal(clock.snoozed(), null)
+  assert.equal(clock.ringing()?.time, '07:32')
+  assert.equal(quiets(), 1)
+  assert.deepEqual(log, ['ring null', 'quiet 40%', 'ring null'])
+})
+
+test('Snooze pressed twice is still that alarm\'s', t => {
+  const { boot } = setup(t)
+  const clock = boot(at(0, 0)), { id } = clock.add(weekday)
+  clock.tickAt(at(7, 30)); clock.snooze(9); clock.snooze(9)
+  assert.equal(clock.snoozed()?.alarm.id, id)
+})
+
+test('the page is told of a snooze only as it changes, and hears it is over once the sound has begun', t => {
+  const { snoozes, log, boot } = setup(t)
+  const clock = boot(at(0, 0)); clock.add(weekday)
+  clock.tickAt(at(7, 30)); clock.dismiss()
+  assert.deepEqual(snoozes, [])
+  clock.tickAt(at(7, 30, 0, 4)); clock.snooze(9)
+  snoozes.push = () => { log.push('told'); return 0 }
+  clock.tickAt(at(7, 39, 0, 4))
+  assert.deepEqual(log.slice(-2), ['ring null', 'told'])
 })
 
 test('parseAlarmInput: keeps only checked fields', () => {

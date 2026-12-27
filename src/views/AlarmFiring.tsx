@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { STAGE } from '../config/clock'
 import { KEY_STEP } from '../config/colours'
+import { useNewContentShield } from '../hooks/useNewContentShield'
 import { useNow } from '../hooks/useNow'
 import { timeText } from '../lib/alarms'
 import { darkBehind, pairAt } from '../lib/colours'
@@ -34,8 +36,12 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
   // The colours about to rise on the clock, the darker one behind so as not to flood the room.
   const pair = darkBehind(pairAt(minute + 1))
 
+  // App does the same for what is beneath, as this goes.
+  const screen = useRef<HTMLDivElement>(null)
+  useNewContentShield(screen)
+
   return (
-    <div style={{ ...s.root, ...inPair(pair) }}>
+    <div ref={screen} style={{ ...s.root, ...inPair(pair) }}>
       <div style={s.stage}>
         <div role="img" aria-label={timeText(Math.floor(minute / 60), minute % 60)} style={s.time}>
           <SlabTime digits={digits} boxes={BOXES} />
@@ -43,7 +49,7 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
         {/* Half awake, in the dark: two targets, far apart, impossible to
             confuse — snooze on the left, dismiss lit on the right. */}
         <Key mark="moon" box={SNOOZE} style={s.snooze} onClick={onSnooze}>
-          Snooze {snoozeMinutes}m
+          Snooze {snoozeMinutes} min
         </Key>
         <Key mark="cross" box={DISMISS} style={s.dismiss} onClick={onDismiss}>
           Dismiss

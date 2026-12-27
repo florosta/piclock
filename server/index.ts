@@ -57,6 +57,7 @@ app.get('/api/events', (req, res) => {
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })
   else send('alarm-dismissed', {})
+  send('snooze', { snooze: alarmClock.snoozed() })
   req.on('close', () => sseClients.delete(send))
 })
 
@@ -93,6 +94,7 @@ const alarmClock = createAlarmClock({
     void startUnit('piclock-kiosk')
   },
   onQuiet: () => broadcast('alarm-dismissed', {}),
+  onSnooze: snooze => broadcast('snooze', { snooze }),
 })
 
 app.get('/api/alarms', (_req, res) => res.json(alarmClock.list()))
@@ -261,8 +263,8 @@ app.get('/api/ha/house', async (_req, res) => {
 
   const [states, areaText] = await Promise.all([
     fetch(`${HA_URL}/api/states`, { headers: haHeaders() })
-      .then(r => r.json() as Promise<HAState[]>)
-      .catch(() => [] as HAState[]),
+      .then(r => (r.ok ? r.json() as Promise<HAState[]> : null))
+      .catch(() => null),
     fetch(`${HA_URL}/api/template`, {
       method: 'POST',
       headers: haHeaders(),
@@ -271,6 +273,9 @@ app.get('/api/ha/house', async (_req, res) => {
       .then(r => (r.ok ? r.text() : ''))
       .catch(() => ''),
   ])
+
+  // Down, or refusing: not a house with nothing in it.
+  if (!states) return res.status(502).json({ ok: false })
 
   // entity_id -> { area, name }. Absent if the template call failed, in which
   // case everything lands in one group rather than the endpoint failing.
@@ -322,8 +327,8 @@ app.post('/api/ha/service', async (req, res) => {
     method: 'POST',
     headers: haHeaders(),
     body: JSON.stringify({ entity_id, ...data }),
-  })
-  res.status(r.ok ? 200 : r.status).json({ ok: r.ok })
+  }).catch(() => null)
+  res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
 
 // Requires passwordless sudo for shutdown:
@@ -555,10 +560,9 @@ app.listen(PORT, '0.0.0.0', err => {
   alarmClock.start()
   const tick = () => {
     alarmClock.tick()
-    const alarm = findNextAlarm(alarmClock.list(), new Date())?.at ?? null
-    const snooze = alarmClock.snoozedUntil()
-    const snoozeFirst = snooze !== null && (!alarm || snooze <= alarm)
-    void alarmSound.prepare(snoozeFirst ? snooze : alarm, snoozeFirst)
+    const snooze = alarmClock.snoozed()
+    const at = findNextAlarm(alarmClock.list(), new Date(), snooze)?.at ?? null
+    void alarmSound.prepare(at, at?.getTime() === snooze?.until)
   }
   tick()
   setInterval(tick, ALARM_TICK_MS)

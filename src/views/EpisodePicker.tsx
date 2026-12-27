@@ -65,7 +65,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
 
   if (!podcast) {
     return (
-      <Sheet title="Podcasts" onClose={onClose}>
+      <Sheet title="Podcasts" shown={String(rows.map(row => row.itemId))} onClose={onClose}>
         <PodcastList rows={rows} loading={loading} error={error} onOpen={setPodcastId} />
       </Sheet>
     )
@@ -124,12 +124,6 @@ const EpisodeList = memo(function EpisodeList({
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
-        <ListStatus
-          loading={loading}
-          error={error}
-          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
-        />
-
         {list.map((ep: Episode) => {
           const current = currentId === ep.id
           const inFlight = deleting.has(ep.id)
@@ -169,6 +163,11 @@ const EpisodeList = memo(function EpisodeList({
               : <span>{Math.round(h.fraction * 100)}%</span>}
           </div>
         ))}
+        <ListStatus
+          loading={loading}
+          error={error}
+          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
+        />
       </div>
     </Scroller>
   )

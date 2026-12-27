@@ -24,8 +24,8 @@ test('dragTo: never outside the episode', () => {
   assert.equal(dragTo({ from: 9000, dx: 0, width: 372, duration: 3720 }), 3720)
 })
 
-test('a press becomes a hold after 400 ms, and shows no place before', () => {
-  assert.equal(HOLD_MS, 400)
+test('a press becomes a hold after 600 ms, and shows no place before', () => {
+  assert.equal(HOLD_MS, 600)
   assert.equal(place(after(down)), null)
   assert.equal(place(after(down, move(112))), null)
   assert.equal(place(after(down, long)), 600)
@@ -40,25 +40,25 @@ test('more than 12 px sooner cancels it, whichever way, and it cannot become one
 
 test('held, it is counted from where the finger was then, however far it goes', () => {
   assert.equal(place(after(down, move(110), long)), 600)
-  assert.equal(place(after(down, move(110), long, move(120))), 700)
+  assert.equal(place(after(down, move(110), long, move(130))), 800)
   assert.equal(place(after(down, long, move(100, 500), move(-900, 700))), 0)
   assert.equal(place(after(down, long, move(-900), move(110))), 700)
 })
 
-test('held, 4 px either way is a finger that trembles: the place holds, and letting go seeks nowhere', () => {
-  for (const x of [104, 96]) {
+test('held, 12 px either way is a finger that rolls: the place holds, and letting go seeks nowhere', () => {
+  for (const x of [112, 88]) {
     const hold = after(down, long, move(x))
     assert.equal(place(hold), 600)
     assert.equal(dropOf(hold, 372, 3720), null)
   }
-  assert.equal(dropOf(after(down, move(110), long, move(114)), 372, 3720), null)
+  assert.equal(dropOf(after(down, move(110), long, move(122)), 372, 3720), null)
 })
 
-test('held, past 4 px it follows the finger from then on, however close it comes back', () => {
-  assert.equal(place(after(down, long, move(105))), 650)
-  assert.equal(place(after(down, long, move(95))), 550)
-  assert.equal(place(after(down, long, move(105), move(102))), 620)
-  assert.equal(dropOf(after(down, long, move(105), move(102)), 372, 3720), 620)
+test('held, past 12 px it follows the finger from then on, however close it comes back', () => {
+  assert.equal(place(after(down, long, move(113))), 730)
+  assert.equal(place(after(down, long, move(87))), 470)
+  assert.equal(place(after(down, long, move(113), move(102))), 620)
+  assert.equal(dropOf(after(down, long, move(113), move(102)), 372, 3720), 620)
 })
 
 test('let go, it seeks to its place once the finger has moved, even back to where it began', () => {
@@ -67,6 +67,6 @@ test('let go, it seeks to its place once the finger has moved, even back to wher
   assert.equal(drop(after(down, long)), null)
   assert.equal(drop(after(down, move(110), long)), null)
   assert.equal(drop(after(down, move(110), long, move(110))), null)
-  assert.equal(drop(after(down, long, move(110))), 700)
-  assert.equal(drop(after(down, long, move(110), move(100))), 600)
+  assert.equal(drop(after(down, long, move(120))), 800)
+  assert.equal(drop(after(down, long, move(120), move(100))), 600)
 })

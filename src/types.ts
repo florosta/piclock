@@ -5,6 +5,11 @@ export interface Alarm {
   enabled: boolean
 }
 
+export interface Snooze {
+  alarm: Alarm
+  until: number     // ms: when it rings again
+}
+
 export interface Episode {
   id: string
   title: string

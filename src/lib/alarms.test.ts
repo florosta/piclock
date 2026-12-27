@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, timeText } from './alarms.ts'
+import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, snoozedOn, timeText } from './alarms.ts'
 import type { Alarm } from '../types.ts'
 
 const alarm = (over: Partial<Alarm> = {}): Alarm =>
@@ -38,6 +38,27 @@ test('findNextAlarm: the soonest enabled one', () => {
   const alarms = [alarm({ id: 'late', time: '09:00' }), alarm({ id: 'off', time: '06:00', enabled: false }), alarm()]
   assert.equal(findNextAlarm(alarms, at(1, 5, 0))?.alarm.id, 'a')
   assert.equal(findNextAlarm([], at(1, 5, 0)), null)
+})
+
+test('findNextAlarm: a snooze that ends sooner, or as an alarm rings, comes first', () => {
+  const alarms = [alarm()]
+  const next = (minute: number) => findNextAlarm(alarms, at(1, 7, 0), { alarm: alarm({ id: 's', time: '06:55' }), until: at(1, 7, minute).getTime() })
+  assert.equal(next(4)?.alarm.id, 's')
+  assert.deepEqual(next(4)?.at, at(1, 7, 4))
+  assert.equal(next(30)?.alarm.id, 's')
+  assert.equal(next(31)?.alarm.id, 'a')
+  assert.equal(findNextAlarm([], at(1, 7, 0), { alarm: alarm(), until: at(1, 7, 4).getTime() })?.at.getMinutes(), 4)
+})
+
+test('nextAlarmLabel: a snooze reads as when it ends, not as what its alarm was set for', () => {
+  const now = at(1, 7, 31)
+  assert.equal(nextAlarmLabel(findNextAlarm([alarm()], now, { alarm: alarm(), until: at(1, 7, 39, 40).getTime() })!, now), '07:39')
+})
+
+test('snoozedOn: the snoozed alarm is on, though a one-off has turned itself off', () => {
+  const off = alarm({ enabled: false }), other = alarm({ id: 'b', enabled: false })
+  assert.deepEqual(snoozedOn([off, other], { alarm: off, until: 0 }), [alarm(), other])
+  assert.deepEqual(snoozedOn([off, other], null), [off, other])
 })
 
 test('nextAlarmLabel: names the day once it is 24 hours off or more', () => {

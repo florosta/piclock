@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { DAY_NAMES, daysText, minuteStepped, timeText, twoDigits, WEEK } from '../lib/alarms'
+import { notASwipe } from '../lib/press'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
@@ -23,10 +24,11 @@ const NEW_ALARM: AlarmTimes = { time: '07:30', days: [1, 2, 3, 4, 5] }
 interface Props {
   alarms: Alarm[]
   loading: boolean
-  onAdd: (data: AlarmData) => void
-  onEdit: (id: string, data: AlarmData) => void
+  // These three answer whether the server saved it, and never reject.
+  onAdd: (data: AlarmData) => Promise<boolean>
+  onEdit: (id: string, data: AlarmData) => Promise<boolean>
+  onDelete: (id: string) => Promise<boolean>
   onToggle: (id: string) => void
-  onDelete: (id: string) => void
   onClose: () => void
 }
 
@@ -36,7 +38,7 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
   const back = () => setForm(null)
   // Its row stays until the server has answered, but slides shut at once: that is new under a finger too.
   const [deletedId, setDeletedId] = useState<string | null>(null)
-  const remove = (id: string) => { setDeletedId(id); onDelete(id) }
+  const remove = (id: string) => { setDeletedId(id); void onDelete(id) }
 
   if (form === null) {
     return (
@@ -48,7 +50,7 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
   if (form === 'new') {
     return (
       <Sheet title="New alarm" onBack={back} onClose={onClose}>
-        <AlarmForm alarm={NEW_ALARM} onSave={data => { onAdd(data); back() }} />
+        <AlarmForm alarm={NEW_ALARM} onSave={onAdd} onDone={back} />
       </Sheet>
     )
   }
@@ -56,8 +58,9 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
     <Sheet title="Edit alarm" onBack={back} onClose={onClose}>
       <AlarmForm
         alarm={form}
-        onSave={data => { onEdit(form.id, data); back() }}
-        onDelete={() => { onDelete(form.id); back() }}
+        onSave={data => onEdit(form.id, data)}
+        onDelete={() => onDelete(form.id)}
+        onDone={back}
       />
     </Sheet>
   )
@@ -120,39 +123,64 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   )
 }
 
-function AlarmForm({ alarm, onSave, onDelete }: {
+/** Fingers rest on the keys, hold them and slide over them: only from around them is it a swipe back. */
+function keysDoNotSwipe(e: React.PointerEvent) {
+  if ((e.target as Element).closest('button')) notASwipe(e.nativeEvent)
+}
+
+interface Fields { hour: number; minute: number; days: number[] }
+
+function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   /** What it starts from. */
   alarm: AlarmTimes
   /** Saving an alarm turns it on. */
-  onSave: (data: AlarmData) => void
+  onSave: (data: AlarmData) => Promise<boolean>
   /** Not for a new one. */
-  onDelete?: () => void
+  onDelete?: () => Promise<boolean>
+  /** Saved or deleted. Not told if the form has gone by then. */
+  onDone: () => void
 }) {
-  const [hour, setHour] = useState(() => Number(alarm.time.split(':')[0]))
-  const [minute, setMinute] = useState(() => Number(alarm.time.split(':')[1]))
-  const [days, setDays] = useState(alarm.days)
+  const [{ hour, minute, days }, setFields] = useState<Fields>(() => {
+    const [hour, minute] = alarm.time.split(':').map(Number)
+    return { hour, minute, days: alarm.days }
+  })
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
+  const form = useRef<HTMLDivElement>(null)
 
-  function toggleDay(day: number) {
-    setDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day])
+  function change(next: (fields: Fields) => Partial<Fields>) {
+    setFields(fields => ({ ...fields, ...next(fields) }))
+    setFailed(null)
+  }
+
+  /** The form stays until the server has it: closing says that the alarm is set. */
+  async function send(what: 'save' | 'delete', request: () => Promise<boolean>) {
+    setSending(true)
+    const done = await request()
+    if (!form.current) return  // left meanwhile: another may be open
+    if (done) return onDone()
+    setSending(false)
+    setFailed(what)
   }
 
   return (
-    <div style={sheet.rows}>
+    // Nothing in it can be pressed until the answer comes, so what is saved is what it shows.
+    <div ref={form} inert={sending} onPointerDown={keysDoNotSwipe} style={sheet.rows}>
       <div style={s.columns}>
         <NumberColumn
           label="Hours"
           value={twoDigits(hour)}
           size="large"
-          onUp={() => setHour(h => (h + 1) % 24)}
-          onDown={() => setHour(h => (h + 23) % 24)}
+          onUp={() => change(({ hour }) => ({ hour: (hour + 1) % 24 }))}
+          onDown={() => change(({ hour }) => ({ hour: (hour + 23) % 24 }))}
         />
         <Colon size="large" />
         <NumberColumn
           label="Minutes"
           value={twoDigits(minute)}
           size="large"
-          onUp={() => setMinute(m => minuteStepped(m, 1))}
-          onDown={() => setMinute(m => minuteStepped(m, -1))}
+          onUp={() => change(({ minute }) => ({ minute: minuteStepped(minute, 1) }))}
+          onDown={() => change(({ minute }) => ({ minute: minuteStepped(minute, -1) }))}
         />
       </div>
 
@@ -162,7 +190,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
             key={day}
             aria-label={DAY_NAMES[day]}
             aria-pressed={days.includes(day)}
-            onClick={() => toggleDay(day)}
+            onClick={() => change(({ days }) => ({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] }))}
             active={days.includes(day)}
             style={s.day}
           >
@@ -171,7 +199,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
         ))}
         <Touchable
           aria-pressed={days.length === 0}
-          onClick={() => setDays([])}
+          onClick={() => change(() => ({ days: [] }))}
           active={days.length === 0}
           style={{ ...s.day, ...s.once }}
         >
@@ -180,13 +208,17 @@ function AlarmForm({ alarm, onSave, onDelete }: {
       </div>
 
       <div style={s.keys}>
-        {onDelete && <Touchable onClick={onDelete} style={s.foot}>Delete</Touchable>}
+        {onDelete && (
+          <Touchable onClick={() => send('delete', onDelete)} style={s.foot}>
+            {failed === 'delete' ? 'Not deleted' : 'Delete'}
+          </Touchable>
+        )}
         <Touchable
-          onClick={() => onSave({ time: timeText(hour, minute), days, enabled: true })}
+          onClick={() => send('save', () => onSave({ time: timeText(hour, minute), days, enabled: true }))}
           active
           style={s.foot}
         >
-          Save
+          {failed === 'save' ? 'Not saved' : 'Save'}
         </Touchable>
       </div>
     </div>

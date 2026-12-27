@@ -70,8 +70,12 @@ export function placeText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
-/** The alarm key, from nextAlarmLabel's "07:30" or "Tue 07:30": what it shows, and what it is called. */
-export function alarmText(next: string | null): { time: string; day: string | null; label: string } {
+/**
+ * The alarm key, from nextAlarmLabel's "07:30" or "Tue 07:30": what it shows, and what it is called.
+ * Null is none; undefined is not known yet.
+ */
+export function alarmText(next: string | null | undefined): { time: string; day: string | null; label: string } {
+  if (next === undefined) return { time: '', day: null, label: 'Alarms' }
   // En dashes, as they are as wide as digits.
   if (next === null) return { time: '––:––', day: null, label: 'Alarms, none set' }
   const [time, day = null] = next.split(' ').reverse()

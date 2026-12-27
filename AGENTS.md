@@ -288,6 +288,11 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - Unanswered for 5 min (`ALARM_RING_MS`), it stops itself, as if dismissed. Each ring gets its own
   5 min: after a snooze, or a restart
 - Snooze: as long as Settings says (9 min unless changed). The server knows; the page sends no minutes
+- A snooze shows as the time on the alarm key, and its alarm is On in the list, a one-off too. Turning that
+  alarm off or deleting it ends the snooze, and never touches another that is ringing. Editing it does not
+- The alarm form closes only once the server has saved: closing says that the alarm is set
+- An alarm stops a playing podcast for good, saving the place and never finishing the episode
+- For 400 ms (`NEW_CONTENT_MS`) after the alarm screen comes a press on it does nothing, and after it goes, on what was beneath
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
 
 ## Alarm sound
@@ -427,9 +432,9 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | POST | `/api/alarm/dismiss` | Stop audio, clear firing state |
 | POST | `/api/alarm/snooze` | Stop audio, re-fire after the snooze in Settings, or in `{minutes}` if given |
 | PATCH | `/api/settings` | Change any settings; refused whole (400) if one is not allowed |
-| GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`); where things stand is sent on connecting |
+| GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`, `snooze`); where things stand is sent on connecting |
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |
-| GET | `/api/ha/house` | Every entity worth showing, grouped by HA area |
+| GET | `/api/ha/house` | Every entity worth showing, grouped by HA area; 502 if HA is down |
 | POST | `/api/ha/service` | Call HA service |
 | POST | `/api/system/desktop` | Leave the clock for the desktop, at `{brightness}`; 409 while an alarm rings |
 | POST | `/api/system/shutdown` | Power the Pi off (needs passwordless `sudo shutdown`) |

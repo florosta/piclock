@@ -1,6 +1,7 @@
 import { STAGE } from '../config/clock'
 import { configFor, iconFor, isScene, scenesIn, showInHousePanel, sortAreas, sortEntities } from '../config/ha'
 import type { HouseState } from '../hooks/useHouse'
+import { NO_ANSWER } from '../lib/okJson'
 import { tileRows } from '../lib/tiles'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
@@ -16,7 +17,7 @@ interface Props {
 }
 
 export default function HADashboard({ house, onClose }: Props) {
-  const { areas, loading, configured, toggle, activate, activated } = house
+  const { areas, loading, configured, failed, toggle, activate, activated } = house
 
   // Everything below is derived from what HA reported — no entity, area or
   // ordering is written down in this repo, bar SCENE_ORDER and AREA_ORDER.
@@ -32,15 +33,13 @@ export default function HADashboard({ house, onClose }: Props) {
   }).filter(({ things }) => things.length > 0)
 
   return (
-    <Sheet title="House" onClose={onClose}>
+    <Sheet
+      title="House"
+      shown={String([...scenes, ...rooms.flatMap(({ things }) => things.map(({ entity }) => entity))].map(e => e.entity_id))}
+      onClose={onClose}
+    >
       <Scroller style={sheet.list}>
         <div style={sheet.rows}>
-          <ListStatus
-            loading={loading}
-            error={configured ? null : 'Home Assistant is not configured'}
-            empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
-          />
-
           {/* A scene's own state goes straight back to idle: lit is the hook's brief answer to the tap. */}
           <Tiles
             of={scenes}
@@ -76,6 +75,11 @@ export default function HADashboard({ house, onClose }: Props) {
               />
             </section>
           ))}
+          <ListStatus
+            loading={loading}
+            error={!configured ? 'Home Assistant is not configured' : failed ? NO_ANSWER : null}
+            empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
+          />
         </div>
       </Scroller>
     </Sheet>

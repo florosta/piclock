@@ -151,6 +151,10 @@ test('alarmText: the time alone, its day if it has one, and dashes for none', ()
   assert.deepEqual(alarmText(null), { time: '––:––', day: null, label: 'Alarms, none set' })
 })
 
+test('alarmText: until the alarms are known, no time, and not that there is none', () => {
+  assert.deepEqual(alarmText(undefined), { time: '', day: null, label: 'Alarms' })
+})
+
 test('the pale and fainter parts of the controls: what is on them reads, on every colour', () => {
   for (const { ground, ink } of COLOURS)
     for (const part of [PALE, FAINT])

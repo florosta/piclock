@@ -55,5 +55,5 @@ export const LIMITS = {
 /** After the first change, more are saved this long after the last, so a drag is two writes
     to the SD card, not one for every step. */
 export const SAVE_DELAY_MS = 500
-/** A save slower than this has failed. */
+/** A save slower than this has failed: of a setting, or of an alarm. */
 export const SETTINGS_TIMEOUT_MS = 5000
