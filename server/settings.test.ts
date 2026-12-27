@@ -21,7 +21,7 @@ test('no file: the defaults', t => {
 
 test('a change is kept over a restart, and only what changed is written', t => {
   const { boot, written } = setup(t)
-  assert.deepEqual(boot().update({ snoozeMinutes: 5 }), { ...DEFAULT_SETTINGS, snoozeMinutes: 5 })
+  assert.deepEqual(boot().update({ snoozeMinutes: 5 }), { version: 1, settings: { ...DEFAULT_SETTINGS, snoozeMinutes: 5 } })
   assert.deepEqual(boot().get(), { ...DEFAULT_SETTINGS, snoozeMinutes: 5 })
   assert.deepEqual(written(), { snoozeMinutes: 5 })
 })
@@ -48,4 +48,14 @@ test('a change that cannot be written throws, and is not kept', t => {
   rmSync(dir, { recursive: true })
   assert.throws(() => settings.update({ snoozeMinutes: 5 }))
   assert.equal(settings.get().snoozeMinutes, DEFAULT_SETTINGS.snoozeMinutes)
+})
+
+test('each change has a higher version; one that fails does not', t => {
+  const { boot, dir } = setup(t)
+  const settings = boot()
+  assert.equal(settings.saved().version, 0)
+  settings.update({ snoozeMinutes: 5 }); settings.update({ snoozeMinutes: 6 })
+  rmSync(dir, { recursive: true })
+  assert.throws(() => settings.update({ snoozeMinutes: 7 }))
+  assert.deepEqual(settings.saved(), { version: 2, settings: { ...DEFAULT_SETTINGS, snoozeMinutes: 6 } })
 })

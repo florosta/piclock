@@ -1,7 +1,7 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_SETTINGS, SAVE_DELAY_MS } from '../config/settings.ts'
-import type { Settings } from '../config/settings.ts'
+import type { SavedSettings, Settings } from '../config/settings.ts'
 import { createSettingsSync } from './settingsSync.ts'
 
 const settled = () => new Promise(resolve => setImmediate(resolve))
@@ -10,7 +10,7 @@ const settled = () => new Promise(resolve => setImmediate(resolve))
 function setup(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   t.mock.method(console, 'error', () => {})
-  let server = DEFAULT_SETTINGS
+  let server: SavedSettings = { version: 0, settings: DEFAULT_SETTINGS }
   const shown: Settings[] = []
   const sent: Partial<Settings>[] = []
   const waiting: { save: () => void; refuse: () => void }[] = []
@@ -19,13 +19,18 @@ function setup(t: TestContext) {
     send: change => new Promise((resolve, reject) => {
       sent.push(change)
       waiting.push({
-        save: () => { server = { ...server, ...change }; resolve(server) },
+        save: () => { server = { version: server.version + 1, settings: { ...server.settings, ...change } }; resolve(server) },
         refuse: () => reject(new Error('no')),
       })
     }),
     onChange: s => shown.push(s),
   })
+  /** Another page makes a change, which only the server knows of until hear(). */
+  const elsewhere = (change: Partial<Settings>) => {
+    server = { version: server.version + 1, settings: { ...server.settings, ...change } }
+  }
   return {
+    elsewhere, hear: () => sync.receive(server),
     sync, shown, sent,
     now: () => shown.at(-1)!,
     save: async () => { waiting.shift()!.save(); await settled() },
@@ -34,27 +39,61 @@ function setup(t: TestContext) {
   }
 }
 
-test('a drag shows every step and is sent once', async t => {
+test('a tap is sent at once, as a page that is closing may not get to', async t => {
+  const { sync, sent, save, wait } = setup(t)
+  sync.change({ snoozeMinutes: 5 }); await settled()
+  assert.deepEqual(sent, [{ snoozeMinutes: 5 }])
+  await save(); await wait(SAVE_DELAY_MS)
+  assert.equal(sent.length, 1)
+  sync.change({ snoozeMinutes: 6 }); await settled()
+  assert.deepEqual(sent.at(-1), { snoozeMinutes: 6 })
+})
+
+test('a drag shows every step, and sends only the first and the last', async t => {
   const { sync, shown, sent, now, save, wait } = setup(t)
   for (const dayBrightness of [10, 11, 12]) { sync.change({ dayBrightness }); await wait(SAVE_DELAY_MS - 1) }
   assert.deepEqual(shown.map(s => s.dayBrightness), [10, 11, 12])
-  assert.deepEqual(sent, [])
+  assert.deepEqual(sent, [{ dayBrightness: 10 }])
+  await save()
+  assert.equal(now().dayBrightness, 12)
   await wait(1)
-  assert.deepEqual(sent, [{ dayBrightness: 12 }])
+  assert.deepEqual(sent, [{ dayBrightness: 10 }, { dayBrightness: 12 }])
   await save()
   assert.equal(now().dayBrightness, 12)
 })
 
 test('settings from the server do not move what is being changed', async t => {
-  const { sync, now, save, wait } = setup(t)
-  const elsewhere = { ...DEFAULT_SETTINGS, snoozeMinutes: 5 }
-  const both = { ...elsewhere, dayBrightness: 12 }
+  const { sync, elsewhere, hear, now, save, wait } = setup(t)
+  const both = { ...DEFAULT_SETTINGS, snoozeMinutes: 5, dayBrightness: 12 }
   sync.change({ dayBrightness: 12 })
-  sync.receive(elsewhere); assert.deepEqual(now(), both)
+  elsewhere({ snoozeMinutes: 5 })
+  hear(); assert.deepEqual(now(), both)
   await wait(SAVE_DELAY_MS)
-  sync.receive(elsewhere); assert.deepEqual(now(), both)
+  hear(); assert.deepEqual(now(), both)
   await save()
-  sync.receive(both); assert.deepEqual(now(), both)
+  hear(); assert.deepEqual(now(), both)
+})
+
+test('a slow answer does not undo a newer change made elsewhere', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const shown: Settings[] = []
+  let answer: (saved: SavedSettings) => void
+  const sync = createSettingsSync({
+    initial: DEFAULT_SETTINGS, onChange: s => shown.push(s), send: () => new Promise(resolve => { answer = resolve }),
+  })
+  sync.change({ snoozeMinutes: 5 }); t.mock.timers.tick(SAVE_DELAY_MS); await settled()
+  const mine = { ...DEFAULT_SETTINGS, snoozeMinutes: 5 }
+  const newest = { ...mine, alarmVolume: 60 }
+  sync.receive({ version: 2, settings: newest })
+  answer!({ version: 1, settings: mine }); await settled()
+  assert.deepEqual(shown.at(-1), newest)
+})
+
+test('after a restart the server counts from the start again, and is still believed', async t => {
+  const { sync, now } = setup(t)
+  sync.receive({ version: 7, settings: DEFAULT_SETTINGS })
+  sync.receive({ version: 0, settings: { ...DEFAULT_SETTINGS, snoozeMinutes: 5 } })
+  assert.equal(now().snoozeMinutes, 5)
 })
 
 test('a change that is not saved goes back', async t => {

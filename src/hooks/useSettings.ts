@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { findClockFace } from '../config/clockFaces'
 import type { ClockFace } from '../config/clockFaces'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
-import type { Settings } from '../config/settings'
+import type { SavedSettings, Settings } from '../config/settings'
+import { listenToServer } from '../lib/serverEvents'
 import { readSaved } from '../lib/settings'
 import { createSettingsSync } from '../lib/settingsSync'
 
@@ -18,11 +19,16 @@ function readCopy(): Settings {
   }
 }
 
-async function send(change: Partial<Settings>): Promise<Settings> {
+function writeCopy(settings: Settings) {
+  try { localStorage.setItem(COPY_KEY, JSON.stringify(settings)) } catch { /* the next first draw is the default */ }
+}
+
+async function send(change: Partial<Settings>): Promise<SavedSettings> {
   const res = await fetch('/api/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(change),
+    keepalive: true,  // may still arrive if the page closes meanwhile
     signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(String(res.status))
@@ -54,14 +60,23 @@ export function useSettings(): SettingsState {
   const [values, setValues] = useState(readCopy)
   const [sync] = useState(() => createSettingsSync({ initial: values, send, onChange: setValues }))
 
+  // Sent on connecting too, so a page is never left behind by a restart.
+  useEffect(() => listenToServer({ settings: sync.receive }), [sync])
+
+  // The end of a drag may still be unsent when the page closes, or is left on a phone. A last
+  // try, as the browser may drop it.
   useEffect(() => {
-    // Sent on connecting too, so a page is never left behind by a restart.
-    const events = new EventSource('/api/events')
-    events.addEventListener('settings', (e: MessageEvent) => sync.receive(JSON.parse(e.data)))
-    return () => events.close()
+    const leaving = () => { if (document.visibilityState === 'hidden') void sync.flush() }
+    const closing = () => { void sync.flush() }
+    document.addEventListener('visibilitychange', leaving)
+    window.addEventListener('pagehide', closing)
+    return () => {
+      document.removeEventListener('visibilitychange', leaving)
+      window.removeEventListener('pagehide', closing)
+    }
   }, [sync])
 
-  useEffect(() => { localStorage.setItem(COPY_KEY, JSON.stringify(values)) }, [values])
+  useEffect(() => { writeCopy(values) }, [values])
   useEffect(() => { applyAccent(values.accentColor) }, [values.accentColor])
 
   // Both of these close the page, so anything not yet saved goes first.

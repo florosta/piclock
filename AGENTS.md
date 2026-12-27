@@ -41,8 +41,10 @@ src/
     screen.ts          — pure: isNight, screenLevel (+ test)
     settings.ts        — pure: parseSettings (a change, all or nothing), readSaved (a file,
                          dropping what is bad), stepped (+ test)
+    serverEvents.ts    — listenToServer: the page's one SSE stream, shared by the hooks (+ test)
     settingsSync.ts    — createSettingsSync: a page's view of the server's settings. A change
-                         shows at once, is sent once, and goes back if not saved (+ test)
+                         shows at once, is sent at once (a drag: its first step and its last), and
+                         goes back if not saved (+ test)
     fitInk.ts          — pure: the size at which a text's ink fills a box (+ test)
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
@@ -73,7 +75,7 @@ src/
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
-    useSettings.ts     — every setting but the volume, from the server (its own SSE listener),
+    useSettings.ts     — every setting but the volume, from the server (over SSE),
                          and change(); accent colour, power off, openDesktop. localStorage has
                          a copy, for the first draw only
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
@@ -319,7 +321,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 ## Settings
 
 - One copy, on the server: `settings.json` holds only what was changed, the rest is
-  `DEFAULT_SETTINGS`. Every page hears of a change through SSE, whichever one made it
+  `DEFAULT_SETTINGS`. Every page hears of a change through SSE, whichever one made it.
+  Each has a version, so a slow answer cannot undo a newer change
 - To add one: its type, default and any limit in `config/settings.ts`, its check in
   `lib/settings.ts`, its row in `SettingsPages`
 - The alarm reads them from memory as it rings, never from disk. Its volume cannot go below 60, as lower is too quiet to wake anyone

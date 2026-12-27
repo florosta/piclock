@@ -51,7 +51,7 @@ app.get('/api/events', (req, res) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
   sseClients.add(send)
-  send('settings', settings.get())
+  send('settings', settings.saved())
   // Where things stand, so a page that loads or reconnects mid-alarm can stop it.
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })

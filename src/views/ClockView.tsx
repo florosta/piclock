@@ -261,7 +261,7 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   time: {
-    textShadow: '0 0 60px rgba(232,201,122,0.2)',
+    textShadow: '0 0 60px var(--amber-glow)',
   },
   strip: {
     position: 'relative',

@@ -22,6 +22,9 @@ export interface Settings {
   nightBrightness: number
 }
 
+/** As the server has them. Each change is one version on; a restart counts from 0 again. */
+export interface SavedSettings { version: number; settings: Settings }
+
 export const DEFAULT_SETTINGS: Settings = {
   sleepTimerMinutes: 15,
   snoozeMinutes: 9,
@@ -55,7 +58,8 @@ export const LIMITS = {
   nightBrightness: LEVEL,
 } satisfies Partial<Record<keyof Settings, Limit>>
 
-/** A change is saved this long after the last one, so a drag is one write to the SD card. */
+/** After the first change, more are saved this long after the last, so a drag is two writes
+    to the SD card, not one for every step. */
 export const SAVE_DELAY_MS = 500
 /** A save slower than this has failed. */
 export const SETTINGS_TIMEOUT_MS = 5000

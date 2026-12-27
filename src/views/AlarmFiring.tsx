@@ -52,7 +52,7 @@ const s: Record<string, React.CSSProperties> = {
   icon: { fontSize: 'var(--t-lg)', opacity: 'var(--o-secondary)' },
   time: {
     color: 'var(--amber)',
-    textShadow: '0 0 80px rgba(232,201,122,0.4)',
+    textShadow: '0 0 80px var(--amber-dim)',
   },
   btns: { display: 'flex', gap: 'var(--s-5)', marginTop: 'var(--s-4)' },
   btn: {
