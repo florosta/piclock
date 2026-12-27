@@ -4,6 +4,7 @@ import { useOpenRow } from '../hooks/useOpenRow'
 import { DAY_NAMES, daysText, minuteStepped, WEEK } from '../lib/alarms'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
+import ListStatus from '../ui/ListStatus'
 import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
@@ -96,7 +97,8 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
                 <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
               </Touchable>
               <Touchable
-                aria-label={`${alarm.enabled ? 'Disable' : 'Enable'} ${alarm.time}`}
+                aria-label={`Alarm ${alarm.time}`}
+                aria-pressed={alarm.enabled}
                 onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
                 active={alarm.enabled}
                 style={s.state}
@@ -108,7 +110,7 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
         ))}
 
         {loading
-          ? <div style={sheet.status}>Loading…</div>
+          ? <ListStatus loading error={null} empty="" />
           : (
             <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
               <Icon name="plus" style={s.plus} />

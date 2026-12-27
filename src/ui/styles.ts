@@ -26,8 +26,8 @@ export const s: Record<string, React.CSSProperties> = {
     flex: '0 1 auto', minHeight: 0, paddingBottom: u(STAGE.edge),
     display: 'flex', flexDirection: 'column', gap: u(STAGE.gap),
   },
-  // A line in place of a list.
-  status: { ...piece, padding: u(36), fontSize: u(34) },
+  // A line in place of a list. No block: it cannot be pressed.
+  status: { padding: u(36), fontSize: u(34), color: 'var(--quiet)' },
 
   // A row, as high with one line of title as with two.
   row: { flex: 1, minWidth: 0, height: u(108), textAlign: 'left', fontWeight: 'inherit' },

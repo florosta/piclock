@@ -54,7 +54,7 @@ export function controlsFill({ playing, sleepTimer, elapsed, duration }: {
   elapsed: number
   duration: number
 }): { fill: number; paleTo: number } {
-  if (!(duration > 0)) return { fill: 0, paleTo: 1 }
+  if (!(duration > 0)) return { fill: 0, paleTo: playing ? 1 : 0 }
   const share = (seconds: number) => Math.max(0, Math.min(1, seconds / duration))
   const fill = share(elapsed)
   if (!playing) return { fill, paleTo: fill }

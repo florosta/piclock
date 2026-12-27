@@ -78,9 +78,9 @@ export const SideBarFace = memo(function SideBarFace({
     ? { opacity: key === panel ? PALE : 1 }
     : { fill: key === panel ? 'var(--ink)' : 'var(--row)' }
   const onBlock = (key: Panel) => (key === panel) === inColour ? 'var(--ink)' : 'var(--ground)'
-  // Past the place in the controls. With nothing chosen none of it is going to play.
+  // Past the place in the controls.
   const unheard = inColour ? { opacity: FAINT } : { fill: 'var(--row)' }
-  const willPlay = inColour ? { opacity: PALE } : show === null ? unheard : { opacity: PALE_ON_BLACK }
+  const willPlay = { opacity: inColour ? PALE : PALE_ON_BLACK }
   const controls = place === null && <>
     <Mark name="rewind" cx={LEFT + HALF / 2} cy={low.cy} />
     <Mark name={playing ? 'pause' : 'play'} cx={LEFT + WIDE - HALF / 2} cy={low.cy} />
@@ -115,7 +115,7 @@ export const SideBarFace = memo(function SideBarFace({
         </Slice>
         {/* Cut only where the solid part ends, so no edge of the fainter one runs through a symbol. */}
         <Slice from={full} to={WIDE}>
-          <g opacity={show === null ? 0.35 : 1}>{controls}</g>
+          <g opacity={show === null ? 'var(--o-disabled)' : 1}>{controls}</g>
         </Slice>
 
         <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} {...block('alarms')} />
@@ -194,9 +194,8 @@ export const SideBar = memo(function SideBar({
       <div style={s.guard} />
       {/* The cog has no block: the drawing of it dims (index.css), and no grey is laid over its touch. */}
       <div data-cog-key>
-        {/* One corner round, not `piece`'s four: a tap outside a round corner misses, the screen's own too. */}
         <Touchable aria-label="Settings" onClick={() => onPress('settings')}
-          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: `0 0 0 ${r}` }}>
+          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: 0 }}>
           {null}
         </Touchable>
       </div>

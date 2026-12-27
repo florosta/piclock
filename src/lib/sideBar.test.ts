@@ -116,9 +116,11 @@ test('controlsFill: a timer that outlasts the episode, pale to the end', () => {
   assert.deepEqual(controlsFill({ ...timed, sleepTimer: 1800 }), { fill: 0.25, paleTo: 1 })
 })
 
-test('controlsFill: with no length, no solid part and nothing fainter', () => {
-  for (const duration of [0, NaN])
+test('controlsFill: with no length, nothing solid; playing, all of it pale, and paused, none', () => {
+  for (const duration of [0, NaN]) {
     assert.deepEqual(controlsFill({ ...timed, duration }), { fill: 0, paleTo: 1 })
+    assert.deepEqual(controlsFill({ ...timed, duration, playing: false }), { fill: 0, paleTo: 0 })
+  }
 })
 
 test('controlsFill: a place outside the episode is kept within it', () => {

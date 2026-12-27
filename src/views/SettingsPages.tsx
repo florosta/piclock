@@ -112,5 +112,5 @@ const asTime = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits
 const s: Record<string, React.CSSProperties> = {
   timeLine: { height: u(204) },
   time: { marginLeft: 'auto', display: 'flex', gap: u(24) },  // on each side of the colon
-  nightOff: { padding: `0 ${u(36)}`, fontSize: u(34), color: 'var(--quiet)' },
+  nightOff: { ...sheet.status, paddingBlock: 0 },
 }

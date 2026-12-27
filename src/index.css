@@ -27,7 +27,7 @@
      never dimmed twice: not itself and its row too. Night goes lower on purpose. */
   --o-full: 1;
   --o-secondary: 0.65;
-  --o-disabled: 0.18;
+  --o-disabled: 0.35;
   --o-pressed: 0.35;     /* a symbol or word with no block of its own, while a finger is on it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 

@@ -3,7 +3,6 @@ import { KEY_STEP } from '../config/colours'
 import { useNow } from '../hooks/useNow'
 import { darkBehind, pairAt } from '../lib/colours'
 import { minuteOf } from '../lib/fill'
-import { CORNER } from '../lib/slab'
 import { digitsAt, twoByTwo } from '../lib/stacks'
 import Mark from '../ui/Mark'
 import SlabTime from '../ui/SlabTime'
@@ -64,7 +63,7 @@ function Key({ mark, box, style, onClick, children }: {
 }) {
   const at = { left: u(box.x), top: u(box.y), width: u(box.w), height: u(box.h) }
   return (
-    <Touchable onClick={onClick} style={{ ...s.key, ...at, ...style }} pressStyle={s.pressed}>
+    <Touchable onClick={onClick} style={{ ...s.key, ...at, ...style }}>
       <svg viewBox={`0 0 ${MARK} ${MARK}`} style={s.mark} aria-hidden>
         <Mark name={mark} cx={MARK / 2} cy={MARK / 2} />
       </svg>
@@ -81,9 +80,8 @@ const s: Record<string, React.CSSProperties> = {
   },
   stage: { position: 'relative', flexShrink: 0, width: u(width), height: u(height) },
   time: { position: 'absolute', inset: 0 },
-  // No transition: on the minute the colours change at once, with the numbers'.
   key: {
-    position: 'absolute', borderRadius: u(CORNER), opacity: 1, transition: 'none',
+    position: 'absolute',
     flexDirection: 'column', gap: u(36),
     fontSize: u(34), fontWeight: 500,
   },
@@ -91,6 +89,4 @@ const s: Record<string, React.CSSProperties> = {
   dismiss: { background: 'var(--ink)', color: 'var(--ground)' },
   mark: { width: u(MARK), height: u(MARK), fill: 'currentColor' },
   words: { whiteSpace: 'nowrap' },
-  // Laid over the key's own colour, so it shows on a dark one and on a light one.
-  pressed: { transform: 'scale(0.96)', boxShadow: 'inset 0 0 0 100vmax var(--press)' },
 }
