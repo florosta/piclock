@@ -96,7 +96,7 @@ function SceneTile({ entity, lit, onActivate }: {
       onClick={() => onActivate(entity)}
       active={lit}
       aria-label={config.label}
-      style={{ ...s.tile, ...s.sceneTile }}
+      style={{ ...s.tile, ...s.pressTile, ...s.sceneTile }}
     >
       <Icon name={iconFor(config, entity.state)} style={{ fontSize: 'var(--t-lg)' }} />
       <span style={s.sceneLabel}>{config.label}</span>
@@ -117,10 +117,10 @@ function EntityTile({ entity, config, onToggle }: {
       <Touchable
         onClick={() => onToggle(entity)}
         active={on}
-        style={{ ...s.tile, ...s.toggleTile }}
+        style={{ ...s.tile, ...s.pressTile, ...s.toggleTile }}
       >
-        <Icon name={icon} style={{ fontSize: 'var(--t-lg)' }} />
-        <span style={s.tileLabel}>{config.label}</span>
+        <Icon name={icon} style={{ fontSize: 'var(--t-md)', flexShrink: 0 }} />
+        <span style={{ ...s.tileLabel, ...s.toggleLabel }}>{config.label}</span>
       </Touchable>
     )
   }
@@ -146,7 +146,6 @@ function EntityTile({ entity, config, onToggle }: {
 
 const TILE = '15vw'  // at least: a row's tiles share what is left over
 const TILE_HEIGHT = '13vw'
-const SCENE_TILE_HEIGHT = '8vw'
 
 const s: Record<string, React.CSSProperties> = {
   section: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
@@ -165,7 +164,14 @@ const s: Record<string, React.CSSProperties> = {
     background: 'var(--surface-raised)',
     color: 'var(--amber)',
   },
-  toggleTile: { opacity: 'var(--o-secondary)' },
+  // Anything pressed: the icon left of the label, and no taller than a tap needs,
+  // so more of the house fits before it scrolls.
+  pressTile: {
+    height: 'var(--tap)',
+    flexDirection: 'row', justifyContent: 'flex-start',
+  },
+  // Less on the right: a long word beside the icon needs the room.
+  toggleTile: { opacity: 'var(--o-secondary)', padding: '0 var(--s-1) 0 var(--s-2)' },
   // HA names entities for the whole house, so labels here run longer than a
   // hand-written list's ever did — two lines rather than an ellipsis.
   tileLabel: {
@@ -175,14 +181,10 @@ const s: Record<string, React.CSSProperties> = {
     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
     overflow: 'hidden', maxWidth: '100%',
   },
+  toggleLabel: { textAlign: 'left', minWidth: 0 },
   wideTile: { gridColumn: 'span 2' },
   // Wide rather than tall: the row of scenes should not push the rooms off screen.
-  sceneTile: {
-    gridColumn: 'span 2',
-    height: SCENE_TILE_HEIGHT,
-    flexDirection: 'row', gap: 'var(--s-2)',
-    padding: '0 var(--s-2)',
-  },
+  sceneTile: { gridColumn: 'span 2', gap: 'var(--s-2)' },
   sceneLabel: {
     fontSize: 'var(--t-md)',
     textAlign: 'left', lineHeight: 1.15,
