@@ -1,5 +1,6 @@
 import { LIMITS } from '../config/settings.ts'
 import type { Limit, Settings } from '../config/settings.ts'
+import { isTime } from './alarms.ts'
 
 type Check = (value: unknown) => boolean
 
@@ -12,8 +13,8 @@ const CHECKS: Record<keyof Settings, Check> = {
   snoozeMinutes: within(LIMITS.snoozeMinutes),
   alarmVolume: within(LIMITS.alarmVolume),
   alarmVoice: onOrOff,
-  nightFrom: within(LIMITS.nightFrom),
-  nightTo: within(LIMITS.nightTo),
+  nightFrom: isTime,
+  nightTo: isTime,
   speechLevelling: onOrOff,
   dayBrightness: within(LIMITS.dayBrightness),
   nightBrightness: within(LIMITS.nightBrightness),
