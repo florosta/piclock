@@ -38,9 +38,11 @@ export default function SettingsSheet({ settings, night, volume, onOpenDesktop, 
           <>
             <VolumeSlider volume={volume} />
             <BrightnessSlider settings={settings} night={night} />
-            {PAGES.map(({ name, icon }) => (
-              <ActionRow key={name} icon={icon} name={name} onClick={() => setPage(name)} />
-            ))}
+            <div style={s.pages}>
+              {PAGES.map(({ name, icon }) => (
+                <ActionRow key={name} icon={icon} name={name} onClick={() => setPage(name)} />
+              ))}
+            </div>
           </>
         )}
         {page === 'Display' && <DisplayPage settings={settings} />}
@@ -86,4 +88,6 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
     padding: '0 var(--s-2) var(--s-2)',
   },
+  // Two by two, so the first level never needs scrolling.
+  pages: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s-1)' },
 }

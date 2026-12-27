@@ -34,8 +34,6 @@ export function DisplayPage({ settings: { values, change, clockFace } }: PagePro
   return (
     <>
       <ColourPicker accent={values.accentColor} setAccent={accentColor => change({ accentColor })} />
-      <FacePicker current={clockFace} setFace={face => change({ clockFace: face.id })} />
-      <ToggleRow name="Pulsing colon" on={values.colonPulse} onChange={on => change({ colonPulse: on })} />
       <div style={s.block}>
         <span style={sheet.label}>{nightFrom === nightTo ? 'Night: off' : 'Night'}</span>
         <div style={s.hours}>
@@ -45,6 +43,9 @@ export function DisplayPage({ settings: { values, change, clockFace } }: PagePro
           <HourStepper label="Night to" hour={nightTo} setHour={hour => change({ nightTo: hour })} />
         </div>
       </div>
+      {/* Last, so that where the screen ends cuts through it and shows there is more. */}
+      <FacePicker current={clockFace} setFace={face => change({ clockFace: face.id })} />
+      <ToggleRow name="Pulsing colon" on={values.colonPulse} onChange={on => change({ colonPulse: on })} />
     </>
   )
 }
