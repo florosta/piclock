@@ -79,7 +79,7 @@ export const SideBarFace = memo(function SideBarFace({
       <svg viewBox={`${LEFT} 0 ${STAGE.bar} ${STAGE.height}`} style={s.drawing}>
         <text x={LEFT} y={52} fontSize={28}>{corner}</text>
         <text x={COLUMN} y={52} fontSize={28}>{date}</text>
-        <Mark name="settings" cx={1238} cy={42} />
+        <g data-cog><Mark name="settings" cx={1238} cy={42} /></g>
 
         <path d={NAME_SHAPE} opacity={block('episodes')} />
         {place !== null && (
@@ -178,7 +178,14 @@ export const SideBar = memo(function SideBar({
     <div className="slides" style={{ ...s.bar, ...slideIn(open) }}>
       {/* So that a tap between two keys is not one on the numbers. */}
       <div style={s.guard} />
-      <Area label="Settings" box={COG} corners={`0 0 0 ${r}`} onClick={() => onPress('settings')} />
+      {/* The cog has no block: the drawing of it dims (index.css), and no grey is laid over its touch. */}
+      <div data-cog-key>
+        {/* One corner round, not `piece`'s four: a tap outside a round corner misses, the screen's own too. */}
+        <Touchable aria-label="Settings" onClick={() => onPress('settings')}
+          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: `0 0 0 ${r}` }}>
+          {null}
+        </Touchable>
+      </div>
       <div {...hold} style={{ ...s.podcast, ...(held ? s.held : {}) }}>
         <Area label={none ? 'Podcasts' : `Podcasts, ${podcast}`} box={NAME} within={PODCAST}
           corners={`${r} ${r} 0 0`} onClick={() => onPress('episodes')} />
@@ -242,4 +249,5 @@ const s: Record<string, React.CSSProperties> = {
   held: { '--press': 'transparent' } as React.CSSProperties,
   touch: { position: 'absolute', background: 'transparent', opacity: 1 },
   pressed: { background: 'var(--press)' },
+  cog: { '--press': 'transparent' } as React.CSSProperties,
 }
