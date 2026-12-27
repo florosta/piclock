@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
-import { DAY_NAMES, daysText, minuteStepped, WEEK } from '../lib/alarms'
+import { DAY_NAMES, daysText, minuteStepped, timeText, twoDigits, WEEK } from '../lib/alarms'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
+import ListStatus from '../ui/ListStatus'
 import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import { u } from '../ui/stage'
-import { s as sheet } from '../ui/styles'
+import { cutShort, s as sheet } from '../ui/styles'
 import SwipeRow, { Bin } from '../ui/SwipeRow'
 import Touchable from '../ui/Touchable'
 
@@ -18,8 +19,6 @@ type AlarmData = Omit<Alarm, 'id'>
 type AlarmTimes = Pick<Alarm, 'time' | 'days'>
 
 const NEW_ALARM: AlarmTimes = { time: '07:30', days: [1, 2, 3, 4, 5] }
-
-function pad(n: number) { return String(n).padStart(2, '0') }
 
 interface Props {
   alarms: Alarm[]
@@ -96,7 +95,8 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
                 <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
               </Touchable>
               <Touchable
-                aria-label={`${alarm.enabled ? 'Disable' : 'Enable'} ${alarm.time}`}
+                aria-label={`Alarm ${alarm.time}`}
+                aria-pressed={alarm.enabled}
                 onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
                 active={alarm.enabled}
                 style={s.state}
@@ -108,7 +108,7 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
         ))}
 
         {loading
-          ? <div style={sheet.status}>Loading…</div>
+          ? <ListStatus loading error={null} empty="" />
           : (
             <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
               <Icon name="plus" style={s.plus} />
@@ -141,7 +141,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
       <div style={s.columns}>
         <NumberColumn
           label="Hours"
-          value={pad(hour)}
+          value={twoDigits(hour)}
           size="large"
           onUp={() => setHour(h => (h + 1) % 24)}
           onDown={() => setHour(h => (h + 23) % 24)}
@@ -149,7 +149,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
         <Colon size="large" />
         <NumberColumn
           label="Minutes"
-          value={pad(minute)}
+          value={twoDigits(minute)}
           size="large"
           onUp={() => setMinute(m => minuteStepped(m, 1))}
           onDown={() => setMinute(m => minuteStepped(m, -1))}
@@ -182,7 +182,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
       <div style={s.keys}>
         {onDelete && <Touchable onClick={onDelete} style={s.foot}>Delete</Touchable>}
         <Touchable
-          onClick={() => onSave({ time: `${pad(hour)}:${pad(minute)}`, days, enabled: true })}
+          onClick={() => onSave({ time: timeText(hour, minute), days, enabled: true })}
           active
           style={s.foot}
         >
@@ -194,17 +194,17 @@ function AlarmForm({ alarm, onSave, onDelete }: {
 }
 
 const ROW = 120
-const key: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: u(28), fontWeight: 'inherit' }
+const key: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: u(28) }
 
 const s: Record<string, React.CSSProperties> = {
   row: { flex: 1, minWidth: 0, display: 'flex', gap: u(STAGE.gap) },
   alarm: {
     ...key, height: u(ROW),
-    justifyContent: 'flex-start', gap: u(30), padding: `0 ${u(36)}`,
+    justifyContent: 'flex-start', gap: u(30), padding: `0 ${u(STAGE.inset)}`,
     whiteSpace: 'nowrap',
   },
   time: { fontSize: u(60), letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums' },
-  days: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
+  days: cutShort,
   quiet: { color: 'var(--quiet)' },
   // As high as an alarm, in a column.
   new: { flex: 'none' },

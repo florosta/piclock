@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { LIMITS } from '../config/settings'
 import type { SettingsState } from '../hooks/useSettings'
-import { minuteStepped } from '../lib/alarms'
+import { minuteStepped, timeText, twoDigits } from '../lib/alarms'
 import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Slider from '../ui/Slider'
 import { u } from '../ui/stage'
@@ -89,8 +89,8 @@ export function ActionLine({ name, main, onClick }: { name: string; main?: boole
 /** A time on a line, its hours and minutes changed apart: the minutes never change the hour. */
 function TimeLine({ label, time, setTime }: { label: string; time: string; setTime: (time: string) => void }) {
   const [hour, minute] = time.split(':').map(Number)
-  const stepHour = (by: 1 | -1) => setTime(asTime((hour + by + 24) % 24, minute))
-  const stepMinute = (by: 1 | -1) => setTime(asTime(hour, minuteStepped(minute, by)))
+  const stepHour = (by: 1 | -1) => setTime(timeText((hour + by + 24) % 24, minute))
+  const stepMinute = (by: 1 | -1) => setTime(timeText(hour, minuteStepped(minute, by)))
   return (
     <div style={{ ...piece, ...sheet.line, ...s.timeLine }} role="group" aria-label={label}>
       <div>{label}</div>
@@ -109,11 +109,8 @@ function TimeLine({ label, time, setTime }: { label: string; time: string; setTi
   )
 }
 
-const twoDigits = (n: number) => String(n).padStart(2, '0')
-const asTime = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
-
 const s: Record<string, React.CSSProperties> = {
   timeLine: { height: u(204) },
   time: { marginLeft: 'auto', display: 'flex', gap: u(24) },  // on each side of the colon
-  nightOff: { padding: `0 ${u(36)}`, fontSize: u(34), color: 'var(--quiet)' },
+  nightOff: { ...sheet.status, paddingBlock: 0 },
 }

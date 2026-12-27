@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { STAGE } from '../config/clock'
 import PanelColour from './PanelColour'
-import { slideIn, u } from './stage'
+import { centred, slideIn, stageBox, u } from './stage'
 
 /** Beside the side bar, once that has moved to the left: the ground the panels are on. It slides in and out. */
 export default function PanelField({ open, visit, inColour, still, children }: {
@@ -31,10 +31,9 @@ export default function PanelField({ open, visit, inColour, still, children }: {
 
 const s: Record<string, React.CSSProperties> = {
   root: {
-    position: 'fixed', inset: 0, zIndex: 10, pointerEvents: 'none',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    ...centred, position: 'fixed', inset: 0, zIndex: 10, pointerEvents: 'none',
   },
-  stage: { position: 'relative', overflow: 'hidden', flexShrink: 0, width: u(STAGE.width), height: u(STAGE.height) },
+  stage: { ...stageBox, overflow: 'hidden' },
   field: {
     position: 'absolute', top: 0, bottom: 0, left: u(STAGE.bar + STAGE.gap), right: 0,
     fontWeight: 500,

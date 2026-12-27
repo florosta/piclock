@@ -7,24 +7,24 @@ import { placeText } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
 import Mark from '../ui/Mark'
 import { slideIn, u } from '../ui/stage'
+import { cutShort, lines } from '../ui/styles'
 import Touchable from '../ui/Touchable'
 
 export type BarKey = Panel | 'rewind' | 'play'
 
 // Everything is placed in the stage's units, and on its rows. The podcast is one block, cut across:
 // its name, then its two controls. The alarm and the house are a pair of their own, further down.
-const { gap: GAP, edge: EDGE } = STAGE
+const { gap: GAP, edge: EDGE, top: TOP, inset: INSET } = STAGE
 const LEFT = STAGE.width - STAGE.bar
 const WIDE = STAGE.bar - EDGE
 const HALF = (WIDE - GAP) / 2
 const COLUMN = LEFT + HALF + GAP  // the second of the two columns
-const NAME: Box = { x: LEFT, y: 72, w: WIDE, h: 276 }
+const NAME: Box = { x: LEFT, y: TOP, w: WIDE, h: 276 }
 const LOW: Box = { x: LEFT, y: 360, w: WIDE, h: 156 }
 const ALARM: Box = { x: LEFT, y: 540, w: HALF, h: 156 }
 const HOUSE: Box = { ...ALARM, x: COLUMN }
 const PODCAST: Box = { ...NAME, h: LOW.y + LOW.h - NAME.y }
-const COG: Box = { x: 1124, y: 0, w: 156, h: 72 }  // its touch: out to the corner of the screen
-const INSET = 36  // the name block's text, from its sides
+const COG: Box = { x: 1124, y: 0, w: 156, h: TOP }  // its touch: out to the corner of the screen
 
 const middle = ({ x, y, w, h }: Box) => ({ cx: x + w / 2, cy: y + h / 2 })
 
@@ -78,9 +78,9 @@ export const SideBarFace = memo(function SideBarFace({
     ? { opacity: key === panel ? PALE : 1 }
     : { fill: key === panel ? 'var(--ink)' : 'var(--row)' }
   const onBlock = (key: Panel) => (key === panel) === inColour ? 'var(--ink)' : 'var(--ground)'
-  // Past the place in the controls. With nothing chosen none of it is going to play.
+  // Past the place in the controls.
   const unheard = inColour ? { opacity: FAINT } : { fill: 'var(--row)' }
-  const willPlay = inColour ? { opacity: PALE } : show === null ? unheard : { opacity: PALE_ON_BLACK }
+  const willPlay = { opacity: inColour ? PALE : PALE_ON_BLACK }
   const controls = place === null && <>
     <Mark name="rewind" cx={LEFT + HALF / 2} cy={low.cy} />
     <Mark name={playing ? 'pause' : 'play'} cx={LEFT + WIDE - HALF / 2} cy={low.cy} />
@@ -115,7 +115,7 @@ export const SideBarFace = memo(function SideBarFace({
         </Slice>
         {/* Cut only where the solid part ends, so no edge of the fainter one runs through a symbol. */}
         <Slice from={full} to={WIDE}>
-          <g opacity={show === null ? 0.35 : 1}>{controls}</g>
+          <g opacity={show === null ? 'var(--o-disabled)' : 1}>{controls}</g>
         </Slice>
 
         <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} {...block('alarms')} />
@@ -159,7 +159,7 @@ function Opens({ text, size, baseline, space, mark: { w, h, up } }: {
 }) {
   return (
     <div style={{ ...s.opens, ...lineAt(baseline, size, size * 1.3), gap: u(space) }}>
-      <span style={s.cutOff}>{text}</span>
+      <span style={cutShort}>{text}</span>
       <svg viewBox={`0 0 ${w} ${h}`} style={{ ...s.mark, width: u(w), height: u(h), bottom: u(up) }}>
         <path d={`M0 0V${h}L${w} ${h / 2}Z`} fill="currentColor" />
       </svg>
@@ -194,9 +194,8 @@ export const SideBar = memo(function SideBar({
       <div style={s.guard} />
       {/* The cog has no block: the drawing of it dims (index.css), and no grey is laid over its touch. */}
       <div data-cog-key>
-        {/* One corner round, not `piece`'s four: a tap outside a round corner misses, the screen's own too. */}
         <Touchable aria-label="Settings" onClick={() => onPress('settings')}
-          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: `0 0 0 ${r}` }}>
+          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: 0 }}>
           {null}
         </Touchable>
       </div>
@@ -223,7 +222,7 @@ function Area({ label, box, within, corners, disabled, onClick }: {
   onClick: () => void
 }) {
   return (
-    <Touchable aria-label={label} onClick={onClick} disabled={disabled} pressStyle={s.pressed}
+    <Touchable aria-label={label} onClick={onClick} disabled={disabled}
       style={{ ...s.touch, ...boxAt(box, within), borderRadius: corners }}>
       {null}
     </Touchable>
@@ -255,17 +254,14 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'baseline',
   },
   mark: { position: 'relative', flexShrink: 0 },
-  cutOff: { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   title: {
     position: 'absolute', left: u(INSET), width: u(WIDE - 2 * INSET), ...lineAt(168, 38, 42),
-    display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4, overflow: 'hidden',
-    overflowWrap: 'anywhere',
+    ...lines(4), textWrap: 'wrap',
   },
   guard: { position: 'absolute', inset: `0 0 0 ${u(-EDGE)}` },  // as far as the black reaches
   // A drag is ours, not a scroll that the browser takes over.
   podcast: { position: 'absolute', ...boxAt(PODCAST), touchAction: 'none' },
   held: { '--press': 'transparent' } as React.CSSProperties,
-  touch: { position: 'absolute', background: 'transparent', opacity: 1 },
-  pressed: { background: 'var(--press)' },
+  touch: { position: 'absolute', background: 'transparent' },
   cog: { '--press': 'transparent' } as React.CSSProperties,
 }

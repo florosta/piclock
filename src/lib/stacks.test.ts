@@ -19,10 +19,6 @@ test('digitsAt: hours and minutes, a digit each', () => {
   assert.deepEqual([0, 754, 1439].map(digitsAt), [[0, 0, 0, 0], [1, 2, 3, 4], [2, 3, 5, 9]])
 })
 
-test('open, the side bar takes 396 of the width', () => {
-  assert.deepEqual(WIDTHS, [1280, 884])
-})
-
 test('no line across the screen meets more than two digits', () => {
   for (const n of everyMinute) for (const w of DRAWN) {
     const boxes = boxesAt(n, w)
@@ -73,7 +69,6 @@ test('read across in rows, the digits are in order', () => {
 })
 
 test('a minute always looks the same, whatever was asked for before it', async () => {
-  assert.deepEqual(boxesAt(754, 1280), boxesAt(754, 1280))
   // A second copy of the module has nothing cached, and is asked from the end of the day back.
   const fresh: typeof import('./stacks.ts') = await import(`${'./stacks.ts'}?fresh`)
   assert.notEqual(fresh.stackAt, stackAt)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIRM_TIMEOUT_MS } from '../config/library'
+import { notASwipe } from './useSwipe'
 
 /** Which row of a list is swiped open (ui/SwipeRow), if any. `list` is what the rows are drawn from. */
 export function useOpenRow(list: unknown) {
@@ -44,6 +45,7 @@ export function useOpenRow(list: unknown) {
     if (openId === null) return
     const timer = setTimeout(() => setOpenId(null), CONFIRM_TIMEOUT_MS)
     function closeUnlessOnOpen(e: PointerEvent) {
+      notASwipe(e)  // it only puts the bin away
       const target = e.target as Element
       const on = target.closest?.('[data-swipe]')?.getAttribute('data-swipe')
       if (on === openId) pressedOpen.current = true

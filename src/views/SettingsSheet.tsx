@@ -33,20 +33,22 @@ export default function SettingsSheet({ settings, night, volume, onOpenDesktop, 
 
   return (
     <Sheet title={page ?? 'Settings'} onBack={page ? () => setPage(null) : undefined} onClose={onClose}>
-      <Scroller style={sheet.body}>
-        {page === null && (
-          <>
-            <VolumeSlider volume={volume} />
-            <BrightnessSlider settings={settings} night={night} />
-            <div style={sheet.pairs}>
-              {PAGES.map(name => <ActionLine key={name} name={name} onClick={() => setPage(name)} />)}
-            </div>
-          </>
-        )}
-        {page === 'Display' && <DisplayPage settings={settings} />}
-        {page === 'Podcasts' && <PodcastsPage settings={settings} />}
-        {page === 'Alarm' && <AlarmPage settings={settings} />}
-        {page === 'System' && <SystemPage settings={settings} onOpenDesktop={onOpenDesktop} />}
+      <Scroller style={sheet.list}>
+        <div style={sheet.rows}>
+          {page === null && (
+            <>
+              <VolumeSlider volume={volume} />
+              <BrightnessSlider settings={settings} night={night} />
+              <div style={sheet.pairs}>
+                {PAGES.map(name => <ActionLine key={name} name={name} onClick={() => setPage(name)} />)}
+              </div>
+            </>
+          )}
+          {page === 'Display' && <DisplayPage settings={settings} />}
+          {page === 'Podcasts' && <PodcastsPage settings={settings} />}
+          {page === 'Alarm' && <AlarmPage settings={settings} />}
+          {page === 'System' && <SystemPage settings={settings} onOpenDesktop={onOpenDesktop} />}
+        </div>
       </Scroller>
     </Sheet>
   )

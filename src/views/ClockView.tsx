@@ -9,6 +9,7 @@ import { useHoldDrag } from '../hooks/useHoldDrag'
 import { useNow } from '../hooks/useNow'
 import { useSideBar } from '../hooks/useSideBar'
 import { useStable } from '../hooks/useStable'
+import { useSwipe } from '../hooks/useSwipe'
 import type { PlayerState } from '../hooks/usePlayer'
 import { fillAt, minuteOf } from '../lib/fill'
 import { alarmText, controlsFill } from '../lib/sideBar'
@@ -58,7 +59,8 @@ export default function ClockView({
 }: Props) {
   const { currentEpisode, playing, elapsed, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
   const now = useNow()
-  const { open, tapNumbers } = useSideBar({ playing, panel: panel !== null, still, asleep })
+  const { open, tapNumbers, swipeNumbers } = useSideBar({ playing, panel: panel !== null, still, asleep })
+  const swipe = useSwipe(swipeNumbers)
   const duration = currentEpisode?.duration ?? 0
   const { place, handlers } = useHoldDrag({
     id: currentEpisode?.id ?? null, elapsed, duration, onDrop: to => seekTo(to / duration),
@@ -90,9 +92,11 @@ export default function ClockView({
       <div style={{ ...s.stage, ...(night ? s.night : {}) }}>
         <div className="slides" style={{ ...s.pushed, transform: `translateX(${panel ? u(-PUSH) : 0})` }}>
           {/* Under the face, which lets touches through: its press would grey the numbers. */}
-          <Touchable style={s.tapArea} onClick={tapNumbers} aria-label="Controls">
-            {null}
-          </Touchable>
+          <div style={s.tapArea} onPointerDown={swipe}>
+            <Touchable style={s.tapArea} onClick={tapNumbers} aria-label="Controls">
+              {null}
+            </Touchable>
+          </div>
           <Face now={now} still={still} open={open} inColour={sideBarColour}>
             <SideBarFace
               open={open}
@@ -181,7 +185,7 @@ const s: Record<string, React.CSSProperties> = {
     width: u(STAGE.width), height: u(STAGE.height),
   },
   pushed: { position: 'absolute', inset: 0, transition: SLIDING },
-  tapArea: { position: 'absolute', inset: 0 },
+  tapArea: { position: 'absolute', inset: 0, touchAction: 'pan-y' },
   face: { position: 'absolute', inset: 0, pointerEvents: 'none' },
   layer: { position: 'absolute', inset: 0, background: 'var(--ground)', color: 'var(--ink)' },
   night: { opacity: 'var(--o-night)' },
