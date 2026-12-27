@@ -40,14 +40,12 @@ const onSteps = (lines: Line[], step: number, where: string) => {
   for (const [a, b] of lines) assert.ok(a[0] === b[0] || a[1] === b[1], `${where}: ${a} to ${b}`)
 }
 
-// A flat hole is one row high, so off the rows the rising colour would cut it in half. An upright
-// one is four rows high and is crossed wherever it is, so it may be half a row off.
+// Off the rows, the rising colour would stop part of the way through a row of a hole.
 function checkEdges(d: number, box: Box) {
   const where = `${d} at ${box.w}x${box.h}`
   const { outline, holes } = shapes(slabPath(d, box))
   onSteps(outline.lines, STAGE.row, where)
-  const step = d === 8 || d === 9 ? STAGE.row : STAGE.row / 2
-  for (const hole of holes) onSteps(hole.lines, step, `${where}, a hole`)
+  for (const hole of holes) onSteps(hole.lines, STAGE.row, `${where}, a hole`)
 }
 
 function checkSides(d: number, box: Box) {
@@ -67,7 +65,7 @@ const asDrawn = Array.from({ length: 1440 }, (_, n) => n).flatMap(n =>
   [STAGE.width, STAGE.width - STAGE.bar].flatMap(width =>
     boxesAt(n, width).map((box, i) => [digitsAt(n)[i], box] as const)))
 
-test('across, an outline and a flat hole are on the rows, an upright hole at most half a row off; nothing slants', () => {
+test('across, every edge of an outline and of a hole is on the rows; nothing slants', () => {
   for (const [d, box] of [...atTestSizes, ...asDrawn]) checkEdges(d, box)
 })
 

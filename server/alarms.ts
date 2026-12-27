@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
-import { isDue } from '../src/lib/alarms.ts'
+import { isDue, isTime } from '../src/lib/alarms.ts'
 import type { Alarm } from '../src/types.ts'
 import { writeJson } from './jsonFile.ts'
 
@@ -37,7 +37,7 @@ export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
   const { time, days, enabled } = body as Record<string, unknown>
   const input: Partial<AlarmInput> = {}
   if (time !== undefined) {
-    if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
+    if (!isTime(time)) return null
     input.time = time
   }
   if (days !== undefined) {

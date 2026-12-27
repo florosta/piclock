@@ -127,3 +127,26 @@ test('flush sends at once, after one already under way, and never rejects', asyn
   await wait(SAVE_DELAY_MS)
   assert.equal(sent.length, 2)
 })
+
+// During a deploy the old server still serves the new page.
+test('from an older server, what is not allowed or not there is the default, and the version counts', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const shown: Settings[] = []
+  let answer: (saved: SavedSettings) => void
+  const sync = createSettingsSync({
+    initial: DEFAULT_SETTINGS, onChange: s => shown.push(s), send: () => new Promise(resolve => { answer = resolve }),
+  })
+  const older = (version: number, snoozeMinutes: number) => {
+    const { alarmVoice: _, ...settings } = { ...DEFAULT_SETTINGS, snoozeMinutes, nightFrom: 22, nightTo: 6 }
+    return { version, settings } as unknown as SavedSettings
+  }
+  sync.receive(older(3, 5))
+  assert.deepEqual(shown.at(-1), { ...DEFAULT_SETTINGS, snoozeMinutes: 5 })
+  sync.change({ snoozeMinutes: 6 }); await settled()
+  answer!(older(4, 6)); await settled()
+  assert.deepEqual(shown.at(-1), { ...DEFAULT_SETTINGS, snoozeMinutes: 6 })
+  sync.receive(older(9, 7))
+  sync.change({ snoozeMinutes: 8 }); t.mock.timers.tick(SAVE_DELAY_MS); await settled()
+  answer!(older(8, 8)); await settled()
+  assert.equal(shown.at(-1)!.snoozeMinutes, 7)  // the answer is older than what was heard
+})

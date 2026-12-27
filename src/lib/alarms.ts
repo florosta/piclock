@@ -1,8 +1,14 @@
 import { ALARM_GRACE_MS } from '../config/alarms.ts'
 import type { Alarm } from '../types.ts'
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** The days of the week from Monday, as Date numbers them. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A time of day as "HH:MM", in 24 hours. */
+export const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
@@ -62,4 +68,20 @@ export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
 /** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
 export function nextAlarmLabel({ alarm, at }: NextAlarm, now: Date): string {
   return at.getTime() - now.getTime() < DAY_MS ? alarm.time : `${DAY_NAMES[at.getDay()]} ${alarm.time}`
+}
+
+const USUAL_DAYS: Record<string, string> = {
+  '': 'Once', '12345': 'Weekdays', '60': 'Weekends', '1234560': 'Every day',
+}
+
+/** The days an alarm runs on, in words. */
+export function daysText(days: number[]): string {
+  const chosen = WEEK.filter(day => days.includes(day))
+  return USUAL_DAYS[chosen.join('')] ?? chosen.map(day => DAY_NAMES[day]).join(' ')
+}
+
+/** The next five that way, round the hour. */
+export function minuteStepped(minute: number, by: 1 | -1): number {
+  const five = by > 0 ? Math.floor(minute / 5) + 1 : Math.ceil(minute / 5) - 1
+  return (five * 5 + 60) % 60
 }

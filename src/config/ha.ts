@@ -110,6 +110,8 @@ const ICON_BY_CLASS: Record<string, IconName> = {
   occupancy: 'person',
   presence: 'person',
   moisture: 'droplet',
+  outlet: 'plug',
+  plug: 'plug',
 }
 
 /**
@@ -191,11 +193,6 @@ const WEATHER_ICON: Record<string, IconName> = {
   'hail': 'snow',
 }
 
-const WEATHER_LABEL: Record<string, string> = {
-  'partlycloudy': 'Partly cloudy', 'clear-night': 'Clear', 'snowy-rainy': 'Sleet',
-  'lightning-rainy': 'Thunder', 'pouring': 'Heavy rain', 'exceptional': 'Extreme',
-}
-
 /** One word of at most 7 letters: the side bar's column holds "Thunder -10°" and no more. */
 const SHORT_WEATHER: Record<string, string> = {
   'clear-night': 'Clear', 'cloudy': 'Cloudy', 'exceptional': 'Extreme', 'fog': 'Fog', 'hail': 'Hail',
@@ -208,14 +205,6 @@ const SENSOR_ICON: Record<string, IconName> = {
   temp: 'thermometer', humidity: 'droplet', rate_gbp: 'bolt', cost_gbp: 'coin',
 }
 
-/** Binary sensors read better as a word than as on/off. */
-const BINARY_WORDS: Record<string, [string, string]> = {
-  door: ['Open', 'Shut'], window: ['Open', 'Shut'], garage_door: ['Open', 'Shut'],
-  motion: ['Motion', 'Still'], occupancy: ['In', 'Out'], presence: ['Home', 'Away'],
-  moisture: ['Wet', 'Dry'], problem: ['Problem', 'OK'], smoke: ['Smoke', 'Clear'],
-  opening: ['Open', 'Shut'], battery: ['Low', 'OK'],
-}
-
 /** Derived from the entity's own type and format, so config/ha.ts stays one
  *  line per entity. Set `icon` on the entity to override. */
 export function iconFor(config: EntityConfig, state: string): IconName {
@@ -226,35 +215,6 @@ export function iconFor(config: EntityConfig, state: string): IconName {
     case 'scene':   return 'moon'
     case 'weather': return WEATHER_ICON[state] ?? 'unknown'
     case 'sensor':  return SENSOR_ICON[config.format ?? ''] ?? 'unknown'
-  }
-}
-
-/** The value a tile or the clock meta line shows for an entity. */
-export function valueFor(
-  config: EntityConfig,
-  state: string,
-  attrs: Record<string, unknown>,
-  deviceClass = '',
-): string {
-  if (config.type === 'weather') return WEATHER_LABEL[state] ?? state.replace(/-/g, ' ')
-  if (config.format === 'binary') {
-    const [on, off] = BINARY_WORDS[deviceClass] ?? ['On', 'Off']
-    return state === 'on' ? on : off
-  }
-  if (config.type === 'climate') {
-    const current = attrs.current_temperature
-    return current === undefined ? '—' : `${current}°`
-  }
-  const n = parseFloat(state)
-  if (isNaN(n) || state === 'unknown' || state === 'unavailable') return '—'
-  switch (config.format) {
-    case 'temp':     return `${n.toFixed(1)}°`
-    case 'humidity': return `${n.toFixed(0)}%`
-    case 'rate_gbp': return `${(n * 100).toFixed(1)}p`
-    case 'cost_gbp': return `£${n.toFixed(2)}`
-    // Anything else keeps HA's own unit, rounded to something readable at a
-    // glance rather than to the sensor's full precision.
-    default:         return `${n >= 100 ? Math.round(n) : Number(n.toFixed(1))}${config.unit ? ` ${config.unit}` : ''}`
   }
 }
 

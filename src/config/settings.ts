@@ -7,9 +7,9 @@ export interface Settings {
   /** On the volume slider's scale. */
   alarmVolume: number
   alarmVoice: boolean
-  /** Night, as hours of the day: from the first, up to the second. The same twice is no night. */
-  nightFrom: number
-  nightTo: number
+  /** Night, as "HH:MM": from the first, up to the second. The same twice is no night. */
+  nightFrom: string
+  nightTo: string
   speechLevelling: boolean
   /** The side bar in the minute's colours, not black and white. */
   sideBarColour: boolean
@@ -27,8 +27,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // 100 is where the Pi's output saturates, so the music stays under it.
   alarmVolume: 85,
   alarmVoice: true,
-  nightFrom: 21,
-  nightTo: 7,
+  nightFrom: '21:00',
+  nightTo: '07:00',
   speechLevelling: true,
   sideBarColour: false,
   dayBrightness: 15,
@@ -37,7 +37,6 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export interface Limit { min: number; max: number; step: number }
 
-const HOUR: Limit = { min: 0, max: 23, step: 1 }
 const LEVEL: Limit = { min: MIN_LEVEL, max: MAX_LEVEL, step: 1 }
 
 export const LIMITS = {
@@ -46,8 +45,6 @@ export const LIMITS = {
   // Never silent: turning an alarm off is what the Alarm sheet is for. The slider's scale is
   // steep: 60 is about 18 dB under the default, and 20 would be 75 dB under, too quiet to hear.
   alarmVolume: { min: 60, max: 100, step: 1 },
-  nightFrom: HOUR,
-  nightTo: HOUR,
   dayBrightness: LEVEL,
   nightBrightness: LEVEL,
 } satisfies Partial<Record<keyof Settings, Limit>>
