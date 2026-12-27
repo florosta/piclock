@@ -89,6 +89,7 @@ src/
                          manual drag + momentum for mouse pointers (see Touch)
     ListStatus.tsx     — a list's loading, error or empty line
     ClockTime.tsx      — the time in a clock face: the clock, the alarm, the picker's tiles
+                         The colon is dim (--o-colon); on the clock it pulses, day and night
     Cover.tsx          — a list row's cover art
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
