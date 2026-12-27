@@ -1,3 +1,5 @@
+import { LONG_DAY_NAMES } from './alarms.ts'
+
 // When the side bar is open: tapped, swiped or woken open until left alone, and always while playing
 // or beside a panel.
 
@@ -56,7 +58,7 @@ export function controlsFill({ playing, sleepTimer, elapsed, duration }: {
   elapsed: number
   duration: number
 }): { fill: number; paleTo: number } {
-  if (!(duration > 0)) return { fill: 0, paleTo: 1 }
+  if (!(duration > 0)) return { fill: 0, paleTo: playing ? 1 : 0 }
   const share = (seconds: number) => Math.max(0, Math.min(1, seconds / duration))
   const fill = share(elapsed)
   if (!playing) return { fill, paleTo: fill }
@@ -68,13 +70,11 @@ export function placeText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
 /** The alarm key, from nextAlarmLabel's "07:30" or "Tue 07:30": what it shows, and what it is called. */
 export function alarmText(next: string | null): { time: string; day: string | null; label: string } {
   // En dashes, as they are as wide as digits.
   if (next === null) return { time: '––:––', day: null, label: 'Alarms, none set' }
   const [time, day = null] = next.split(' ').reverse()
-  const on = day ? `on ${DAYS.find(name => name.startsWith(day))} ` : ''
+  const on = day ? `on ${LONG_DAY_NAMES.find(name => name.startsWith(day))} ` : ''
   return { time, day, label: `Alarms, next ${on}at ${time}` }
 }

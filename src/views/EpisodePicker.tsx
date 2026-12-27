@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from 'react'
+import { STAGE } from '../config/clock'
 import type { EpisodesState } from '../hooks/useEpisodes'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { useStable } from '../hooks/useStable'
@@ -164,7 +165,7 @@ const EpisodeList = memo(function EpisodeList({
             <span style={s.goneTitle}>{h.title}</span>
             <span>{formatDate(h.listenedAt)}</span>
             {h.outcome === 'played'
-              ? <span role="img" aria-label="Played"><Icon name="check" style={{ fontSize: u(30) }} /></span>
+              ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} /></span>
               : <span>{Math.round(h.fraction * 100)}%</span>}
           </div>
         ))}
@@ -174,14 +175,14 @@ const EpisodeList = memo(function EpisodeList({
 })
 
 const s: Record<string, React.CSSProperties> = {
-  episode: { ...sheet.row, gap: u(36), padding: `0 ${u(36)}` },
+  episode: { ...sheet.row, gap: u(36), padding: `0 ${u(STAGE.inset)}` },
   what: { flex: 1, minWidth: 0 },
   date: { display: 'block', fontSize: u(24), lineHeight: u(26), color: 'var(--quiet)' },
   length: { fontSize: u(28), whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   gone: {
     ...sheet.row, flex: 'none',
     display: 'flex', alignItems: 'center', gap: u(36),
-    padding: `0 ${u(36)}`,
+    padding: `0 ${u(STAGE.inset)}`,
     fontSize: u(24), color: 'var(--quiet)',
   },
   goneTitle: { ...sheet.title, flex: 1, minWidth: 0 },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
 import type { SavedSettings, Settings } from '../config/settings'
+import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import { readSaved } from '../lib/settings'
 import { createSettingsSync } from '../lib/settingsSync'
@@ -21,10 +22,7 @@ function writeCopy(settings: Settings) {
 }
 
 async function send(change: Partial<Settings>): Promise<SavedSettings> {
-  const res = await fetch('/api/settings', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(change),
+  const res = await sendJson('PATCH', '/api/settings', change, {
     keepalive: true,  // may still arrive if the page closes meanwhile
     signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS),
   })
@@ -71,12 +69,9 @@ export function useSettings(): SettingsState {
 
   async function openDesktop() {
     await sync.flush()
-    return fetch('/api/system/desktop', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      // The desktop has no night face, so it needs the daytime level to be readable.
-      body: JSON.stringify({ brightness: values.dayBrightness }),
-    }).then(r => r.ok, () => false)
+    // The desktop has no night face, so it needs the daytime level to be readable.
+    return sendJson('POST', '/api/system/desktop', { brightness: values.dayBrightness })
+      .then(r => r.ok, () => false)
   }
 
   return { values, change: sync.change, shutdown, openDesktop }

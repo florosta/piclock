@@ -13,8 +13,8 @@ import { piece } from './styles'
  *  2. A press that travels turns into a scroll, not a tap. Dragging a finger
  *     across a list to scroll it must never fire the row it started on, so any
  *     movement past DRAG_SLOP cancels the activation.
- *  3. Optional press-and-hold repeat, for controls you want to run up (volume,
- *     seek, time steppers) without lifting your finger between steps.
+ *  3. Optional press-and-hold repeat, for the minus and plus keys: a number runs
+ *     on without lifting your finger between steps.
  */
 
 export const DRAG_SLOP = 12  // px of travel before a press is treated as a scroll
@@ -161,7 +161,6 @@ const on = {
   background: 'var(--ink)',
   color: 'var(--ground)',
   '--quiet': 'var(--quiet-on)',
-  opacity: 1,
 } as React.CSSProperties
 
 const off: React.CSSProperties = {

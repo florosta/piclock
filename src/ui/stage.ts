@@ -8,6 +8,12 @@ export function toPx(units: number) {
   return units * Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height)
 }
 
+/** What fills the screen, with the stage in its middle; and the stage. */
+export const centred = { display: 'flex', alignItems: 'center', justifyContent: 'center' } as const
+export const stageBox = {
+  position: 'relative', flexShrink: 0, width: u(STAGE.width), height: u(STAGE.height),
+} as const
+
 /** How the side bar, the numbers and the panels slide, together. With the class `slides`. */
 export const SLIDING = `transform ${SLIDE_MS}ms cubic-bezier(0.215, 0.61, 0.355, 1)`
 

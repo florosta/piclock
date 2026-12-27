@@ -2,18 +2,16 @@ import { useEffect, useState } from 'react'
 import { DAY_IDLE_MS, NIGHT_IDLE_MS, WAKE_SHIELD_MS } from '../config/screen'
 import type { Settings } from '../config/settings'
 import { isNight, screenLevel } from '../lib/screen'
+import { sendJson } from '../lib/sendJson'
 import { useIdle } from './useIdle'
+import { useNowEvery } from './useNow'
 
 // The app also opens in any browser on the LAN. Only the clock itself may dim,
 // sleep or light the panel; a phone changes it through Settings alone.
 export const ON_PANEL = ['localhost', '127.0.0.1'].includes(location.hostname)
 
 function postLevel(value: number) {
-  fetch('/api/brightness', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value }),
-  }).catch(() => {})
+  sendJson('POST', '/api/brightness', { value }).catch(() => {})
 }
 
 export interface BacklightState {
@@ -25,15 +23,10 @@ export interface BacklightState {
 }
 
 export function useBacklight(ringing: boolean, settings: Settings): BacklightState {
-  const [now, setNow] = useState(() => new Date())
+  const now = useNowEvery(30_000)
   const night = isNight(now, settings.nightFrom, settings.nightTo)
   const [asleep, setAsleep] = useState(false)
   const [waking, setWaking] = useState(false)
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000)
-    return () => clearInterval(id)
-  }, [])
 
   useIdle(night ? NIGHT_IDLE_MS : DAY_IDLE_MS, () => { if (ON_PANEL) setAsleep(true) })
 

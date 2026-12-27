@@ -16,3 +16,13 @@ export function useNow(): Date {
   }, [])
   return now
 }
+
+/** The time as it was at most `ms` ago, for what need not be drawn each second. */
+export function useNowEvery(ms: number): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}

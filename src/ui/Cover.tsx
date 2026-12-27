@@ -1,4 +1,5 @@
 import { u } from './stage'
+import { ROW } from './styles'
 
 /**
  * A list row's cover art, flush with its left. Not draggable: a native image drag from a mouse-type
@@ -18,5 +19,5 @@ export default function Cover({ src }: { src: string }) {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  cover: { width: u(108), height: u(108), objectFit: 'cover', flexShrink: 0 },
+  cover: { width: u(ROW), height: u(ROW), objectFit: 'cover', flexShrink: 0 },
 }
