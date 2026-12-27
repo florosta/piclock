@@ -148,3 +148,19 @@ export function twoByTwo({ x, y, w, h }: Box): Box[] {
   const each = { w: (w - gap) / 2, h: Math.floor((h - gap) / 2 / row) * row }
   return [y, y + h - each.h].flatMap(top => [x, x + w - each.w].map(left => ({ x: left, y: top, ...each })))
 }
+
+/** The boxes part way through a glide, 0–1 of its time: fast at first, then slowing to land. */
+export function glideAt(from: Box[], to: Box[], share: number): Box[] {
+  if (share >= 1) return to
+  const way = 1 - (1 - Math.max(0, share)) ** 3
+  const between = (a: number, b: number) => a + (b - a) * way
+  return to.map((box, i) => ({
+    x: between(from[i].x, box.x), y: between(from[i].y, box.y),
+    w: between(from[i].w, box.w), h: between(from[i].h, box.h),
+  }))
+}
+
+/** Whether two sets of boxes are in the same places. */
+export function sameBoxes(a: Box[], b: Box[]): boolean {
+  return a.every((box, i) => box.x === b[i].x && box.y === b[i].y && box.w === b[i].w && box.h === b[i].h)
+}

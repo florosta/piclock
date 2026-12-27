@@ -99,6 +99,10 @@
 
   --tap: 7vw;  /* the least height of anything pressed: about 1cm on the Pi's screen */
 
+  /* One unit of the clock's stage (config/clock.ts), which is 1280 by 720: the most that
+     shows all of it, whatever the window's shape. */
+  --u: calc(min(100vw, 177.78vh) / 1280);
+
   /* Radii */
   --r-sm: 0.8vw;
   --r-md: 1.4vw;

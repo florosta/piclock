@@ -17,3 +17,11 @@ export function fillAt(at: Date, still: boolean): Fill {
   }
   return { below: pairAt(minute + 1), above: pairAt(minute), rows: at.getSeconds() }
 }
+
+// Timers count on another clock than the time of day, and can fire a hair before the second.
+const JUST_AFTER_MS = 5
+
+/** How long to wait for the moment just after the next second turns. */
+export function msToNextSecond(nowMs: number): number {
+  return 1000 - nowMs % 1000 + JUST_AFTER_MS
+}

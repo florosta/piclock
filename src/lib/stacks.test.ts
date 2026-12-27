@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { STAGE } from '../config/clock.ts'
-import { flatness, leastSize, type Box } from './slab.ts'
-import { STACK_COUNT, boxesAt, digitsAt, stackAt, twoByTwo } from './stacks.ts'
+import { GLIDE_MS, STAGE, SWAP_MS } from '../config/clock.ts'
+import { flatness, leastSize, slabPath, type Box } from './slab.ts'
+import { STACK_COUNT, boxesAt, digitsAt, glideAt, sameBoxes, stackAt, twoByTwo } from './stacks.ts'
 
 const WIDTHS = [STAGE.width, STAGE.width - STAGE.bar]
 const everyMinute = Array.from({ length: 1440 }, (_, n) => n)
@@ -88,4 +88,41 @@ test('twoByTwo: four equal boxes, two above two, on the rows and filling the are
     assert.equal(b.x - (a.x + a.w), STAGE.gap)
     assert.ok(c.y - (a.y + a.h) >= STAGE.gap)
   }
+})
+
+test('glideAt: starts where the boxes are, ends exactly where they are going, and slows as it lands', () => {
+  const from = boxesAt(754, STAGE.width), to = boxesAt(755, STAGE.width)
+  assert.deepEqual(glideAt(from, to, 0), from)
+  assert.equal(glideAt(from, to, 1), to)
+  const [a] = glideAt([{ x: 0, y: 0, w: 100, h: 200 }], [{ x: 100, y: 200, w: 200, h: 100 }], 0.5)
+  assert.deepEqual(a, { x: 87.5, y: 175, w: 187.5, h: 112.5 })
+})
+
+test('glideAt: a moment out of range is the nearest end', () => {
+  const from = boxesAt(754, STAGE.width), to = boxesAt(755, STAGE.width)
+  assert.deepEqual(glideAt(from, to, -0.1), from)
+  assert.equal(glideAt(from, to, 1.2), to)
+})
+
+test('the digits change when the boxes are about 0.35 of the way', () => {
+  const [{ x }] = glideAt([{ x: 0, y: 0, w: 1, h: 1 }], [{ x: 1, y: 0, w: 1, h: 1 }], SWAP_MS / GLIDE_MS)
+  assert.ok(Math.abs(x - 0.35) < 0.02, String(x))
+})
+
+test('every digit can be drawn all the way through every glide', () => {
+  for (const n of everyMinute) {
+    const next = (n + 1) % 1440
+    for (const along of [0.05, 0.13, 0.14, 0.4, 0.8])
+      glideAt(boxesAt(n, STAGE.width), boxesAt(next, STAGE.width), along).forEach((box, i) => {
+        for (const m of [n, next]) assert.doesNotMatch(slabPath(digitsAt(m)[i], box), /NaN|undefined|Infinity/)
+      })
+  }
+})
+
+test('sameBoxes: by their values', () => {
+  const boxes = boxesAt(754, STAGE.width)
+  assert.ok(sameBoxes(boxes, boxes.map(b => ({ ...b }))))
+  assert.ok(!sameBoxes(boxes, boxesAt(755, STAGE.width)))
+  for (const side of ['x', 'y', 'w', 'h'] as const)
+    assert.ok(!sameBoxes(boxes, boxes.map((b, i) => i === 3 ? { ...b, [side]: b[side] + 1 } : b)), side)
 })

@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ClockFace } from '../config/clockFaces'
+import { memo, useMemo, useRef, useState } from 'react'
+import { GLIDE_MS, STAGE, SWAP_MS } from '../config/clock'
+import type { Pair } from '../config/colours'
 import { iconFor, valueFor } from '../config/ha'
 import type { EntityConfig } from '../config/ha'
+import { useGlide, useLate } from '../hooks/useGlide'
 import type { HAState } from '../hooks/useHA'
+import { useNow } from '../hooks/useNow'
 import type { PlayerState } from '../hooks/usePlayer'
-import ClockTime from '../ui/ClockTime'
+import { fillAt } from '../lib/fill'
+import { boxesAt, digitsAt } from '../lib/stacks'
 import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
+import SlabTime from '../ui/SlabTime'
 import Touchable from '../ui/Touchable'
 
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
@@ -17,13 +22,15 @@ export interface ClockEntity {
   state: HAState | null
 }
 
-interface Props {
-  player: PlayerState
-  face: ClockFace
-  /** Whether the colon swells and fades. */
-  colonPulse: boolean
+interface Props extends ControlsProps {
   /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
   night: boolean
+  /** Asleep at night: nothing fills, and there is only the time. */
+  still: boolean
+}
+
+interface ControlsProps {
+  player: PlayerState
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
   nextAlarm: string | null
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
@@ -36,16 +43,54 @@ interface Props {
   onShowSettings: () => void
 }
 
-export default function ClockView({
-  player, face, colonPulse, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
-}: Props) {
-  const [now, setNow] = useState(new Date())
-  useEffect(() => {
-    // 1s interval: negligible cost, ensures the display is never more than 1s stale
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
+export default function ClockView({ night, still, ...controls }: Props) {
+  const [showControls, setShowControls] = useState(false)
 
+  return (
+    <div style={s.root}>
+      <div style={{ ...s.stage, ...(night ? s.night : {}) }}>
+        {/* Under the face, which lets touches through: its press would shrink the numbers. */}
+        <Touchable style={s.tapArea} onClick={() => setShowControls(shown => !shown)} aria-label="Controls">
+          {null}
+        </Touchable>
+        <Face still={still} />
+        {showControls && !still && <Controls {...controls} />}
+      </div>
+    </div>
+  )
+}
+
+/** The time over the whole stage, the next minute's colours rising up it. */
+const Face = memo(function Face({ still }: { still: boolean }) {
+  const now = useNow()
+  const minute = now.getHours() * 60 + now.getMinutes()
+  const boxes = useGlide(useMemo(() => boxesAt(minute, STAGE.width), [minute]), GLIDE_MS)
+  const digitsMinute = useLate(minute, SWAP_MS)
+  const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
+  const { above, below, rows } = fillAt(now, still)
+  const time = <SlabTime digits={digits} boxes={boxes} />
+
+  return (
+    <div style={s.face}>
+      {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
+      <Layer pair={above}>{time}</Layer>
+      {rows > 0 && <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{time}</Layer>}
+    </div>
+  )
+})
+
+/** The stage in one pair of colours, from a line down. */
+function Layer({ pair, from = 0, children }: { pair: Pair; from?: number; children: React.ReactNode }) {
+  const colours = { '--ink': pair.ink, '--ground': pair.ground } as React.CSSProperties
+  const clip = from > 0 ? { clipPath: `inset(calc(var(--u) * ${from}) 0 0 0)` } : {}
+  return <div style={{ ...s.layer, ...colours, ...clip }}>{children}</div>
+}
+
+/** Everything but the time, over the foot of the stage. The side bar will take its place. */
+function Controls({
+  player, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
+}: ControlsProps) {
+  const now = useNow()
   const { currentEpisode, playing, progress, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
 
   const scrubbing = useRef(false)
@@ -94,10 +139,7 @@ export default function ClockView({
   const barTransition = (property: string) => scrubRatio !== null ? 'none' : `${property} 1s linear`
 
   return (
-    <div style={{ ...s.root, ...(night ? s.night : {}) }}>
-
-      {/* Conditions and date along the top edge: read the room first, then the
-          time, which is the thing your eye lands on anyway. */}
+    <div style={s.controls}>
       <div style={s.above}>
         {clockEntities.map(({ config, state }) => (
           <span key={config.id} style={s.aboveItem}>
@@ -111,10 +153,6 @@ export default function ClockView({
         <Touchable style={s.settingsBtn} onClick={onShowSettings} aria-label="Settings">
           <Icon name="settings" />
         </Touchable>
-      </div>
-
-      <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse={colonPulse} style={s.time} />
       </div>
 
       <div style={s.strip}>
@@ -162,7 +200,7 @@ export default function ClockView({
 
       {/* Full bleed on the very bottom edge, with no track behind it: at rest
           there is nothing to see, and playing draws a bar across the foot of
-          the screen. While the sleep timer runs, the stretch it will still play
+          the stage. While the sleep timer runs, the stretch it will still play
           is drawn dimmer, ending where it will stop. The paddingTop extends the hit area without changing the
           visual strip height. */}
       <div
@@ -225,14 +263,24 @@ const KEY_HEIGHT = '11vw'
 // How far above the progress bar a touch still scrubs it.
 const BAR_REACH = '1.7vw'
 
-// Out to both sides, but for --s-1. The height is what is left between the weather and the
-// keys: it limits only the narrowest times, such as 11:11.
-const CLOCK_INK = { width: 98.4, height: 32 }
-
 const s: Record<string, React.CSSProperties> = {
   root: {
     width: '100%', height: '100%',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  },
+  stage: {
+    position: 'relative', overflow: 'hidden', flexShrink: 0,
+    width: `calc(var(--u) * ${STAGE.width})`, height: `calc(var(--u) * ${STAGE.height})`,
+  },
+  // Past the stage's edges, so that shrunk by a press it still reaches them.
+  tapArea: { position: 'absolute', inset: '-5%' },
+  face: { position: 'absolute', inset: 0, pointerEvents: 'none' },
+  layer: { position: 'absolute', inset: 0, background: 'var(--ground)', color: 'var(--ink)' },
+  controls: {
+    position: 'absolute', inset: 'auto 0 0 0',
+    paddingTop: 'var(--s-1)',  // the cog is taller than its line
     display: 'flex', flexDirection: 'column',
+    background: 'var(--bg)',
   },
   night: { opacity: 'var(--o-night)' },
   settingsBtn: {
@@ -240,11 +288,6 @@ const s: Record<string, React.CSSProperties> = {
     width: '5vw', height: '5vw',
     fontSize: 'var(--t-sm)',
     opacity: 'var(--o-secondary)',
-  },
-  clock: {
-    flex: 1, minHeight: 0,
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center',
   },
   above: {
     position: 'relative',
@@ -259,9 +302,6 @@ const s: Record<string, React.CSSProperties> = {
   aboveItem: {
     display: 'flex', alignItems: 'center', gap: '0.7vw',
     fontVariantNumeric: 'tabular-nums',
-  },
-  time: {
-    textShadow: '0 0 60px var(--amber-glow)',
   },
   strip: {
     position: 'relative',

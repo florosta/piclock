@@ -25,7 +25,7 @@ export default function App() {
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
   const settings = useSettings()
-  const { colonPulse, speechLevelling, sleepTimerMinutes, snoozeMinutes } = settings.values
+  const { speechLevelling, sleepTimerMinutes, snoozeMinutes } = settings.values
   const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
   useEffect(() => {
     player.speech.setLevelling(speechLevelling)
@@ -65,9 +65,8 @@ export default function App() {
 
       <ClockView
         player={player}
-        face={settings.clockFace}
-        colonPulse={colonPulse}
         night={backlight.night}
+        still={backlight.night && backlight.asleep}
         nextAlarm={alarms.nextAlarm}
         clockEntities={CLOCK_ENTITIES.map(config => ({
           config,
