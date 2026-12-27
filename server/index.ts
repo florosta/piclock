@@ -467,7 +467,8 @@ console.log(
                                       'volume: no backend found — clients will fall back to player gain'
 )
 
-// wpctl linear amplitude range for the volume slider.
+// wpctl's range for the volume slider. wpctl cubes the number it is given to get the
+// amplitude, and sliderToWpctl squares the percent first, so low percents are very quiet.
 // MAX is where the Pi's output saturates; MIN is 0 (full silence at 0%).
 const WPCTL_MIN = 0
 const WPCTL_MAX = 0.25

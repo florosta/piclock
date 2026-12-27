@@ -322,14 +322,14 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `DEFAULT_SETTINGS`. Every page hears of a change through SSE, whichever one made it
 - To add one: its type, default and any limit in `config/settings.ts`, its check in
   `lib/settings.ts`, its row in `SettingsPages`
-- The alarm reads them from memory as it rings, never from disk. Its volume cannot go below 20
+- The alarm reads them from memory as it rings, never from disk. Its volume cannot go below 60, as lower is too quiet to wake anyone
 - A setting is for what someone would change from bed. What was tuned by ear or eye stays in `config/`
 - The main volume is not one: it belongs to the Pi's sound system
 
 ## Night
 
-- From 21:00 to 07:00, unless Settings has other hours, the backlight sits at 1, the driver's lowest
-  lit step (0 is no light at all), and the clock face is drawn at `--o-night`: going
+- From 21:00 to 07:00, unless Settings has other hours, the backlight sits at 1 unless Settings has
+  another level (the driver's lowest lit step; 0 is no light at all), and the clock face is drawn at `--o-night`: going
   darker is a matter of blacker pixels
 - 30 s without a touch and `NightFace` lays `--night` over everything: the time still shows, at much
   lower contrast. It never goes black. By day, 2 min and the backlight dims
@@ -413,7 +413,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | PATCH | `/api/alarms/:id` | Update alarm |
 | DELETE | `/api/alarms/:id` | Delete alarm |
 | POST | `/api/alarm/dismiss` | Stop audio, clear firing state |
-| POST | `/api/alarm/snooze` | Stop audio, re-fire in `{minutes}` |
+| POST | `/api/alarm/snooze` | Stop audio, re-fire after the snooze in Settings, or in `{minutes}` if given |
 | PATCH | `/api/settings` | Change any settings; refused whole (400) if one is not allowed |
 | GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`); where things stand is sent on connecting |
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |

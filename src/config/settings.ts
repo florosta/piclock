@@ -46,8 +46,9 @@ const LEVEL: Limit = { min: MIN_LEVEL, max: MAX_LEVEL, step: 1 }
 export const LIMITS = {
   sleepTimerMinutes: { min: 5, max: 60, step: 5 },
   snoozeMinutes: { min: 1, max: 30, step: 1 },
-  // Never silent: turning an alarm off is what the Alarm sheet is for.
-  alarmVolume: { min: 20, max: 100, step: 1 },
+  // Never silent: turning an alarm off is what the Alarm sheet is for. The slider's scale is
+  // steep: 60 is about 18 dB under the default, and 20 would be 75 dB under, too quiet to hear.
+  alarmVolume: { min: 60, max: 100, step: 1 },
   nightFrom: HOUR,
   nightTo: HOUR,
   dayBrightness: LEVEL,

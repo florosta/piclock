@@ -1,6 +1,6 @@
 # Settings: five more, in levels, saved on the server
 
-Status: draft, waiting for Flo's approval.
+Status: approved and built, 2026-12-27.
 
 ## Why
 
@@ -22,7 +22,7 @@ numbers, idle times), for setup (`HA_SCENE`, room order), or for `SWEEP_DELETE`.
 |---|---|---|---|
 | `sleepTimerMinutes` | 15 | 5–60, in fives | next play |
 | `snoozeMinutes` | 9 | 1–30 | next snooze |
-| `alarmVolume` | 85 | 20–100 | next ring |
+| `alarmVolume` | 85 | 60–100 | next ring |
 | `alarmVoice` | on | on, off | next ring |
 | `nightFrom`, `nightTo` | 21, 7 | whole hours, 0–23 | at once |
 | `accentColor` | amber | a `#rrggbb` colour | at once |
@@ -31,7 +31,8 @@ numbers, idle times), for setup (`HA_SCENE`, room order), or for `SWEEP_DELETE`.
 | `speechLevelling` | on | on, off | at once |
 | `dayBrightness`, `nightBrightness` | 15, 1 | 1–31 | at once |
 
-- The alarm cannot be set below 20, so it can never be silenced from here. Turning an alarm off is
+- The alarm cannot be set below 60 (20 in the approved draft, which review found to be too quiet to
+  hear), so it can never be silenced from here. Turning an alarm off is
   what the Alarm sheet is for.
 - Alarm volume uses the main volume slider's scale. To hear a level, set the main volume to it.
 - Night hours may cross midnight or not. The same hour twice means no night.
