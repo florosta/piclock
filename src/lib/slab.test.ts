@@ -8,10 +8,12 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 const toRows = (v: number) => Math.round(v / STAGE.row) * STAGE.row
 const sizes = (d: number) => [leastSize(d), { w: 304, h: toRows(330) }, { w: 600, h: toRows(400) }]
 
+type Line = [[number, number], [number, number]]
+
 /** Every point of a path, and the straight lines between them, the closing ones included. */
 function trace(path: string) {
   const points: [number, number][] = []
-  const lines: [[number, number], [number, number]][] = []
+  const lines: Line[] = []
   let start: [number, number] = [0, 0]
   let at = start
   for (const [, command, args] of path.matchAll(/([MLAZ])([^MLAZ]*)/g)) {
@@ -25,13 +27,25 @@ function trace(path: string) {
   return { points, lines }
 }
 
-function checkEdges(d: number, box: Box) {
-  const where = `${d} at ${box.w}x${box.h}`
-  const { lines } = trace(slabPath(d, box))
+/** A digit's outline, and the holes inside it: the first shape of its path, and the rest. */
+function shapes(path: string) {
+  const [outline, ...holes] = path.match(/M[^Z]*Z/g)!.map(trace)
+  return { outline, holes }
+}
+
+const onSteps = (lines: Line[], step: number, where: string) => {
   const across = lines.filter(([a, b]) => a[1] === b[1])
   assert.ok(across.length >= 2, where)
-  for (const [[, y]] of across) assert.equal(y % STAGE.row, 0, `${where}: y ${y}`)
+  for (const [[, y]] of across) assert.equal(y % step, 0, `${where}: y ${y}`)
   for (const [a, b] of lines) assert.ok(a[0] === b[0] || a[1] === b[1], `${where}: ${a} to ${b}`)
+}
+
+// A hole is in the middle of something, so it may be half a row off.
+function checkEdges(d: number, box: Box) {
+  const where = `${d} at ${box.w}x${box.h}`
+  const { outline, holes } = shapes(slabPath(d, box))
+  onSteps(outline.lines, STAGE.row, where)
+  for (const hole of holes) onSteps(hole.lines, STAGE.row / 2, `${where}, a hole`)
 }
 
 function checkSides(d: number, box: Box) {
@@ -51,7 +65,7 @@ const asDrawn = Array.from({ length: 1440 }, (_, n) => n).flatMap(n =>
   [STAGE.width, STAGE.width - STAGE.bar].flatMap(width =>
     boxesAt(n, width).map((box, i) => [digitsAt(n)[i], box] as const)))
 
-test('every straight edge across is on a row, and nothing slants', () => {
+test('across, an outline is on the rows and a hole at most half a row off; nothing slants', () => {
   for (const [d, box] of [...atTestSizes, ...asDrawn]) checkEdges(d, box)
 })
 
@@ -59,9 +73,20 @@ test('a digit stays in its box and touches all four sides', () => {
   for (const [d, box] of [...atTestSizes, ...asDrawn]) checkSides(d, box)
 })
 
+test('a hole is one size in every box: upright in 0 and 6, flat in 8 and 9', () => {
+  const upright = '12x48', flat = '48x12'
+  const due = [[upright], [], [], [], [], [], [upright], [], [flat, flat], [flat]]
+  const span = (at: number[]) => Math.round(Math.max(...at) - Math.min(...at))
+  for (const [d, box] of [...atTestSizes, ...asDrawn]) {
+    const found = shapes(slabPath(d, box)).holes.map(({ points }) =>
+      `${span(points.map(p => p[0]))}x${span(points.map(p => p[1]))}`)
+    assert.deepEqual(found, due[d], `${d} at ${box.w}x${box.h}`)
+  }
+})
+
 test('the least a digit reads at', () => {
-  assert.deepEqual(DIGITS.map(d => leastSize(d).w), [120, 120, 120, 120, 144, 120, 120, 144, 120, 120])
-  assert.deepEqual(DIGITS.map(d => leastSize(d).h), [132, 180, 156, 168, 156, 156, 156, 156, 168, 156])
+  assert.deepEqual(DIGITS.map(d => leastSize(d).w), [120, 144, 120, 120, 168, 120, 120, 144, 120, 120])
+  assert.deepEqual(DIGITS.map(d => leastSize(d).h), [132, 204, 156, 192, 180, 156, 156, 156, 192, 156])
 })
 
 test('flatness: each digit has its own widest shape, and a 0 none', () => {

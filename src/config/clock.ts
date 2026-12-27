@@ -5,7 +5,7 @@ export const STAGE = {
   row: 12,   // one a second: every straight edge across a number is on one
   edge: 24,
   gap: 12,
-  bar: 390,  // the side bar's share of the width
+  bar: 396,  // the side bar's share of the width
 }
 
 export const GLIDE_MS = 380          // the numbers move to their new places

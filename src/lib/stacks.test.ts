@@ -17,6 +17,10 @@ test('digitsAt: hours and minutes, a digit each', () => {
   assert.deepEqual([0, 754, 1439].map(digitsAt), [[0, 0, 0, 0], [1, 2, 3, 4], [2, 3, 5, 9]])
 })
 
+test('open, the side bar takes 396 of the width', () => {
+  assert.deepEqual(WIDTHS, [1280, 884])
+})
+
 test('no line across the screen meets more than two digits', () => {
   for (const n of everyMinute) for (const w of WIDTHS) {
     const boxes = boxesAt(n, w)
@@ -73,7 +77,7 @@ test('a minute always looks the same, whatever was asked for before it', async (
   assert.notEqual(fresh.stackAt, stackAt)
   for (const n of everyMinute.toReversed()) {
     assert.equal(fresh.stackAt(n), stackAt(n), String(n))
-    assert.deepEqual(fresh.boxesAt(n, 890), boxesAt(n, 890), String(n))
+    assert.deepEqual(fresh.boxesAt(n, WIDTHS[1]), boxesAt(n, WIDTHS[1]), String(n))
   }
 })
 
