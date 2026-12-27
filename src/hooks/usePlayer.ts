@@ -82,6 +82,10 @@ export function usePlayer(
   // The listening session opened by play(), or null once settle() has run.
   // Holding the open() promise lets close() wait for a session still opening.
   const sessionRef = useRef<Promise<void> | null>(null)
+  // Whether anything was heard, or the place moved, since play() opened the session. If
+  // not, the place is only where it was to start from: sending it, or dating it now,
+  // could replace a later one from another device.
+  const heardOrMovedRef = useRef(false)
   // The close and save of the latest settle that did not finish, so unload() can
   // wait for one still in flight from an earlier stop before a delete goes out.
   const lastSettleRef = useRef<Promise<void>>(Promise.resolve())
@@ -126,6 +130,8 @@ export function usePlayer(
       // Out of the player before anything async starts: play() then finds nothing
       // selected and cannot restart the file the finish route is about to delete.
       clear()
+      // A moved place still waiting to be saved must not land after the finish.
+      placesRef.current.delete(ep.id)
       onFinishingRef.current(ep)
       session
         .then(() => tracker.close(duration, duration))
@@ -134,11 +140,14 @@ export function usePlayer(
         .then(() => onRemovedRef.current(ep))
       return Promise.resolve()
     }
-    const settled = Promise.all([
-      lastSettleRef.current,
-      session.then(() => tracker.close(position, duration)),
-      saveProgress(ep, position, duration),
-    ]).then(() => {})
+    const settled = Promise.all(heardOrMovedRef.current
+      ? [
+          lastSettleRef.current,
+          session.then(() => tracker.close(position, duration)),
+          saveProgress(ep, position, duration),
+        ]
+      : [lastSettleRef.current, session.then(() => tracker.close())],
+    ).then(() => {})
     lastSettleRef.current = settled
     return settled
   }, [tracker, clear, saveProgress])
@@ -187,6 +196,7 @@ export function usePlayer(
         startTimeRef.current = null
       }
     }
+    const onPlaying = () => { heardOrMovedRef.current = true }
     // The stream died: stop here, and have the next play load it again from this place.
     const onError = () => {
       const ep = currentEpisodeRef.current
@@ -204,11 +214,13 @@ export function usePlayer(
     const onEnded = () => { setPlaying(false); setSleepTimerEnds(null); settleCurrent() }
     el.addEventListener('timeupdate', onTimeUpdate)
     el.addEventListener('durationchange', onDurationChange)
+    el.addEventListener('playing', onPlaying)
     el.addEventListener('ended', onEnded)
     el.addEventListener('error', onError)
     return () => {
       el.removeEventListener('timeupdate', onTimeUpdate)
       el.removeEventListener('durationchange', onDurationChange)
+      el.removeEventListener('playing', onPlaying)
       el.removeEventListener('ended', onEnded)
       el.removeEventListener('error', onError)
     }
@@ -287,8 +299,11 @@ export function usePlayer(
     if (!sessionRef.current || el.paused) {
       const prev = sessionRef.current
       const { position, duration } = placeToSend(startTimeRef.current, el, ep.duration)
-      sessionRef.current = (prev ? prev.then(() => tracker.close(position, duration)) : Promise.resolve())
+      const heardOrMoved = heardOrMovedRef.current
+      const closePrev = () => heardOrMoved ? tracker.close(position, duration) : tracker.close()
+      sessionRef.current = (prev ? prev.then(closePrev) : Promise.resolve())
         .then(() => tracker.open(ep.podcast.itemId, ep.id))
+      heardOrMovedRef.current = false
     }
     // Before play(), inside the same gesture, so the audio context may start.
     // Never throws: playback goes ahead whatever happens to the chain.
@@ -329,7 +344,7 @@ export function usePlayer(
       showPlace(to, duration)
     }
     // Playing saves itself. Otherwise save soon, so that quick rewinds share one save.
-    if (sessionRef.current) return
+    if (sessionRef.current) { heardOrMovedRef.current = true; return }
     if (moveSaveRef.current !== null) clearTimeout(moveSaveRef.current)
     moveSaveRef.current = setTimeout(saveMoved, MOVE_SAVE_DELAY_MS)
   }, [saveMoved, showPlace])
