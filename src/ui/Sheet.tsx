@@ -59,7 +59,7 @@ export function HeadToggle({ label, on, onClick, children }: {
   children: React.ReactNode
 }) {
   return (
-    <Touchable aria-label={label} aria-pressed={on} onClick={onClick} style={s.key}>
+    <Touchable aria-label={label} aria-pressed={on} onClick={onClick} style={{ ...s.key, ...s.toggle }}>
       <span style={{ ...s.word, ...(on ? s.wordOn : {}) }}>{children}</span>
     </Touchable>
   )
@@ -88,6 +88,8 @@ const s: Record<string, React.CSSProperties> = {
   arrow: { fontSize: u(43.2), margin: `0 ${u(-18)} 0 ${u(-5.4)}` },
   close: { justifyContent: 'flex-end', paddingRight: u(STAGE.edge) },
   cross: { fontSize: u(41.2), marginRight: u(-2.6) },
+  // A gap on each side of its touch; the padding keeps the word 102 from the cross, middle to middle.
+  toggle: { margin: `0 ${u(STAGE.gap)}`, paddingLeft: u(24) },
   word: { height: u(36), lineHeight: u(36), padding: `0 ${u(16)}`, borderRadius: u(18), color: 'var(--quiet)' },
   wordOn: { background: 'var(--ink)', color: 'var(--ground)' },
 }

@@ -17,8 +17,9 @@ import Touchable, { DRAG_SLOP } from '../ui/Touchable'
 import PodcastList from './PodcastList'
 
 const BIN = 192
-// How far a row slides left to bare its bin: the bin, and a gap beside it.
+// How much shorter an open row is: by the bin, and a gap beside it.
 const REVEAL_WIDTH = u(BIN + STAGE.gap)
+const SNAP_MS = 160
 
 const NO_HISTORY: HistoryEntry[] = []
 
@@ -132,10 +133,14 @@ const EpisodeList = memo(function EpisodeList({
   // begins, by a listener added at mount and so always ahead of the one below that sets it. (A
   // setTimeout(0) from the press would clear it while the finger is still down, before the click.)
   const swallowClick = useRef(false)
+  // The press began on the open row: its click closes that row, even if it has closed itself since.
+  const pressedOpen = useRef(false)
   useEffect(() => {
-    function clear() { swallowClick.current = false }
-    // A key's click has no press behind it, and so a detail of 0.
-    function swallow(e: MouseEvent) { if (swallowClick.current && e.detail > 0) e.stopPropagation() }
+    function clear() { swallowClick.current = pressedOpen.current = false }
+    function swallow(e: MouseEvent) {
+      if (e.detail === 0) clear()  // a key's click: no press behind it
+      else if (swallowClick.current) e.stopPropagation()
+    }
     window.addEventListener('pointerdown', clear, true)
     window.addEventListener('click', swallow, true)
     return () => {
@@ -154,7 +159,8 @@ const EpisodeList = memo(function EpisodeList({
     function closeUnlessOnOpen(e: PointerEvent) {
       const target = e.target as Element
       const on = target.closest?.('[data-swipe]')?.getAttribute('data-swipe')
-      if (on !== openId) {
+      if (on === openId) pressedOpen.current = true
+      else {
         swallowClick.current = Boolean(target.closest?.('[data-panel]'))
         setOpenId(null)
       }
@@ -208,7 +214,7 @@ const EpisodeList = memo(function EpisodeList({
             >
               {/* A tap on an open row closes it. */}
               <Touchable
-                onClick={() => open ? setOpenId(null) : onSelect(ep)}
+                onClick={() => open || pressedOpen.current ? setOpenId(null) : onSelect(ep)}
                 active={current}
                 style={s.episode}
               >
@@ -238,7 +244,9 @@ const EpisodeList = memo(function EpisodeList({
 })
 
 /**
- * A row that slides left to show what sits behind it (here, a bin).
+ * A row that a swipe left makes shorter, to let something in from the right (here, a bin). What
+ * is on the row stays where it is: its frame slides left, and its contents as far right within it.
+ * So it is all transforms, and nothing wraps again.
  *
  * Tracked with pointer listeners on the window, like ui/Touchable, so it works
  * whether the panel reports touch or mouse pointers. A press stays a tap until it
@@ -264,9 +272,6 @@ function SwipeRow({ id, open, locked, onOpenChange, revealed, children }: {
   const [tracking, setTracking] = useState(false)
   // px from closed while the row follows the finger; null when it rests open or closed
   const [dragOffset, setDragOffset] = useState<number | null>(null)
-  // The closed row has slid all the way back over what it reveals. Until then the
-  // bin stays drawn, or a blank strip shows while the row slides home.
-  const [covered, setCovered] = useState(true)
   const changeOpen = useRef(onOpenChange)
   useEffect(() => { changeOpen.current = onOpenChange })
 
@@ -291,7 +296,6 @@ function SwipeRow({ id, open, locked, onOpenChange, revealed, children }: {
       if (g.axis === 'undecided') g.axis = swipeAxis(dx, e.clientY - g.y, DRAG_SLOP)
       if (g.axis !== 'horizontal') return
       g.offset = swipeOffset(g.start, dx, g.width)
-      setCovered(false)
       setDragOffset(g.offset)
     }
     function up(e: PointerEvent) {
@@ -313,50 +317,53 @@ function SwipeRow({ id, open, locked, onOpenChange, revealed, children }: {
     }
   }, [tracking])
 
-  const transform = dragOffset !== null ? `translateX(${dragOffset}px)`
-    : open ? `translateX(calc(-1 * ${REVEAL_WIDTH}))`
-    : 'none'
+  const offset = dragOffset !== null ? `${dragOffset}px` : open ? `calc(-1 * ${REVEAL_WIDTH})` : '0px'
+  const shown = open || dragOffset !== null
+  const snap = `transform ${SNAP_MS}ms ease-out`
+  const slide = (transform: string, transition = snap): React.CSSProperties => ({
+    transform, transition: dragOffset !== null ? 'none' : transition,
+  })
 
   return (
     <div data-swipe={id} style={s.swipe} onPointerDown={onPointerDown}>
       <div
         ref={reveal}
-        style={{ ...s.reveal, visibility: open || dragOffset !== null || !covered ? 'visible' : 'hidden' }}
+        className="slides"
+        style={{
+          ...s.reveal,
+          ...slide(`translateX(calc(100% + ${offset}))`, `${snap}, visibility 0s ${shown ? 0 : SNAP_MS}ms`),
+          // Hidden once it is out, so that neither a keyboard nor a screen reader finds it.
+          visibility: shown ? 'visible' : 'hidden',
+        }}
       >
         {revealed}
       </div>
-      <div
-        className="slides"
-        style={{
-          ...s.slide,
-          transform,
-          transition: dragOffset !== null ? 'none' : 'transform 160ms ease-out',
-        }}
-        onTransitionEnd={() => { if (!open) setCovered(true) }}
-      >
-        {children}
+      <div className="slides" style={{ ...s.frame, ...slide(`translateX(${offset})`) }}>
+        <div className="slides" style={{ ...s.content, ...slide(`translateX(calc(-1 * ${offset}))`) }}>
+          {children}
+        </div>
       </div>
     </div>
   )
 }
 
 const s: Record<string, React.CSSProperties> = {
-  // The row and what its slide reveals share one clipped box, round as they are, so that
-  // a row slid aside still has its corners on the left. Vertical
-  // drags stay with the list; only a sideways one is the row's.
+  // Clips the bin on its way in, and the frame's left end on its way out: round, so that the row
+  // keeps its corners there. Vertical drags stay with the list; only a sideways one is the row's.
   swipe: {
     position: 'relative', flexShrink: 0,
     overflow: 'hidden', borderRadius: u(CORNER),
     touchAction: 'pan-y',
   },
-  // Behind the row, at its right edge. The left padding is the gap that keeps
-  // the bin a piece of its own beside the slid row.
+  // The left padding is the gap that keeps the bin a piece of its own beside the row.
   reveal: {
     position: 'absolute', top: 0, right: 0, bottom: 0,
     width: REVEAL_WIDTH, paddingLeft: u(STAGE.gap),
     display: 'flex',
   },
-  slide: { position: 'relative', display: 'flex' },
+  // Its right end is the row's.
+  frame: { position: 'relative', overflow: 'hidden', borderRadius: u(CORNER) },
+  content: { display: 'flex' },
   bin: { flex: 1, fontSize: u(42) },
 
   episode: { ...sheet.row, gap: u(36), padding: `${u(18)} ${u(36)}` },
