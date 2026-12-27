@@ -1,6 +1,6 @@
 # The Slab clock: full screen, restacked every minute, filling with colour
 
-Status: approved by Flo, 27 December 2026.
+Status: approved by Flo, 27 December 2026, and built. This says what was built; `AGENTS.md` has where it lives in the code.
 
 ## Why
 
@@ -11,7 +11,7 @@ minute passes. Everything that is not the time moves out of the way until it is 
 **Goals:** the time fills the screen; a new arrangement and new colours each minute; the controls one
 tap away, and always there while a podcast plays; one look across the numbers, keys and panels.
 
-**Not goals:** changing how podcasts, alarms, the house panel or brightness work; new settings;
+**Not goals:** changing how podcasts, alarms, the house panel or brightness work;
 seconds shown as numbers; keeping the old clock as an option.
 
 **Would make it a failure:** the time misread half asleep; a bedroom lit up at night; an alarm harder
@@ -29,32 +29,32 @@ throwaway: a reference for look and behaviour, not code to move over as it is.
 - At night it fills only while in use, and the bar hides once the screen sleeps, even while a podcast plays.
 - One corner radius, shared by the numbers and the boxes.
 - A small cog at the side bar's top right; weather and date share the left.
+- The side bar and the panels are black and white, unless Settings has them in the clock's colours: two switches,
+  both off at first.
 - The new clock replaces the old: its faces, their fonts and the colour picker go.
 - Amber goes as the app's theme ("this is a new world"), but may be one of the clock's changing colours.
 - Many colours, chosen in OKLCH, each checked against white and black.
 - Black and white numbers take turns.
 
-Everything else below is a proposal.
-
 ## The clock
 
 ```
 ┌──────────────────────────────┐   ┌───────────────────┬──────────┐
-│  ▟██  ██████████████         │   │ ▟██ █████ │ 8° Sun 27      ⚙ │
-│   ██  ██        ████         │   │  ██ ██ ██ │ Show, title      │
-│   ██  ██████████████         │   │ ▄██ █████ │ ━━━━────────     │
-│ ▄▄██▄ ██        ████         │   │           │ [     ▶     ]    │
-│━━━━━━━━ colour rises ━━━━━━━━│   │ ██  ██ ██ │ [ ◀◀ ] [  ≡ ]    │
+│  ▟██  ██████████████         │   │ ▟██ █████ │ Fair 8° Sun 27 ⚙ │
+│   ██  ██        ████         │   │  ██ ██ ██ │ Show             │
+│   ██  ██████████████         │   │ ▄██ █████ │ Episode title    │
+│ ▄▄██▄ ██        ████         │   │           │ [███◀◀██▒▒▶ ]    │
+│━━━━━━━━ colour rises ━━━━━━━━│   │ ██  ██ ██ │                  │
 │  ██████   ██  ██             │   │ ██  █████ │ [07:30] [ ⌂ ]    │
 └──────────────────────────────┘   └───────────────────┴──────────┘
         untouched                        tapped, or playing
 ```
 
 **Grid.** The face is drawn in a 1280×720 space of 60 rows, 12 high: one row a second. Every straight
-horizontal edge of a number's outline sits on a row, so the colour lands on an edge. Only the small holes
-may be half a row off, as being in the middle matters more there.
+horizontal edge of a number sits on a row, its holes' too, so the colour lands on an edge. A hole is in the middle,
+or half a row from it.
 
-**Stacks.** Nine arrangements, as `STACKS` in the mockup. The rules they and the layout keep:
+**Stacks.** Nine arrangements, `STACKS` in `src/lib/stacks.ts`. The rules they and the layout keep:
 
 - no line across the screen meets more than two digits
 - read across in rows, the digits come in order. The one exception is the plain two by two whose
@@ -105,22 +105,22 @@ colours for each:
 
 ## The side bar
 
-- **Opens** on a tap anywhere on the numbers. They squash over to make room. It opens and closes in about 0.3 s.
-- **Closes** after 6 s without a touch, or on a tap on the numbers. While a podcast plays it does neither,
-  except asleep at night (above). When playing stops, for any reason, the 6 s start.
+- **Opens** on a tap or a swipe right on the numbers. They squash over to make room. It opens and closes in about 0.3 s.
+- **Closes** after 6 s without a touch, or on a tap or a swipe left on the numbers. While a podcast plays or a panel
+  is open it does neither, except asleep at night (above). When playing stops, for any reason, the 6 s start.
 - **Waking:** the touch that wakes the screen also opens the bar, day or night, but still presses no key.
   Pausing at night is then two taps, not three.
-- **Top line:** the weather as its icon, the temperature, the date, then the cog, which has no box behind it
-  but a full `--tap` area. If they do not all fit, the month goes first. The bar stays the mockup's width.
-- **What is playing:** the show, then the episode's title, each on one line and cut short if too long.
-  Nothing selected, nothing drawn, and the keys do not move.
-- **Progress bar:** drag to seek, with the sleep timer's stretch drawn dimmer, as now. Its touch area is
-  much taller than the bar.
-- **Keys:** play or pause across the full width; back 20 s and episodes; alarm and house. They do what
-  they do now, including hold to repeat on back 20 s, the sleep timer on play (its length from Settings), the next alarm's time
-  on its key, and the dim look of a key that cannot be pressed.
-- **Colour:** solid blocks in the numbers' colour with the icons cut out. The rising line passes through
-  them. A press must still show the moment a finger lands.
+- **Top line:** the weather in a word with the temperature in whole degrees, the date, then the cog, which has no
+  box behind it but a full touch area. While a panel is open, the time stands in for the weather.
+- **The podcast**, one block in two parts. The upper has the show and the episode's title, and opens the episodes.
+  The lower has back 20 s and play or pause, and is itself the progress: solid as far as it is played, paler as far as
+  the sleep timer will go, faint beyond.
+- **Moving in an episode:** hold the controls for 0.6 s, then drag. The block shows the place and the length. A hold
+  that does not move does nothing. Dragging to the end finishes the episode.
+- **Alarm and house** beneath, side by side. The alarm key shows the next time, with its day above it past 24 hours.
+  Play starts the sleep timer, its length from Settings, and pause cancels it.
+- **Colour:** in black and white, grey blocks on black, and the key of the open panel is lit. In colour, solid blocks
+  in the numbers' colour with the icons cut out, and the rising line passes through them. A press shows the moment a finger lands.
 
 ## The other screens
 
@@ -133,23 +133,20 @@ the background. It does not fill: nothing moves behind the keys. On the minute, 
 ┌─────────┬────────────────────┬─────────┐
 │         │   ▟██   ████       │         │
 │ Snooze  │    ██   ████       │ Dismiss │
-│  (9m)   │   ████  ▟██        │         │
+│  9 min  │   ████  ▟██        │         │
 │         │   ████   ██        │         │
 └─────────┴────────────────────┴─────────┘
 ```
 
-**Panels** (episodes, alarms, house, settings): still bottom sheets, over the clock. Each opens in the
-clock's colours at that minute, the rising pair, and keeps them until it is closed, so nothing changes
-while you read. The background is the pair's colour; rows, tiles and keys are a step away from it, made
-from the same two colours. Text keeps a contrast of at least 4.5:1 in every pair, so secondary text is
-marked by size more than by fading, and rows step a tenth of the way towards the text's colour (stepping
-away, as first written, left them invisible on the light colours). At night
-only the backlight dims them, as now.
+**Panels** (episodes, alarms, house, settings) slide in from the right, beside the side bar, which moves to the left edge
+as the numbers leave. They are black and white, or in the clock's own two colours with the line rising
+through them, as Settings says. Rows, tiles and keys are the ground stepped 14% towards the ink. Text keeps a
+contrast of at least 4.5:1 in every pair, so secondary text is marked by size more than by fading, at 93% of
+the ink. At night the backlight dims them, and in colour they are drawn fainter too, as the clock is. A swipe right goes back a level, or closes the panel.
 
-**The one radius** is for everything: numbers, keys, panels, rows, covers. On anything small it is capped at
-a quarter of the shorter side, or rows would turn into pills. The mockup has 48 of 1280 for now.
+**The one radius**, 48 of 1280, is for everything: numbers, keys, panels' pieces, rows, covers.
 
-**Settings** loses Colour, Clock face and Pulsing colon, all on its Display page. Everything else stays: night
+**Settings** loses Colour, Clock face and Pulsing colon, all on its Display page, and gains two switches there: Side bar in colour, Panels in colour. Everything else stays: night
 hours, sleep timer, snooze, alarm volume and voice, speech levelling, brightness, volume, Desktop, Power off.
 
 ## What goes
@@ -159,10 +156,10 @@ hours, sleep timer, snooze, alarm volume and voice, speech levelling, brightness
 - `accentColor`, `clockFace` and `colonPulse`, from `config/settings.ts` through to the Display page. A
   `settings.json` on the Pi that still has them loads as normal, and they are ignored
 - amber as the theme: `--amber`, `--amber-dim`, `--amber-faint` and the amber glows. In their place, tokens for the
-  two colours in use, set by the clock. Proposed names: `--ink` and `--ground`
+  two colours in use, `--ink` and `--ground`
 - the colon's styles, `--t-display`, `--t-jumbo`, `--o-colon`, and the three `--r-*` radii, for one
 
-`CLAUDE.md`, `README.md` and `docs/screens/` change to match.
+`AGENTS.md`, `README.md` and `docs/screens/` change to match.
 
 **Start from** `origin/main`, which has the settings work (`2026-12-27-settings-design.md`, merged as pull
 request 15). The branch `clock-reaches-sides` is older.
@@ -183,15 +180,13 @@ request 15). The branch `clock-reaches-sides` is older.
 4. **The panels** and the one radius. The amber tokens go once nothing uses them.
 5. **Settings and the clear-out.**
 
-The Slab numbers are being redrawn with one radius in a separate session. Step 1 can start with the
-present drawing; the radius's value is needed by step 2. (Flo chose the redraw on 27 December: one radius
-of 48, and cuts and holes that stay one size however big the number.)
+The Slab numbers were redrawn on the way: one radius of 48, and cuts and holes that stay one size however big the number.
 
 ## How we know it works
 
 - **Tests**, over all 1,440 minutes with the bar open and closed: every rule under Stacks; boxes on
   the grid, on the screen, not overlapping. Every colour's contrast,
-  on the background (7 or more) and on a row (4.5 or more). Also the fill at 0, 30 and 59 s, and still when
+  on the clock (7 or more) and as a panel's text (4.5 or more). Also the fill at 0, 30 and 59 s, and still when
   asleep at night.
 - **On the Pi:** the fill, the restack and the bar's slide look smooth; at night, asleep, it is no
   brighter in the room than today's clock; the time reads at a glance from the pillow.

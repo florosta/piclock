@@ -25,9 +25,11 @@ src/
                          compose, the HA entities read
     voice.ts           — what the alarm's voice mentions (when the day ends, how windy is
                          windy), and Alba's pace
-    clockFaces.ts      — the fonts the clock and the alarm can be drawn in, with each
-                         one's measured size and position; findClockFace (+ test)
-    screen.ts          — the backlight's range and idle levels, idle times, WAKE_SHIELD_MS
+    clock.ts           — the stage's sizes (STAGE), how long everything that moves takes, and the
+                         shades of the podcast's controls
+    colours.ts         — the 24 pairs of colours, in their order (COLOURS), and the six light ones
+    screen.ts          — the backlight's range and idle levels, idle times, WAKE_SHIELD_MS,
+                         NEW_CONTENT_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
                          LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
                          GAIN_SMOOTHING_S. MAKEUP_GAIN is a trim that
@@ -39,8 +41,24 @@ src/
                          list's rows (buildPodcastRows) (+ library.test.ts)
     place.ts           — pure: where an episode starts (the clock's own last place or the
                          list's, whichever is newer), and which place to send (+ test)
+    slab.ts            — pure: the ten numbers as SVG paths, the least size each reads at, and
+                         CORNER, the one radius (+ test)
+    stacks.ts          — pure: which arrangement a minute has, its boxes, and the glide between
+                         two (+ test)
+    colours.ts         — pure: a minute's pair, contrast, mix (+ test, which also reads the
+                         panels' shades out of index.css)
+    fill.ts            — pure: the two pairs on the face and where they meet (+ test)
+    sideBar.ts         — pure: when the bar is open, which panel is, and the bar's words (+ test)
+    press.ts           — pure: which presses come too soon, and which are no swipe (+ test)
+    holdDrag.ts        — pure: hold, then drag to move in an episode (+ test)
+    slider.ts          — pure: where a drag takes a slider (+ test)
+    tiles.ts           — pure: tiles in rows of up to three (+ test)
+    random.ts          — random numbers from a seed: the stacks and the alarm's composer
+    listen.ts          — adds listeners, and answers with what removes them
+    okJson.ts          — reads an answer or throws; accepted: whether a change was taken (+ test)
+    sendJson.ts        — a request with a JSON body
     alarms.ts          — pure schedule: next/last occurrence, isDue, the next alarm
-                         and its label ("Mon 07:30" past 24 h) (+ test)
+                         and its time, with a day past 24 h; days in words (+ test)
     screen.ts          — pure: isNight, screenLevel (+ test)
     settings.ts        — pure: parseSettings (a change, all or nothing), readSaved (a file,
                          dropping what is bad), stepped (+ test)
@@ -48,9 +66,8 @@ src/
     settingsSync.ts    — createSettingsSync: a page's view of the server's settings. A change
                          shows at once, is sent at once (a drag: its first step and its last), and
                          goes back if not saved (+ test)
-    fitInk.ts          — pure: the size at which a text's ink fills a box (+ test)
-    swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
-                         snap open (+ swipe.test.ts)
+    swipe.ts           — pure swipe decisions: axis, clamped offset, snap open, and
+                         which way a swipe went (+ swipe.test.ts)
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
     speechChain.ts     — createSpeechChain: high-pass → leveller → makeup gain →
                          limiter, with a bypass (setEnabled); contextOutcome (+ test)
@@ -70,21 +87,29 @@ src/
                          listening history from /api/history and every show
                          from /api/podcasts
     useAlarms.ts       — alarm CRUD (always read back from the server), SSE listener,
-                         firingAlarm state, the next alarm's label
+                         firingAlarm state, the next alarm. A change answers whether it was saved
+    useNow.ts          — the time, each second. One timer for all, so that the bar and a panel
+                         change colour in the same frame
+    useGlide.ts        — the numbers moving to their new boxes
+    useSideBar.ts      — when the bar is open
+    usePanel.ts        — which panel is open; its own key closes it
+    useSwipe.ts        — a swipe, on the numbers or in a panel
+    useHoldDrag.ts     — hold the podcast's controls, then drag
+    useOpenRow.ts      — the one row that is swiped open; closes it after 4 s, or a press elsewhere
+    useNewContentShield.ts — no press counts on what has only just come up (see Touch)
+    useStable.ts       — one function that always calls the latest
     useBacklight.ts    — the panel's state: night, asleep, and the shield that stops the waking
                          touch pressing anything. Sets the level from the settings. Full while an
                          alarm rings. Only the kiosk (localhost) dims or sleeps, never a browser
                          on the LAN
-    useFittedText.ts   — measures a time in a clock face, once its font has loaded, for
-                         fitInk
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
     useSettings.ts     — every setting but the volume, from the server (over SSE),
-                         and change(); accent colour, power off, openDesktop. localStorage has
+                         and change(); power off, openDesktop. localStorage has
                          a copy, for the first draw only
-    useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
-                         every 10 min because the clock face shows weather
+    useHA.ts           — the two entities at the top of the side bar (CLOCK_ENTITIES); polls
+                         every 10 min
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
                          fetched when the panel opens, and on refresh. toggle for
                          lights and plugs; activate runs a script or scene (only
@@ -93,67 +118,73 @@ src/
     Icon.tsx           — the only icon set: inline SVG, 24×24 grid, currentColor
                          solid silhouettes only, holes punched with fill-rule
                          evenodd. No strokes, no emoji
+    Mark.tsx           — the bigger symbols, cut like the numbers, in the stage's units: the side
+                         bar's and the alarm's
+    stage.ts           — u(): the stage's units as CSS; toPx for scripts; how things slide
+    SlabTime.tsx       — the time in Slab numbers: the clock and the alarm
     Touchable.tsx      — every pressable thing: press feedback on pointerdown,
                          drag past 12px cancels the tap, optional hold-to-repeat
+    PanelField.tsx     — what the panels lie on: slides in from the right, beside the side bar
     PanelColour.tsx    — the panels in the clock's colours, if Settings says so: a panel is drawn
                          once, white on black, and an SVG filter makes it the ink's mask. The
                          filter is in pixels: Chromium's box for it is as long as what scrolls
                          Dimmed at night as the clock is; black and white is not
-    Sheet.tsx          — the one bottom sheet + IconButton; optional back arrow
+    Sheet.tsx          — the one panel: its header and what is under it; optional back arrow
                          left of the title (onBack); closes itself after 1 min
                          untouched (useIdle)
-    Scroller.tsx       — scroll container; native panning for touch pointers,
+    Scroller.tsx       — a list that scrolls, and its rows; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
+    SwipeRow.tsx       — a row that a swipe left opens on its own bin
     ListStatus.tsx     — a list's loading, error or empty line
-    ClockTime.tsx      — the time in a clock face: the clock, the alarm, the picker's tiles
-                         The colon is dim (--o-colon); on the clock it pulses, day and night,
-                         unless turned off in Settings
     Cover.tsx          — a list row's cover art
-    Slider.tsx         — a labelled slider: volume, brightness, alarm volume
-    Stepper.tsx        — a value between − and + keys: alarm times, minutes, hours
-    styles.ts          — style fragments shared across sheets (header, label, status,
-                         list rows)
+    Slider.tsx         — a whole row that fills: volume, brightness, minutes. It moves from
+                         where it is, so a touch alone changes nothing
+    Switch.tsx         — a whole row that is on or off
+    TimePicker.tsx     — hours and minutes, each over its − and + keys: large for an alarm,
+                         small for the night hours. The one control for a number, with Slider
+    styles.ts          — style fragments shared across panels (piece, rows, lines, status)
   views/
-    ClockView.tsx      — primary UI, in tiers: conditions/date along the top edge,
-                         clock, one row of keys, then one small now-playing line
-                         (show and episode title; nothing at all when nothing is
-                         selected) just above the progress bar. The keys: back
-                         20s, play/pause (play arms the sleep timer, pause
-                         cancels it), episodes, alarm, house; play and house are
-                         wide, the rest square. While the sleep timer runs, the
-                         progress bar dimly shows the stretch still to play.
-                         Settings (which has the volume) and the progress bar
-                         stay quiet. Entities in the line above the clock are
-                         CLOCK_ENTITIES in config/ha.ts
+    ClockView.tsx      — the numbers over the whole screen, drawn twice, in the two pairs of colours,
+                         one copy cut off at the rising line; makes room for the side bar
+    SideBar.tsx        — weather, date and cog; the podcast's name, which opens the episodes, over
+                         its controls: back 20 s and play, filled as far as it is played, then
+                         as far as the sleep timer goes; the next alarm; the house. SideBarFace is
+                         the drawing, SideBar the clear keys over it. Play arms the sleep timer,
+                         pause cancels it
     EpisodePicker.tsx  — the picker: podcast list, then one show's episodes. Opens
                          on the selected episode's show (back arrow up to the
                          podcasts), or on the podcasts if nothing is selected.
-                         Episode level: unplayed episodes, new marks, "All" toggle
+                         Episode level: unplayed episodes, "All" toggle
                          in the title bar (that show's history), swipe a row
-                         left to reveal Delete (closes after 4s)
+                         left to reveal Delete. A tap on an episode plays it and closes the panel
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
     SettingsSheet.tsx  — first level: volume, brightness (day or night, whichever it is), and
                          a key for each page
-    SettingsPages.tsx  — the pages: Display (colour, night hours, clock face, pulsing colon),
+    SettingsPages.tsx  — the pages: Display (night hours, side bar in colour, panels in colour),
                          Podcasts (sleep timer, Speech levelling), Alarm (volume, voice,
                          snooze), System (Desktop, on the Pi's own screen only; power off)
-    AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
-    AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze); shows the time
-                         now, never the time it was set for
-    NightFace.tsx      — over everything but a ringing alarm while asleep: takes
+    AlarmManager.tsx   — the alarms, New alarm beneath them, and the form for one
+                         (recurring, or Once). Saving turns it on
+    AlarmFiring.tsx    — full-screen alarm overlay: Snooze left, Dismiss right; shows the time
+                         now, never the time it was set for. Darker colour behind; does not fill
+    NightFace.tsx      — over everything but a ringing alarm while asleep, and until the
+                         touch that wakes the screen has lifted: takes
                          the contrast of it all down at night, see-through by day
-    HADashboard.tsx    — bottom-sheet house panel; renders whatever /api/ha/house
-                         reports: a Scenes section first (every script and scene,
-                         wide tiles, SCENE_ORDER then alphabetical), then the
+    HADashboard.tsx    — the house panel; renders whatever /api/ha/house
+                         reports: every script and scene first
+                         (SCENE_ORDER, then alphabetical), then the
                          lights and plugs grouped by HA area. Nothing about the
                          house is written down in this repo bar those orderings
   types.ts             — canonical shared types: Episode, Alarm, history/session types
+  index.css            — the font, the tokens, and what the browser must not do on a touchscreen
   App.tsx              — thin orchestration; wires hooks to views, nothing else
 
 server/index.ts        — Express: ABS proxy, alarm routes, volume, SSE, backlight, HA proxy
 server/alarms.ts       — createAlarmClock: store, schedule, ring/snooze/dismiss, and
                          what survives a restart (+ alarms.test.ts)
+server/ha.ts           — askHA: the one way to ask Home Assistant
+server/errorText.ts    — what an error says, for the log
 server/alarm/          — the sound (each with a test beside it):
   compose.ts           — pure: the day → a plan (chords, tune, layers) → strikes in time
   synth.ts             — strikes → audio: bowls, room, small-speaker mix, WAV
@@ -188,31 +219,50 @@ deploy.sh              — build → rsync → npm ci on the Pi if package-lock.
 - **Function from form**: all logic in hooks, views are purely presentational — no `fetch()` in views
 - **Config-driven display**: entity choices live in `src/config/ha.ts`; `HADashboard` has zero hardcoded IDs
 - `Alarm` type canonical in `src/types.ts`; the server imports it and adds `armedAt`, `lastFired`
-- All sizing in `vw` — targets 1280×720 landscape touchscreen
+- **All sizing in the stage's units**, through `u()` in `ui/stage.ts`: 1280×720, scaled to show whole in
+  any window. No `vw` or `px` in a view
 - Inline `React.CSSProperties` styles — no CSS modules or Tailwind, no external UI libraries
-- **Every value comes from a token** in `src/index.css`: type (`--t-display`…`--t-xs`),
-  spacing (`--s-1`…`--s-5`), radii (`--r-*`), opacity (`--o-full`…`--o-disabled`).
-  No raw `vw` font sizes or one-off opacities in a view — add a token instead
-- **Spacing**: `--s-2` at the edges and between sections, `--s-1` between rows, tiles and keys, and
-  `--s-1` by `--s-2` inside a card. Anything pressed is at least `--tap` high
-- **Contrast**: text is never dimmer than `--o-secondary` (about 5:1 in the default amber), and never
+- **Every colour and opacity is a token** in `src/index.css`. `--ground` and `--ink` are the two colours in
+  use, and the shades are mixes of them: `--row` (a piece), `--row-key` (a key on one), `--quiet` (lesser
+  text), `--quiet-on` (the same on a lit piece). What is drawn in a pair sets its own two (`inPair`)
+- **Spacing**: `STAGE.edge` (24) at the edges, `STAGE.gap` (12) between pieces, `STAGE.inset` (36) inside one
+- **One radius**, `CORNER` (48), for the numbers and every piece. A panel's piece is `piece` in `ui/styles.ts`
+- **What can be pressed is a block; what only informs has none.** What is on or chosen is solid ink
+- **Contrast**: numbers 7:1 on their colour, text 4.5:1 in every pair; `colours.test.ts` checks both. Text is never
   dimmed twice, by itself and by its row. Night goes lower on purpose. `--o-disabled` is only for what cannot be pressed
-- Dark amber palette: `--amber: #e8c97a`, `--bg: #0a0a0a`
-- **No strokes anywhere.** There is no `--border` token: depth comes from stacked
-  fills (`--bg` → `--surface` → `--surface-raised`), and separation between rows or
-  tiles comes from the gap between them. Icons are solid silhouettes for the same
-  reason. If something needs to stand apart, raise it a step or space it
-- **Fonts come from npm** (Fontsource), and the build puts them in the app: none are in git, and
-  the kiosk never needs the network to draw its own clock. `--font` (Space Grotesk) is for
-  everything but the big time, which the clock and the firing alarm draw in the chosen face
-- **Clock faces** are in `config/clockFaces.ts`, their `@font-face` rules in `src/index.css`. Each
-  has a scale and a nudge measured from its glyphs over every time of day, so a face fits at its
-  widest and changing it moves nothing else. To add one, measure it the same way. Draw the
-  time only through `ui/ClockTime`. The clock itself goes further: `fill` sizes each time to reach
-  both sides, so 11:11 is drawn larger than 08:38
+- **No strokes anywhere.** Pieces are kept apart by the gap between them. Icons are solid silhouettes for
+  the same reason
+- **The font comes from npm** (Fontsource), and the build puts it in the app: it is not in git, and
+  the kiosk never needs the network to draw itself. `--font` (Space Grotesk) is for
+  everything but the big time, which is drawn as paths: only through `ui/SlabTime`
 - Anything pressable goes through `ui/Touchable` — never a bare `<button onClick>`,
   or it will behave like a cursor target rather than a touch target
-- Anything symbolic goes through `ui/Icon` — never a glyph or an emoji in a string
+- Anything symbolic goes through `ui/Icon` or `ui/Mark` — never a glyph or an emoji in a string
+
+## The clock
+
+- The face is 60 rows of 12, and one fills each second. So every straight edge across a number, its holes
+  too, is on a row (`slabPath`): the colour then never stops part of the way through a hole
+- A number is a block with small pieces cut out. The cuts stay one size however big the number is
+- **Stacks**: nine arrangements (`STACKS`), a different one each minute, the same each day for a given minute. No line
+  across the screen meets more than two digits, read in rows the digits come in order, and no digit is smaller or
+  flatter than it reads at. Only the tests, which try all 1,440 minutes, show that every minute still has a
+  stack: run them after changing a stack or a digit's limits
+- **Colours**: 24 pairs, chosen in OKLCH. Black and white numbers take turns, and each colour is far from
+  the last two, as they meet at the line. So the order matters. 24 and 6 divide the day, so the loops run
+  through midnight
+- The next minute's pair rises over this one's, and the next minute starts from it: nothing flashes back to empty
+- Asleep at night the face holds still: near-black numbers on a light colour, as then only the gaps give light
+
+## Side bar and panels
+
+- The bar opens on a tap or a swipe right on the numbers, and with the touch that wakes the screen. It closes 6 s after
+  the last touch, or on a tap or a swipe left. While a podcast plays, or beside a panel, it stays. Asleep at night it hides even then
+- A panel opens beside it: the numbers leave, and the time takes the weather's place in the bar
+- Both are black and white unless Settings has them in the clock's colours: two switches, off by default.
+  In colour, the line rises through them too
+- To move in an episode, hold the podcast's controls 0.6 s, then drag. A tap there is back or play, never a jump. Dragged to
+  the end, the episode is finished, and so deleted: a choice, with no guard
 
 ## Touch
 
@@ -225,17 +275,20 @@ and where each fix lives:
 | Cursor arrow parked over a button | `cursor: none` under `@media (pointer: coarse)` |
 | Nothing happens until release | press state on `pointerdown` (`ui/Touchable`) |
 | Scrolling a list fires the row you started on | 12px drag slop cancels the tap |
-| Flicking a list past its edge closes the sheet | backdrop tap needs down+up on the backdrop, under slop |
-| Page rubber-bands behind a sheet | `overscroll-behavior: none` / `contain` on `.scroll` |
-| Skipping back needs a press for every 20 s | hold-to-repeat (`repeat` prop on `Touchable`) |
-| `<input type="time">` opens a cursor-sized picker | −/+ steppers in `AlarmManager` |
-| Swiping a row sideways scrolls or selects it | `SwipeRow` in `EpisodePicker`: window listeners, sideways past 12px only, `touch-action: pan-y` |
+| Page rubber-bands behind a panel | `overscroll-behavior: none` / `contain` on `.scroll` |
+| Changing a time by an hour or more needs many presses | hold-to-repeat (`repeat` prop on `Touchable`) |
+| `<input type="time">` opens a cursor-sized picker | `ui/TimePicker` |
+| A second tap presses what the first brought up | `useNewContentShield`: for 400 ms (`NEW_CONTENT_MS`) only a panel's cross counts |
+| Swiping a row sideways scrolls or selects it | `ui/SwipeRow`: window listeners, sideways past 12px only, `touch-action: pan-y` |
 | Lists will not scroll when the panel is presented as a mouse | `ui/Scroller` drags the container itself for non-touch pointers |
+
+A swipe right goes back a level in a panel, or closes it. Whatever is itself dragged sideways must stop its press
+from reaching `useSwipe` (`stopPropagation`, as `ui/Slider` does), or mark it with `notASwipe`.
 
 If scrolling ever breaks again, first check what the panel reports:
 `document.addEventListener('pointerdown', e => console.log(e.pointerType))` in the
 kiosk. `mouse` means labwc/Chromium is not treating the DSI panel as a touchscreen
-— `Scroller` covers that case, but `--touch-events=enabled` on the Chromium command
+— `Scroller` covers that case, but adding `--touch-events=enabled` to the Chromium command
 line in `systemd/piclock-kiosk.service` is the underlying fix.
 
 ## Pi
@@ -244,7 +297,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   pass it to `npm run deploy -- <pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
 - **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi,
-  at scale 1.5, so the page is 853×480 CSS px. The scale is for the desktop: the clock is sized in `vw`.
+  at scale 1.5, so the page is 853×480 CSS px. The scale is for the desktop: the clock fits any size.
   1.6 leaves a row of pixels empty
 - **Touch**: `mouseEmulation="no"` in `~/.config/labwc/rc.xml`, so apps get real touches (scroll, pinch)
   and not a mouse's. `single_click=1` in `~/.config/libfm/libfm.conf`: a double tap does not open an icon
@@ -341,6 +394,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `lib/settings.ts`, its row in `SettingsPages`
 - The alarm reads them from memory as it rings, never from disk. Its volume cannot go below 60, as lower is too quiet to wake anyone
 - A setting is for what someone would change from bed. What was tuned by ear or eye stays in `config/`
+- A saved setting that no longer exists is ignored
 - The main volume is not one: it belongs to the Pi's sound system
 
 ## Night
@@ -350,7 +404,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   darker is a matter of blacker pixels
 - 30 s without a touch and `NightFace` lays `--night` over everything: the time still shows, at much
   lower contrast. It never goes black. By day, 2 min and the backlight dims
-- The touch that wakes the screen presses nothing
+- The touch that wakes the screen presses nothing, but opens the side bar
+- The same time twice in Settings is no night
 
 ## Desktop mode
 
@@ -370,7 +425,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - A stop at or beyond 97.5% (`PLAYED_THRESHOLD`) finishes the episode: the server marks
   it finished in ABS and hard-deletes its file. The picker lists only unplayed episodes
   that are still on the device
-- A delete removes the file, but ABS keeps the listening sessions; they feed "Show all"
+- A delete removes the file, but ABS keeps the listening sessions; they feed "All"
   (`GET /api/history`)
 - The picker is two levels: the podcasts (`GET /api/podcasts`, every show in the podcast
   libraries, so a show with nothing on the device still lists), then one show's episodes.
@@ -388,20 +443,20 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 
 - HA at `192.168.4.254:8123`
 - `GET /api/ha/states?ids=...` — fetches any entity IDs in parallel from HA
-- `POST /api/ha/service` — proxies `{domain, service, entity_id, data}` to HA services API
-- **The house panel is discovered, not configured.** `GET /api/ha/house` returns more than
-  the panel draws (sensors, covers, locks), grouped by HA area; `showInHousePanel` keeps
+- `POST /api/ha/service` — proxies `{domain, service, entity_id}` to HA services API
+- **The house panel is discovered, not configured.** `GET /api/ha/house` returns what the panel
+  draws, grouped by HA area; `showInHousePanel` keeps
   scenes, scripts, lights and plugs. Add a lamp in Home Assistant and it appears.
-  `configFor` in `src/config/ha.ts` turns a discovered entity into the same `EntityConfig`
-  the rest of the app uses; `AREA_ORDER` pins which rooms come first and `OVERRIDES`
+  `configFor` in `src/config/ha.ts` gives a discovered entity its label and icon;
+  `AREA_ORDER` pins which rooms come first and `OVERRIDES`
   relabels or hides a specific entity
 - **Scenes lead the panel.** Every `script.*` and `scene.*` (they have no area) gets a
-  tile in a Scenes section above the rooms, drawn with the moon. `SCENE_ORDER` pins
+  tile above the rooms. `SCENE_ORDER` pins
   which come first (`script.goodnight`, which turns the house lights off); the rest
   follow alphabetically. A tap calls `{domain}.turn_on`; nothing else ever runs one.
   `scene.alarm_wake_up` is hidden through `OVERRIDES`: the alarm fires it, not you
-- `CLOCK_ENTITIES` in `src/config/ha.ts` stays explicit — the two readings above the
-  clock are a deliberate choice, not whatever HA happens to return
+- `CLOCK_ENTITIES` in `src/config/ha.ts` stays explicit — the two readings at the
+  top of the side bar are a deliberate choice, not whatever HA happens to return
 - Areas come from HA's area registry, which the REST API does not expose. Rather than
   take a WebSocket dependency the server asks HA to tell it, via one POST to
   `/api/template` using `area_name(entity_id)`
@@ -421,7 +476,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | GET | `/api/podcasts` | Every show in the podcast libraries: `{itemId, title, coverUrl}` only; 502 on an ABS error |
 | PATCH | `/api/abs-progress/:itemId/:episodeId` | Save the position in ABS |
 | GET | `/api/stream/:itemId/:ino` | ABS audio stream proxy (range-aware) |
-| GET | `/api/brightness` | Read backlight value |
+| GET | `/api/brightness` | Backlight `{value, max, supported}` |
 | POST | `/api/brightness` | Set backlight value `{value: 0–31}` |
 | GET | `/api/volume` | System volume `{value: 0–100, supported}` |
 | POST | `/api/volume` | Set system volume `{value: 0–100}` |
@@ -433,9 +488,9 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | POST | `/api/alarm/snooze` | Stop audio, re-fire after the snooze in Settings, or in `{minutes}` if given |
 | PATCH | `/api/settings` | Change any settings; refused whole (400) if one is not allowed |
 | GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`, `snooze`); where things stand is sent on connecting |
-| GET | `/api/ha/states?ids=` | Fetch HA entity states |
-| GET | `/api/ha/house` | Every entity worth showing, grouped by HA area; 502 if HA is down |
-| POST | `/api/ha/service` | Call HA service |
+| GET | `/api/ha/states?ids=` | Fetch HA entity states; one that cannot be read is left out |
+| GET | `/api/ha/house` | What the house panel draws, grouped by HA area; 502 if HA is down |
+| POST | `/api/ha/service` | Call HA service; 502 if HA is down |
 | POST | `/api/system/desktop` | Leave the clock for the desktop, at `{brightness}`; 409 while an alarm rings |
 | POST | `/api/system/shutdown` | Power the Pi off (needs passwordless `sudo shutdown`) |
 
