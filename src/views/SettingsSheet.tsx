@@ -3,8 +3,10 @@ import type { ClockFace } from '../config/clockFaces'
 import { MAX_LEVEL, MIN_LEVEL } from '../config/screen'
 import { useCallback, useEffect, useRef } from 'react'
 import type { SettingsState } from '../hooks/useSettings'
+import type { VolumeState } from '../hooks/useVolume'
 import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
+import type { IconName } from '../ui/Icon'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import Touchable from '../ui/Touchable'
@@ -32,15 +34,17 @@ const COLOUR_ROWS = [
 
 interface Props {
   settings: SettingsState
+  volume: VolumeState
   /** Given only on the Pi's own screen. */
   onOpenDesktop?: () => void
   onClose: () => void
 }
 
-export default function SettingsSheet({ settings, onOpenDesktop, onClose }: Props) {
+export default function SettingsSheet({ settings, volume, onOpenDesktop, onClose }: Props) {
   return (
     <Sheet title="Settings" onClose={onClose}>
       <Scroller style={s.body}>
+        <VolumeSlider volume={volume} />
         <BrightnessSlider brightness={settings.brightness} setBrightness={settings.setBrightness} />
         <ColourPicker accent={settings.accentColor} setAccent={settings.setAccentColor} />
         <FacePicker current={settings.clockFace} setFace={settings.setClockFace} />
@@ -68,6 +72,35 @@ export default function SettingsSheet({ settings, onOpenDesktop, onClose }: Prop
         </Touchable>
       </Scroller>
     </Sheet>
+  )
+}
+
+function VolumeSlider({ volume }: { volume: VolumeState }) {
+  const muted = volume.value === 0
+  return (
+    <Slider
+      icon={muted ? 'volumeDown' : 'volumeUp'}
+      percent={volume.value}
+      ratio={volume.value / 100}
+      onRatio={ratio => volume.set(ratio * 100)}
+    >
+      {muted && <span style={s.colourLabel}>muted</span>}
+      {!volume.systemVolume && <span style={s.colourLabel}>app only</span>}
+    </Slider>
+  )
+}
+
+function BrightnessSlider({ brightness, setBrightness }: {
+  brightness: number
+  setBrightness: (v: number) => void
+}) {
+  return (
+    <Slider
+      icon="sun"
+      percent={Math.round((brightness / MAX_LEVEL) * 100)}
+      ratio={(brightness - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL)}
+      onRatio={ratio => setBrightness(Math.round(MIN_LEVEL + ratio * (MAX_LEVEL - MIN_LEVEL)))}
+    />
   )
 }
 
@@ -116,23 +149,23 @@ function FacePicker({ current, setFace }: { current: ClockFace; setFace: (face: 
   )
 }
 
-function BrightnessSlider({ brightness, setBrightness }: {
-  brightness: number
-  setBrightness: (v: number) => void
+/** `ratio` is how full the track is, 0 to 1; `onRatio` gets the same from a touch or drag. */
+function Slider({ icon, percent, ratio, onRatio, children }: {
+  icon: IconName
+  percent: number
+  ratio: number
+  onRatio: (ratio: number) => void
+  children?: React.ReactNode
 }) {
   const track = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
-
-  const pct = Math.round((brightness / MAX_LEVEL) * 100)
-  const fillPct = ((brightness - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL)) * 100
 
   const setFromX = useCallback((clientX: number) => {
     const node = track.current
     if (!node) return
     const r = node.getBoundingClientRect()
-    const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width))
-    setBrightness(Math.round(MIN_LEVEL + ratio * (MAX_LEVEL - MIN_LEVEL)))
-  }, [setBrightness])
+    onRatio(Math.max(0, Math.min(1, (clientX - r.left) / r.width)))
+  }, [onRatio])
 
   useEffect(() => {
     function move(e: PointerEvent) { if (dragging.current) setFromX(e.clientX) }
@@ -150,8 +183,9 @@ function BrightnessSlider({ brightness, setBrightness }: {
   return (
     <div style={s.sliderBlock}>
       <div style={s.sliderHead}>
-        <Icon name="sun" />
-        <span style={s.sliderValue}>{pct}%</span>
+        <Icon name={icon} />
+        <span style={s.sliderValue}>{percent}%</span>
+        {children}
       </div>
       <div
         ref={track}
@@ -159,7 +193,7 @@ function BrightnessSlider({ brightness, setBrightness }: {
         onPointerDown={e => { dragging.current = true; setFromX(e.clientX) }}
       >
         <div style={s.trackBase} />
-        <div style={{ ...s.trackFill, width: `${Math.max(0, fillPct)}%` }} />
+        <div style={{ ...s.trackFill, width: `${Math.max(0, ratio * 100)}%` }} />
       </div>
     </div>
   )

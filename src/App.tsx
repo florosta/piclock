@@ -16,7 +16,6 @@ import AlarmFiring from './views/AlarmFiring'
 import HADashboard from './views/HADashboard'
 import NightFace from './views/NightFace'
 import SettingsSheet from './views/SettingsSheet'
-import VolumeSheet from './views/VolumeSheet'
 
 export default function App() {
   const episodes = useEpisodes()
@@ -34,7 +33,6 @@ export default function App() {
   const [showPicker, setShowPicker] = useState(false)
   const [showAlarms, setShowAlarms] = useState(false)
   const [showHA, setShowHA] = useState(false)
-  const [showVolume, setShowVolume] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
 
   // When a list arrives and nothing is selected (first load, or the selected episode
@@ -60,7 +58,6 @@ export default function App() {
 
       <ClockView
         player={player}
-        volume={volume}
         face={settings.clockFace}
         night={backlight.night}
         nextAlarm={alarms.nextAlarm}
@@ -71,7 +68,6 @@ export default function App() {
         onShowPicker={() => { episodes.refresh(); setShowPicker(true) }}
         onShowAlarms={() => setShowAlarms(true)}
         onShowHA={() => { house.refresh(); setShowHA(true) }}
-        onShowVolume={() => setShowVolume(true)}
         onShowSettings={() => setShowSettings(true)}
       />
 
@@ -123,13 +119,10 @@ export default function App() {
         />
       )}
 
-      {showVolume && (
-        <VolumeSheet volume={volume} onClose={() => setShowVolume(false)} />
-      )}
-
       {showSettings && (
         <SettingsSheet
           settings={settings}
+          volume={volume}
           onOpenDesktop={ON_PANEL ? openDesktop : undefined}
           onClose={() => setShowSettings(false)}
         />

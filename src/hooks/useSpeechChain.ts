@@ -122,7 +122,7 @@ export function useSpeechChain(
 
   // The gain lands on the output gain once the element is wrapped, and on the
   // element itself until then (or if it never is). It glides, so a held
-  // stepper does not click, except on the first landing, which must not start
+  // slider does not click, except on the first landing, which must not start
   // from unity.
   const applyGain = useCallback((glide: boolean) => {
     const el = audioRef.current

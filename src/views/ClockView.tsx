@@ -4,7 +4,6 @@ import { iconFor, valueFor } from '../config/ha'
 import type { EntityConfig } from '../config/ha'
 import type { HAState } from '../hooks/useHA'
 import type { PlayerState } from '../hooks/usePlayer'
-import type { VolumeState } from '../hooks/useVolume'
 import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
@@ -24,7 +23,6 @@ export interface ClockEntity {
 
 interface Props {
   player: PlayerState
-  volume: VolumeState
   face: ClockFace
   /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
   night: boolean
@@ -35,12 +33,11 @@ interface Props {
   onShowPicker: () => void
   onShowAlarms: () => void
   onShowHA: () => void
-  onShowVolume: () => void
   onShowSettings: () => void
 }
 
 export default function ClockView({
-  player, volume, face, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowVolume, onShowSettings,
+  player, face, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -82,7 +79,7 @@ export default function ClockView({
 
   // Pressing play always arms a 15-min sleep timer — intentional bedtime UX.
   // One key plays and pauses, and always shows which it will do; the timer has
-  // its own readout in the now-playing block rather than hiding the key's mark.
+  // its own readout in the now-playing line rather than hiding the key's mark.
   const timerRunning = sleepTimer !== null
   function togglePlay() {
     if (playing) { stop(); cancelSleepTimer() }
@@ -92,43 +89,26 @@ export default function ClockView({
   return (
     <div style={{ ...s.root, ...(night ? s.night : {}) }}>
 
-      <div style={s.clock}>
-        {/* Conditions and date sit above the numerals: read the room first,
-            then the time, which is the thing your eye lands on anyway. */}
-        <div style={s.above}>
-          {clockEntities.map(({ config, state }) => (
-            <span key={config.id} style={s.aboveItem}>
-              <Icon name={iconFor(config, state?.state ?? 'unavailable')} />
-              {valueFor(config, state?.state ?? 'unavailable', state?.attributes ?? {})}
-            </span>
-          ))}
-          <span style={s.aboveItem}>
-            {DAYS[now.getDay()]} {now.getDate()} {MONTHS[now.getMonth()]}
+      {/* Conditions and date along the top edge: read the room first, then the
+          time, which is the thing your eye lands on anyway. */}
+      <div style={s.above}>
+        {clockEntities.map(({ config, state }) => (
+          <span key={config.id} style={s.aboveItem}>
+            <Icon name={iconFor(config, state?.state ?? 'unavailable')} />
+            {valueFor(config, state?.state ?? 'unavailable', state?.attributes ?? {})}
           </span>
-          <Touchable style={s.settingsBtn} onClick={onShowSettings} aria-label="Settings">
-            <Icon name="settings" />
-          </Touchable>
-        </div>
-
-        <ClockTime face={face} at={now} size="var(--t-display)" style={s.time} />
+        ))}
+        <span style={s.aboveItem}>
+          {DAYS[now.getDay()]} {now.getDate()} {MONTHS[now.getMonth()]}
+        </span>
+        <Touchable style={s.settingsBtn} onClick={onShowSettings} aria-label="Settings">
+          <Icon name="settings" />
+        </Touchable>
       </div>
 
-      {/* What is playing, read before the keys that act on it. Nothing selected,
-          nothing drawn: no blank gap where a title would be. */}
-      {currentEpisode && (
-        <div style={s.nowPlaying}>
-          <div style={s.showLine}>
-            <span style={s.show}>{currentEpisode.podcast.title}</span>
-            {timerRunning && (
-              <span style={s.sleep} aria-label={`Sleep timer ${fmtTimer(sleepTimer)}`}>
-                <Icon name="moon" />
-                {fmtTimer(sleepTimer)}
-              </span>
-            )}
-          </div>
-          <div style={s.episodeTitle}>{currentEpisode.title}</div>
-        </div>
-      )}
+      <div style={s.clock}>
+        <ClockTime face={face} at={now} size="var(--t-display)" style={s.time} />
+      </div>
 
       <div style={s.strip}>
         <div style={s.btnRow}>
@@ -142,20 +122,6 @@ export default function ClockView({
             active={playing}
             style={s.playKey}
           />
-
-          {/* One volume key rather than two: it carries the level, and opens
-              big minus and plus steppers you can hold to run it up or down. */}
-          <Key
-            icon="volumeUp"
-            label={`Volume ${volume.value}%`}
-            onClick={onShowVolume}
-            style={s.primaryKey}
-          >
-            <span style={s.stack}>
-              <Icon name={volume.value === 0 ? 'volumeDown' : 'volumeUp'} size="0.7em" />
-              <span style={s.stackText}>{volume.value}%</span>
-            </span>
-          </Key>
 
           <Key icon="list" label="Episodes" onClick={onShowPicker} />
           {/* The key is the indicator: lit when an alarm is set, and carrying
@@ -176,6 +142,21 @@ export default function ClockView({
           <Key icon="home" label="House" onClick={onShowHA} />
         </div>
       </div>
+
+      {/* What is playing, on one line just above its progress bar. Nothing
+          selected, nothing drawn. */}
+      {currentEpisode && (
+        <div style={s.nowPlaying}>
+          <span style={s.show}>{currentEpisode.podcast.title}</span>
+          <span style={s.episodeTitle}>{currentEpisode.title}</span>
+          {timerRunning && (
+            <span style={s.sleep} aria-label={`Sleep timer ${fmtTimer(sleepTimer)}`}>
+              <Icon name="moon" />
+              {fmtTimer(sleepTimer)}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Full bleed on the very bottom edge, with no track behind it: at rest
           there is nothing to see, and playing draws a bar across the foot of
@@ -248,11 +229,11 @@ const s: Record<string, React.CSSProperties> = {
     flex: 1, minHeight: 0,
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center',
-    gap: 'var(--s-2)',
   },
   above: {
     position: 'relative',
-    width: '100%',
+    flexShrink: 0,
+    paddingTop: 'var(--s-1)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-4)',
     fontSize: 'var(--t-md)',
     opacity: 'var(--o-primary)',
@@ -269,29 +250,22 @@ const s: Record<string, React.CSSProperties> = {
   strip: {
     position: 'relative',
     flexShrink: 0,
-    padding: 'var(--s-2) var(--s-4) var(--s-2)',
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-2)',
-  },
-  nowPlaying: {
-    flexShrink: 0,
-    padding: '0 var(--s-5)',
-    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--s-1)',
-    textAlign: 'center',
+    padding: 'var(--s-1) var(--s-4) var(--s-2)',
   },
   // Sized for the timer whether or not it is running, so starting it does not
   // nudge the clock.
-  showLine: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
-    lineHeight: 1, minHeight: 'var(--t-sm)',
-    maxWidth: '100%',
-    fontSize: 'var(--t-xs)',
-    letterSpacing: 'var(--track-wide)',
-    textTransform: 'uppercase',
+  nowPlaying: {
+    flexShrink: 0,
+    padding: '0 var(--s-5)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-2)',
+    minHeight: 'var(--t-sm)',
+    fontSize: 'var(--t-xs)', lineHeight: 1.2,
   },
-  // One line, always: a long show name ellipses rather than wrapping into the clock.
+  // A long show name gives way before it can crowd out the episode's.
   show: {
+    flexShrink: 0, maxWidth: '40%',
     opacity: 'var(--o-secondary)',
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
+    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   // Tier 2: a step up from the show's name beside it, in size and in light.
   sleep: {
@@ -303,11 +277,9 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   episodeTitle: {
-    fontSize: 'var(--t-md)',
+    minWidth: 0,
     opacity: 'var(--o-primary)',
-    lineHeight: 1.2,
-    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-    overflow: 'hidden', maxWidth: '100%',
+    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   progressBar: {
     flexShrink: 0,
@@ -323,7 +295,7 @@ const s: Record<string, React.CSSProperties> = {
     background: 'var(--amber-dim)',
   },
   // One height for the row rather than squares: the play key's larger share
-  // would otherwise make it taller too, and the now-playing block needs the room.
+  // would otherwise make it taller too, and the now-playing line needs the room.
   btnRow: { display: 'flex', gap: 'var(--s-2)', height: KEY_HEIGHT },
   key: {
     flex: 1,
@@ -337,7 +309,6 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: 'var(--t-xl)',
     opacity: 'var(--o-full)',
   },
-  primaryKey: { opacity: 'var(--o-full)' },
   stack: {
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', gap: '0.5vw',
