@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { sceneCall } from '../config/ha'
 import type { DiscoveredEntity } from '../config/ha'
 import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
@@ -27,7 +26,7 @@ export interface HouseState {
   refresh: () => void
   toggle: (entity: DiscoveredEntity) => void
   /** Run a script or scene. Only ever on a tap: nothing here runs one by itself.
-   *  Anything else is ignored, as is a repeat tap while the first is in flight or lit. */
+   *  A repeat tap while the first is in flight or lit is ignored. */
   activate: (entity: DiscoveredEntity) => void
   /** The script or scene HA just accepted, lit for SCENE_FEEDBACK_MS; null otherwise.
    *  A call that fails never lights. */
@@ -47,22 +46,9 @@ const SCENE_FEEDBACK_MS = 1500
  */
 const SCENE_SETTLE_MS = 1500
 
-/** Domains do not share one on/off service — a cover opens, a lock locks. */
-function serviceFor(domain: string, state: string): { domain: string; service: string } | null {
-  switch (domain) {
-    case 'cover': return { domain, service: state === 'open' ? 'close_cover' : 'open_cover' }
-    case 'lock':  return { domain, service: state === 'locked' ? 'unlock' : 'lock' }
-    case 'light': case 'switch': case 'fan': case 'input_boolean':
-      return { domain, service: state === 'on' ? 'turn_off' : 'turn_on' }
-    default: return null
-  }
-}
-
-/** What the entity's state becomes once the service call lands. */
-function optimisticState(domain: string, state: string): string {
-  if (domain === 'cover') return state === 'open' ? 'closed' : 'open'
-  if (domain === 'lock') return state === 'locked' ? 'unlocked' : 'locked'
-  return state === 'on' ? 'off' : 'on'
+/** True once HA has accepted it. */
+function callHA({ domain, entity_id }: DiscoveredEntity, service: string): Promise<boolean> {
+  return sendJson('POST', '/api/ha/service', { domain, service, entity_id }).then(r => r.ok, () => false)
 }
 
 export function useHouse(): HouseState {
@@ -88,21 +74,18 @@ export function useHouse(): HouseState {
   useEffect(() => { refresh() }, [refresh])
 
   const toggle = useCallback((entity: DiscoveredEntity) => {
-    const call = serviceFor(entity.domain, entity.state)
-    if (!call) return
     const show = (state: string) => setAreas(prev => prev.map(a => ({
       ...a,
       entities: a.entities.map(e => e.entity_id === entity.entity_id ? { ...e, state } : e),
     })))
-    show(optimisticState(entity.domain, entity.state))
-    sendJson('POST', '/api/ha/service', { ...call, entity_id: entity.entity_id })
-      .then(r => r.ok, () => false)
-      .then(ok => {
-        if (ok) return
-        // Back to what it was, then to what it is, if that can be had.
-        show(entity.state)
-        refresh()
-      })
+    const next = entity.state === 'on' ? 'off' : 'on'
+    show(next)
+    callHA(entity, `turn_${next}`).then(ok => {
+      if (ok) return
+      // Back to what it was, then to what it is, if that can be had.
+      show(entity.state)
+      refresh()
+    })
   }, [refresh])
 
   const [activated, setActivated] = useState<string | null>(null)
@@ -115,27 +98,23 @@ export function useHouse(): HouseState {
   }, [])
 
   const activate = useCallback((entity: DiscoveredEntity) => {
-    const call = sceneCall(entity)
     const id = entity.entity_id
-    if (!call || running.current === id) return
+    if (running.current === id) return
     running.current = id
     after(SCENE_SETTLE_MS, refresh)
     // Lit only once HA has accepted the call: a failed tap leaves the tile idle.
-    // useHouse has no error state to report it through, so idle is the signal.
-    sendJson('POST', '/api/ha/service', call)
-      .then(r => r.ok, () => false)
-      .then(ok => {
-        if (!ok) {
-          if (running.current === id) running.current = null
-          return
-        }
-        setActivated(id)
-        after(SCENE_FEEDBACK_MS, () => {
-          setActivated(current => (current === id ? null : current))
-          if (running.current === id) running.current = null
-          refresh()
-        })
+    callHA(entity, 'turn_on').then(ok => {
+      if (!ok) {
+        if (running.current === id) running.current = null
+        return
+      }
+      setActivated(id)
+      after(SCENE_FEEDBACK_MS, () => {
+        setActivated(current => (current === id ? null : current))
+        if (running.current === id) running.current = null
+        refresh()
       })
+    })
   }, [refresh, after])
 
   return { areas, loading, configured, failed, refresh, toggle, activate, activated }

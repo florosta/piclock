@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { HA_ENTITY_IDS } from '../config/ha'
+import { CLOCK_ENTITIES } from '../config/ha'
 
-export interface HAState {
+interface HAState {
   entity_id: string
   state: string
-  attributes: Record<string, unknown>
 }
 
 /** The clock face shows weather, so HA is polled rather than fetched only when
@@ -16,7 +15,7 @@ export function useHA() {
   const [states, setStates] = useState<HAState[]>([])
 
   const refresh = useCallback(() => {
-    fetch(`/api/ha/states?ids=${HA_ENTITY_IDS.join(',')}`)
+    fetch(`/api/ha/states?ids=${CLOCK_ENTITIES.map(e => e.id).join(',')}`)
       .then(r => r.json())
       .then((data: HAState[]) => setStates(data))
       .catch(() => {})

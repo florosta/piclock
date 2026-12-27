@@ -23,11 +23,9 @@ const SNAP_MS = 160
  * touch, Scroller's own drag for a mouse). Past the slop the row's Touchable has
  * already cancelled its tap, so a swipe never selects.
  */
-export default function SwipeRow({ id, open, locked, onOpenChange, revealed, children }: {
+export default function SwipeRow({ id, open, onOpenChange, revealed, children }: {
   id: string
   open: boolean
-  /** A delete is in flight: the row cannot be swiped open. */
-  locked?: boolean
   onOpenChange: (open: boolean) => void
   revealed: React.ReactNode
   children: React.ReactNode
@@ -76,7 +74,7 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
   function onPointerDown(e: React.PointerEvent) {
     pressedWhenPressable.current = pressable
     const width = reveal.current?.offsetWidth ?? 0
-    if (locked || !width) return
+    if (!width) return
     const start = open ? -width : 0
     gesture.current = {
       pointerId: e.pointerId, x: e.clientX, y: e.clientY,
@@ -150,9 +148,9 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
 }
 
 /** The key that deletes, which a swiped row reveals. */
-export function Bin({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
+export function Bin({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Touchable onClick={onClick} disabled={disabled} active style={s.bin} aria-label={label}>
+    <Touchable onClick={onClick} active style={s.bin} aria-label={label}>
       <Icon name="trash" />
     </Touchable>
   )

@@ -74,7 +74,6 @@ button {
 .scroll {
   overflow-y: auto;
   touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
@@ -94,4 +93,4 @@ body:has([data-cog-key] > .pressed) [data-cog] { opacity: var(--o-pressed); }
 }
 
 /* Never let a stray drag start a native text selection or image drag */
-img { -webkit-user-drag: none; user-drag: none; }
+img { -webkit-user-drag: none; }

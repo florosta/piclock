@@ -2,9 +2,8 @@ import { useMemo, useState } from 'react'
 import { BLACK_ROOM, GLIDE_MS, SLIDE_MS, STAGE, SWAP_MS } from '../config/clock'
 import type { Pair } from '../config/colours'
 import { shortValueFor } from '../config/ha'
-import type { EntityConfig } from '../config/ha'
+import type { ClockEntity } from '../config/ha'
 import { useGlide, useLate } from '../hooks/useGlide'
-import type { HAState } from '../hooks/useHA'
 import { useHoldDrag } from '../hooks/useHoldDrag'
 import { useNow } from '../hooks/useNow'
 import { useSideBar } from '../hooks/useSideBar'
@@ -26,11 +25,6 @@ const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 // How far a panel pushes the numbers and the side bar: it leaves only the bar, at the left.
 const PUSH = STAGE.width - STAGE.bar - STAGE.edge
 
-export interface ClockEntity {
-  config: EntityConfig
-  state: HAState | null
-}
-
 interface Props {
   /** After dark the whole face is drawn fainter. The panels are not: they are for reading. */
   night: boolean
@@ -47,7 +41,7 @@ interface Props {
   /** The side bar in the minute's colours; black and white if not. */
   sideBarColour: boolean
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
-  clockEntities: ClockEntity[]
+  clockEntities: { config: ClockEntity; state: string }[]
   /** Plays, and arms the sleep timer. */
   onPlay: () => void
   /** A panel's key: opens it, or closes it if it is open. */
@@ -81,7 +75,7 @@ export default function ClockView({
 
   const alarm = alarmText(nextAlarm)
   const weather = clockEntities
-    .map(({ config, state }) => shortValueFor(config, state?.state ?? ''))
+    .map(({ config, state }) => shortValueFor(config, state))
     .filter(Boolean).join(' ')
   const [h1, h2, m1, m2] = digitsAt(minuteOf(now))
   // A drag takes the place with it, and so where the timer stops. Otherwise in whole seconds: the

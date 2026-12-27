@@ -93,7 +93,7 @@ export default function App() {
           sideBarColour={sideBarColour}
           clockEntities={CLOCK_ENTITIES.map(config => ({
             config,
-            state: ha.states.find(s => s.entity_id === config.id) ?? null,
+            state: ha.states.find(s => s.entity_id === config.id)?.state ?? '',
           }))}
           onPlay={playToSleep}
           onPanel={panel.press}
@@ -111,7 +111,6 @@ export default function App() {
                 // session closes cannot re-select it. remove() releases it if the delete fails.
                 // Every delete then waits for any close and save still in flight (a stop or
                 // switch away from this episode a moment ago), so the delete cannot overtake them.
-                // Caught, so the picker's promise never rejects: it re-enables the row either way.
                 // remove() never rejects, so a throw here means the delete was never sent:
                 // the row comes back rather than staying hidden over a file still there.
                 try {

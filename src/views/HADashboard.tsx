@@ -1,5 +1,5 @@
 import { STAGE } from '../config/clock'
-import { configFor, iconFor, isScene, scenesIn, showInHousePanel, sortAreas, sortEntities } from '../config/ha'
+import { configFor, isScene, scenesIn, sortAreas } from '../config/ha'
 import type { HouseState } from '../hooks/useHouse'
 import { NO_ANSWER } from '../lib/okJson'
 import { tileRows } from '../lib/tiles'
@@ -23,14 +23,12 @@ export default function HADashboard({ house, onClose }: Props) {
   // ordering is written down in this repo, bar SCENE_ORDER and AREA_ORDER.
   // Scripts and scenes lead: Goodnight is why the panel gets opened at night.
   const scenes = scenesIn(areas)
-  const rooms = sortAreas(areas).map(({ area, entities }) => {
-    const things = entities.filter(entity => showInHousePanel(entity) && !isScene(entity))
-    return {
-      area,
-      things: sortEntities(things.map(configFor))
-        .map(config => ({ config, entity: things.find(entity => entity.entity_id === config.id)! })),
-    }
-  }).filter(({ things }) => things.length > 0)
+  const rooms = sortAreas(areas).map(({ area, entities }) => ({
+    area,
+    things: entities.filter(entity => !isScene(entity))
+      .map(entity => ({ entity, ...configFor(entity) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  })).filter(({ things }) => things.length > 0)
 
   return (
     <Sheet
@@ -60,16 +58,16 @@ export default function HADashboard({ house, onClose }: Props) {
               <h3 style={s.room}>{area}</h3>
               <Tiles
                 of={things}
-                draw={({ config, entity }) => (
+                draw={({ entity, label, icon }) => (
                   <Touchable
-                    key={config.id}
+                    key={entity.entity_id}
                     onClick={() => toggle(entity)}
                     active={entity.state === 'on'}
                     aria-pressed={entity.state === 'on'}
                     style={s.thing}
                   >
-                    <Icon name={iconFor(config)} size={u(34)} />
-                    <span style={lines(2)}>{config.label}</span>
+                    <Icon name={icon} size={u(34)} />
+                    <span style={lines(2)}>{label}</span>
                   </Touchable>
                 )}
               />

@@ -64,9 +64,8 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
   }, [])
 
   const set = useCallback((next: number) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(next)))
-    setValue(clamped)
-    pending.current = clamped
+    setValue(next)
+    pending.current = next
     if (timer.current === null) {
       // Send the first move immediately, then at most one write per WRITE_MS.
       flush()

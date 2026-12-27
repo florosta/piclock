@@ -2,9 +2,7 @@
  * The single icon set — solid marks only.
  *
  * Every icon is a filled silhouette in `currentColor` on one 24×24 grid. There
- * are no strokes anywhere: counters and cut-outs are real holes, punched with
- * `fill-rule: evenodd`, so an icon sits correctly on the page, on a raised
- * piece, or on a lit one without carrying a background of its own.
+ * are no strokes anywhere.
  *
  * Solid rather than outlined, as the numbers and blocks around them are. It also
  * survives the backlight at night, 1 of 31, where thin strokes go muddy.
@@ -16,14 +14,8 @@ export type IconName =
   | 'volumeDown' | 'volumeUp'
   | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
   | 'back'
-  | 'bulb' | 'plug' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
-  | 'door' | 'person'
-  | 'sun' | 'unknown'
-
-/** Icons whose holes need evenodd rather than nonzero winding. */
-const EVENODD = new Set<IconName>([
-  'coin', 'unknown', 'bulb', 'radiator', 'door',
-])
+  | 'bulb' | 'plug'
+  | 'sun'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   // ── volume: cone plus filled arc bands, computed as annulus sectors ────
@@ -50,23 +42,11 @@ const PATHS: Record<IconName, React.ReactNode> = {
   // ── entities ───────────────────────────────────────────────────────────
   bulb: <path d="M12 1.8a6.9 6.9 0 0 0-3.9 12.6v2.9h7.8v-2.9A6.9 6.9 0 0 0 12 1.8zM8.9 18.5h6.2v1.5H8.9zm.6 3h5v1.1h-5z" />,
   plug: <path d="M7 1.5h3V7h4V1.5h3V7h2.5v5.5A6 6 0 0 1 14 18.2V22.5h-4v-4.3a6 6 0 0 1-5.5-5.7V7H7z" />,
-  thermometer: <path d="M12 1.6a3 3 0 0 0-3 3v9.1a5.4 5.4 0 1 0 6 0V4.6a3 3 0 0 0-3-3z" />,
-  droplet: <path d="M12 2.4c3.7 4.4 6 7.3 6 10.2a6 6 0 1 1-12 0c0-2.9 2.3-5.8 6-10.2z" />,
-  // A radiator, not a flame, whose silhouette was a near-twin of the droplet.
-  radiator: <path d="M2.6 3.8h18.8v14.4H2.6zm3.1 2.9v8.6h1.9V6.7zm4.4 0v8.6h1.9V6.7zm4.4 0v8.6h1.9V6.7zM4.6 19.4h2.2v2.8H4.6zm12.6 0h2.2v2.8h-2.2z" />,
-  bolt: <path d="M14.2 1.8 4.6 14.2h5.6l-.6 8 9.8-12.8h-5.8z" />,
-  // Openings — door, window, garage. A frame with a handle punched out.
-  door: <path d="M4.4 1.8h15.2v20.4H4.4zm3 3v14.4h9.2V4.8zm7 6.2v2.4h-1.9v-2.4z" />,
-  // Presence — motion, occupancy, someone home.
-  person: <path d="M12 1.8a4.2 4.2 0 1 1 0 8.4 4.2 4.2 0 0 1 0-8.4zm0 10.2c4.4 0 8 2.6 8 5.8v4.2H4V17.8c0-3.2 3.6-5.8 8-5.8z" />,
-  coin: <path d="M1.8 5.2h20.4v13.6H1.8zm10.2 3.4a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" />,
-
   // ── other ──────────────────────────────────────────────────────────────
   sun: <>
     <circle cx="12" cy="12" r="5.2" />
     <path d="M10.6 1h2.8v3.4h-2.8zm0 18.6h2.8V23h-2.8zM1 10.6h3.4v2.8H1zm18.6 0H23v2.8h-3.4zM3.5 5.5l2-2 2.4 2.4-2 2zm12.6 12.6 2-2 2.4 2.4-2 2zM18.5 3.5l2 2-2.4 2.4-2-2zM5.9 16.1l2 2-2.4 2.4-2-2z" />
   </>,
-  unknown: <path d="M12 2.4a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2zm-.2 3.8a3.7 3.7 0 0 1 2 6.8c-.5.3-.7.6-.7 1v.8h-2.4v-1.2c0-1.1.5-1.8 1.5-2.4.7-.4 1-.8 1-1.4a1.4 1.4 0 0 0-2.8 0H8a3.7 3.7 0 0 1 3.8-3.6zM10.7 16.4h2.6V19h-2.6z" />,
 }
 
 interface Props {
@@ -86,11 +66,9 @@ export default function Icon({ name, size = '1em', style }: Props) {
       focusable="false"
       fill="currentColor"
       stroke="none"
-      fillRule={EVENODD.has(name) ? 'evenodd' : 'nonzero'}
-      clipRule={EVENODD.has(name) ? 'evenodd' : 'nonzero'}
       style={{ display: 'block', flexShrink: 0, ...style }}
     >
-      {PATHS[name] ?? PATHS.unknown}
+      {PATHS[name]}
     </svg>
   )
 }

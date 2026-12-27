@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CONDITIONS } from '../../server/voice/words.ts'
-import { CLOCK_ENTITIES, configFor, iconFor, isScene, sceneCall, scenesIn, shortValueFor, showInHousePanel } from './ha.ts'
+import { CLOCK_ENTITIES, configFor, isScene, scenesIn, shortValueFor, showInHousePanel } from './ha.ts'
 import type { DiscoveredEntity } from './ha.ts'
 
 function entity(entity_id: string, name = entity_id, extra: Partial<DiscoveredEntity> = {}): DiscoveredEntity {
   return {
     entity_id, domain: entity_id.split('.')[0], name, area: '',
-    device_class: '', unit: '', state: 'off', attributes: {},
+    device_class: '', state: 'off',
     ...extra,
   }
 }
@@ -41,7 +41,6 @@ test('scenesIn pins SCENE_ORDER first, then alphabetical by label', () => {
       entity('scene.movie_night', 'Movie Night'),
       entity('script.all_on', 'All On'),
       entity('script.goodnight', 'Goodnight'),
-      entity('scene.alarm_wake_up', 'Alarm Wake Up'),
     ] },
   ]
   assert.deepEqual(scenesIn(areas).map(e => e.entity_id), [
@@ -55,26 +54,16 @@ test('scenesIn finds scenes whatever area they report', () => {
 })
 
 test('what plugs in is drawn with a plug, a light with a bulb', () => {
-  const icon = (e: DiscoveredEntity) => iconFor(configFor(e))
+  const icon = (e: DiscoveredEntity) => configFor(e).icon
   assert.equal(icon(entity('switch.kettle', 'Kettle', { device_class: 'outlet' })), 'plug')
   assert.equal(icon(entity('switch.fan', 'Fan', { device_class: 'plug' })), 'plug')
   assert.equal(icon(entity('light.lamp', 'Lamp')), 'bulb')
 })
 
-test('a script is a scene, too', () => {
-  assert.equal(configFor(entity('script.goodnight', 'Goodnight')).type, 'scene')
-})
-
-test('sceneCall runs a script or scene with turn_on', () => {
-  assert.deepEqual(sceneCall(entity('script.goodnight')),
-    { domain: 'script', service: 'turn_on', entity_id: 'script.goodnight' })
-  assert.deepEqual(sceneCall(entity('scene.movie_night')),
-    { domain: 'scene', service: 'turn_on', entity_id: 'scene.movie_night' })
-})
-
-test('sceneCall refuses anything that is not a script or scene', () => {
-  assert.equal(sceneCall(entity('light.lamp')), null)
-  assert.equal(sceneCall(entity('switch.kettle')), null)
+test('a name loses what the panel already says: its area, and that a light is one', () => {
+  const label = (e: DiscoveredEntity) => configFor(e).label
+  assert.equal(label(entity('light.left', 'Bedroom Left Light', { area: 'Bedroom' })), 'Left')
+  assert.equal(label(entity('switch.lamp', 'Desk Lamp')), 'Desk Lamp')
 })
 
 const [weather, outside] = CLOCK_ENTITIES

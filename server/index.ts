@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
+import { showInHousePanel, type DiscoveredEntity } from '../src/config/ha.ts'
 import { ALARM_TICK_MS } from '../src/config/alarms.ts'
 import { MAX_LEVEL } from '../src/config/screen.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
@@ -211,23 +212,8 @@ function haHeaders() {
 interface HAState {
   entity_id: string
   state: string
-  attributes: Record<string, unknown>
+  attributes?: Record<string, unknown>
 }
-
-/** Domains a bedside panel can show or act on. Everything else is noise. */
-const KEEP_DOMAINS = new Set([
-  'light', 'switch', 'fan', 'cover', 'lock', 'input_boolean',
-  'climate', 'weather', 'media_player', 'sensor', 'binary_sensor',
-  // Run, not switched: Goodnight turns the house off from the bed.
-  'script', 'scene',
-])
-
-/** Sensor device classes worth a tile. */
-const KEEP_DEVICE_CLASSES = new Set([
-  'temperature', 'humidity', 'power', 'energy', 'battery', 'illuminance',
-  'pressure', 'carbon_dioxide', 'pm25', 'monetary', 'door', 'window',
-  'motion', 'occupancy', 'moisture', 'problem',
-])
 
 app.get('/api/ha/states', async (req, res) => {
   if (!HA_URL || !HA_TOKEN) return res.json([])
@@ -251,7 +237,7 @@ app.get('/api/ha/states', async (req, res) => {
  * dependency for one lookup, we ask HA to tell us itself — the template
  * endpoint has `area_name(entity_id)`, so one POST returns the whole mapping.
  *
- * The client decides how to draw each entity; this only decides what is worth
+ * The client decides how to draw each entity; showInHousePanel, what is worth
  * sending. An HA install has hundreds of entities — automations, update
  * checkers, diagnostics — and a bedside panel wants none of them.
  */
@@ -286,28 +272,18 @@ app.get('/api/ha/house', async (_req, res) => {
   }
 
   const entities = states
-    .filter(s => KEEP_DOMAINS.has(s.entity_id.split('.')[0]))
     .filter(s => s.state !== 'unavailable')
-    .filter(s => {
-      const domain = s.entity_id.split('.')[0]
-      if (domain !== 'sensor' && domain !== 'binary_sensor') return true
-      // Sensors are where the noise lives: keep the ones we can render as a
-      // number with a unit, or that carry a device_class we have a mark for.
-      const dc = String(s.attributes?.device_class ?? '')
-      return KEEP_DEVICE_CLASSES.has(dc) || (domain === 'sensor' && !!s.attributes?.unit_of_measurement)
-    })
-    .map(s => ({
+    .map((s): DiscoveredEntity => ({
       entity_id: s.entity_id,
       domain: s.entity_id.split('.')[0],
       name: meta.get(s.entity_id)?.name || String(s.attributes?.friendly_name ?? s.entity_id),
       area: meta.get(s.entity_id)?.area || '',
       device_class: String(s.attributes?.device_class ?? ''),
-      unit: String(s.attributes?.unit_of_measurement ?? ''),
       state: s.state,
-      attributes: s.attributes,
     }))
+    .filter(showInHousePanel)
 
-  const byArea = new Map<string, typeof entities>()
+  const byArea = new Map<string, DiscoveredEntity[]>()
   for (const e of entities) {
     const key = e.area || 'Unassigned'
     if (!byArea.has(key)) byArea.set(key, [])
@@ -322,11 +298,11 @@ app.get('/api/ha/house', async (_req, res) => {
 
 app.post('/api/ha/service', async (req, res) => {
   if (!HA_URL || !HA_TOKEN) return res.status(503).json({ error: 'HA not configured' })
-  const { domain, service, entity_id, data } = req.body
+  const { domain, service, entity_id } = req.body
   const r = await fetch(`${HA_URL}/api/services/${domain}/${service}`, {
     method: 'POST',
     headers: haHeaders(),
-    body: JSON.stringify({ entity_id, ...data }),
+    body: JSON.stringify({ entity_id }),
   }).catch(() => null)
   res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
@@ -375,7 +351,7 @@ app.post('/api/alarm/snooze', (req, res) => {
   const asked = req.body?.minutes
   const minutes = Number.isFinite(asked) && asked > 0 ? asked : settings.get().snoozeMinutes
   alarmClock.snooze(minutes)
-  res.json({ ok: true, snoozeMinutes: minutes })
+  res.json({ ok: true })
 })
 
 // ---------------------------------------------------------------------------
@@ -489,12 +465,12 @@ app.get('/api/volume', (_req, res) => {
       const match = out.match(/Volume:\s+([\d.]+)/)
       const raw = match ? parseFloat(match[1]) : WPCTL_MIN
       const ui = Math.round(Math.max(0, Math.min(100, Math.sqrt((raw - WPCTL_MIN) / (WPCTL_MAX - WPCTL_MIN)) * 100)))
-      return res.json({ value: ui, supported: true, control: 'wpctl' })
+      return res.json({ value: ui, supported: true })
     }
     const { card, control } = volumeBackend
     const out = execSync(`amixer -M -c ${card} get "${control}"`).toString()
     const match = out.match(/\[(\d+)%\]/)
-    return res.json({ value: match ? parseInt(match[1]) : 50, supported: true, control: `amixer:${control}` })
+    return res.json({ value: match ? parseInt(match[1]) : 50, supported: true })
   } catch {
     return res.json({ value: 50, supported: false })
   }
@@ -503,19 +479,19 @@ app.get('/api/volume', (_req, res) => {
 app.post('/api/volume', (req, res) => {
   const { value } = req.body as { value: number }
   const clamped = Math.round(Math.max(0, Math.min(100, value)))
-  if (volumeBackend.kind === 'unsupported') return res.json({ ok: false, value: clamped })
+  if (volumeBackend.kind === 'unsupported') return res.json({ ok: false })
   try {
     if (volumeBackend.kind === 'wpctl') {
       execSync(`wpctl set-volume -l ${WPCTL_MAX} @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(clamped)}`)
       execSync('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
-      return res.json({ ok: true, value: clamped })
+      return res.json({ ok: true })
     }
     const { card, control } = volumeBackend
     // -M: mapped (perceptual) scale; unmute so a muted control doesn't swallow the change
     execSync(`amixer -M -c ${card} set "${control}" ${clamped}% unmute`)
-    return res.json({ ok: true, value: clamped })
+    return res.json({ ok: true })
   } catch {
-    return res.json({ ok: false, value: clamped })
+    return res.json({ ok: false })
   }
 })
 

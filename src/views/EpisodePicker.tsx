@@ -3,7 +3,7 @@ import { STAGE } from '../config/clock'
 import type { EpisodesState } from '../hooks/useEpisodes'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { useStable } from '../hooks/useStable'
-import { buildPodcastRows, lengthText, withoutId } from '../lib/library'
+import { buildPodcastRows, lengthText } from '../lib/library'
 import type { Episode, HistoryEntry } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
@@ -26,7 +26,8 @@ interface Props {
   currentEpisode: Episode | null
   elapsed: number     // seconds, in currentEpisode
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>   // never rejects
+  /** Hides its row at once, and brings it back if it could not be deleted. */
+  onDelete: (episode: Episode) => void
   onClose: () => void
 }
 
@@ -107,36 +108,21 @@ const EpisodeList = memo(function EpisodeList({
   currentId: string | null
   currentLength: string | null
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>
+  onDelete: (episode: Episode) => void
 }) {
   const { openId, setOpen, onTap } = useOpenRow(list)
-  // Ids whose delete is in flight: their Delete is disabled and they cannot reopen.
-  const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
-
-  function deleteEpisode(ep: Episode) {
-    if (deleting.has(ep.id)) return
-    setOpen(ep.id, false)
-    setDeleting(prev => new Set(prev).add(ep.id))
-    const release = () => setDeleting(prev => withoutId(prev, ep.id))
-    onDelete(ep).then(release, release)
-  }
-
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
         {list.map((ep: Episode) => {
           const current = currentId === ep.id
-          const inFlight = deleting.has(ep.id)
           return (
             <SwipeRow
               key={ep.id}
               id={ep.id}
               open={openId === ep.id}
-              locked={inFlight}
               onOpenChange={isOpen => setOpen(ep.id, isOpen)}
-              revealed={
-                <Bin label={`Delete ${ep.title}`} disabled={inFlight} onClick={() => deleteEpisode(ep)} />
-              }
+              revealed={<Bin label={`Delete ${ep.title}`} onClick={() => onDelete(ep)} />}
             >
               <Touchable
                 onClick={() => onTap(ep.id, () => onSelect(ep))}
