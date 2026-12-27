@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
 import { CORNER } from '../lib/slab'
 import { snapsOpen, swipeAxis, swipeOffset, type SwipeAxis } from '../lib/swipe'
@@ -38,12 +38,43 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
     start: number; offset: number; width: number; axis: SwipeAxis
   } | null>(null)
   const [tracking, setTracking] = useState(false)
-  // px from closed while the row follows the finger; null when it rests open or closed
+  // px from closed, once the row follows the finger
   const [dragOffset, setDragOffset] = useState<number | null>(null)
+  const dragged = tracking ? dragOffset : null
+  // A row that opens or closes during a press (by itself, after a while) lets go of the finger:
+  // drifting on, it would open the row again.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setTracking(false)
+  }
+
+  // Open, and done sliding. Only then can what is revealed be pressed: a delete is for good, so it
+  // must not land under a finger already on its way down.
+  const atRest = open && dragged === null
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!atRest) return
+    const timer = setTimeout(() => setSettled(true), SNAP_MS)
+    return () => {
+      clearTimeout(timer)
+      setSettled(false)
+    }
+  }, [atRest])
+  const pressable = atRest && settled
+  const pressedWhenPressable = useRef(false)
+
+  /** The press must have begun, as well as ended, on something that could be pressed. */
+  function onRevealedClick(e: React.MouseEvent) {
+    const fromKeyboard = e.detail === 0
+    if (!pressable || !(fromKeyboard || pressedWhenPressable.current)) e.stopPropagation()
+  }
+
   const changeOpen = useRef(onOpenChange)
   useEffect(() => { changeOpen.current = onOpenChange })
 
   function onPointerDown(e: React.PointerEvent) {
+    pressedWhenPressable.current = pressable
     const width = reveal.current?.offsetWidth ?? 0
     if (locked || !width) return
     const start = open ? -width : 0
@@ -51,10 +82,12 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
       pointerId: e.pointerId, x: e.clientX, y: e.clientY,
       start, offset: start, width, axis: 'undecided',
     }
+    setDragOffset(null)
     setTracking(true)
   }
 
-  useEffect(() => {
+  // In the layout phase, so that a row that has let go hears no more of the finger.
+  useLayoutEffect(() => {
     if (!tracking) return
 
     function move(e: PointerEvent) {
@@ -71,7 +104,6 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
       if (!g || e.pointerId !== g.pointerId) return
       gesture.current = null
       setTracking(false)
-      setDragOffset(null)
       if (g.axis === 'horizontal') changeOpen.current(snapsOpen(g.offset, g.width))
     }
 
@@ -85,11 +117,11 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
     }
   }, [tracking])
 
-  const offset = dragOffset !== null ? `${dragOffset}px` : open ? `calc(-1 * ${REVEAL_WIDTH})` : '0px'
-  const shown = open || dragOffset !== null
+  const offset = dragged !== null ? `${dragged}px` : open ? `calc(-1 * ${REVEAL_WIDTH})` : '0px'
+  const shown = open || dragged !== null
   const snap = `transform ${SNAP_MS}ms ease-out`
   const slide = (transform: string, transition = snap): React.CSSProperties => ({
-    transform, transition: dragOffset !== null ? 'none' : transition,
+    transform, transition: dragged !== null ? 'none' : transition,
   })
 
   return (
@@ -97,11 +129,13 @@ export default function SwipeRow({ id, open, locked, onOpenChange, revealed, chi
       <div
         ref={reveal}
         className="slides"
+        onClickCapture={onRevealedClick}
         style={{
           ...s.reveal,
           ...slide(`translateX(calc(100% + ${offset}))`, `${snap}, visibility 0s ${shown ? 0 : SNAP_MS}ms`),
           // Hidden once it is out, so that neither a keyboard nor a screen reader finds it.
           visibility: shown ? 'visible' : 'hidden',
+          pointerEvents: pressable ? 'auto' : 'none',
         }}
       >
         {revealed}
