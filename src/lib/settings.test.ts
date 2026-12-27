@@ -5,13 +5,14 @@ import { parseSettings, readSaved, stepped } from './settings.ts'
 
 test('parseSettings: takes any of the fields, and leaves out what it does not know', () => {
   assert.deepEqual(parseSettings({ snoozeMinutes: 5, alarmVoice: false, other: 1 }), { snoozeMinutes: 5, alarmVoice: false })
+  assert.deepEqual(parseSettings({ colonPulse: false }), { colonPulse: false })
   assert.deepEqual(parseSettings({}), {})
 })
 
 test('parseSettings: one bad value refuses the whole change', () => {
   const bad = [null, 'x', [], { alarmVolume: 19 }, { alarmVolume: 101 }, { alarmVolume: '85' }, { alarmVolume: NaN },
     { snoozeMinutes: 0 }, { snoozeMinutes: 2.5 }, { sleepTimerMinutes: 7 }, { nightFrom: 24 }, { dayBrightness: 0 },
-    { alarmVoice: 'off' }, { accentColor: 'red' }, { clockFace: 'gone' }, { snoozeMinutes: 5, nightTo: -1 }]
+    { alarmVoice: 'off' }, { colonPulse: 1 }, { accentColor: 'red' }, { clockFace: 'gone' }, { snoozeMinutes: 5, nightTo: -1 }]
   for (const body of bad) assert.equal(parseSettings(body), null, JSON.stringify(body))
 })
 

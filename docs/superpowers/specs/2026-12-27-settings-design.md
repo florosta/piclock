@@ -27,6 +27,7 @@ numbers, idle times), for setup (`HA_SCENE`, room order), or for `SWEEP_DELETE`.
 | `nightFrom`, `nightTo` | 21, 7 | whole hours, 0–23 | at once |
 | `accentColor` | amber | a `#rrggbb` colour | at once |
 | `clockFace` | as now | an id in `CLOCK_FACES` | at once |
+| `colonPulse` (added while building, at Flo's request) | on | on, off | at once |
 | `speechLevelling` | on | on, off | at once |
 | `dayBrightness`, `nightBrightness` | 15, 1 | 1–31 | at once |
 
@@ -45,7 +46,7 @@ Settings                              ‹ Alarm
   Display                               Snooze   −  9 min  +
   Podcasts
   Alarm                               ‹ Display
-  System                                Colour, clock face
+  System                                Colour, clock face, pulsing colon
                                         Night    21:00 to 07:00
 ```
 

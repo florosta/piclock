@@ -35,6 +35,7 @@ export function DisplayPage({ settings: { values, change, clockFace } }: PagePro
     <>
       <ColourPicker accent={values.accentColor} setAccent={accentColor => change({ accentColor })} />
       <FacePicker current={clockFace} setFace={face => change({ clockFace: face.id })} />
+      <ToggleRow name="Pulsing colon" on={values.colonPulse} onChange={on => change({ colonPulse: on })} />
       <div style={s.block}>
         <span style={sheet.label}>{nightFrom === nightTo ? 'Night: off' : 'Night'}</span>
         <div style={s.hours}>

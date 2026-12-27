@@ -17,6 +17,7 @@ const CHECKS: Record<keyof Settings, Check> = {
   nightTo: within(LIMITS.nightTo),
   accentColor: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
   clockFace: value => CLOCK_FACES.some(face => face.id === value),
+  colonPulse: onOrOff,
   speechLevelling: onOrOff,
   dayBrightness: within(LIMITS.dayBrightness),
   nightBrightness: within(LIMITS.nightBrightness),

@@ -20,6 +20,8 @@ export interface ClockEntity {
 interface Props {
   player: PlayerState
   face: ClockFace
+  /** Whether the colon swells and fades. */
+  colonPulse: boolean
   /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
   night: boolean
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
@@ -35,7 +37,7 @@ interface Props {
 }
 
 export default function ClockView({
-  player, face, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
+  player, face, colonPulse, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -112,7 +114,7 @@ export default function ClockView({
       </div>
 
       <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse style={s.time} />
+        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse={colonPulse} style={s.time} />
       </div>
 
       <div style={s.strip}>
