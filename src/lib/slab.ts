@@ -91,13 +91,18 @@ export function slabPath(digit: number, { x, y, w, h }: Box): string {
   const waistRight: Point[] = [[w, middle - lobe], [w - nick, middle, 'out'], [w, middle + lobe, 'out']]
   const waistLeft: Point[] = [[0, middle + lobe], [nick, middle, 'out'], [0, middle - lobe, 'out']]
 
-  // Holes, half way between top and bottom, with their middle at `across`
-  const hole = (wide: number, high: number, top: number, bottom: number, across: number) => {
-    const l = across - wide / 2, t = (top + bottom - high) / 2
+  // Holes, with their top at `t` and their middle at `across`
+  const hole = (wide: number, high: number, t: number, across: number) => {
+    const l = across - wide / 2
     return shape([[l, t], [l + wide, t], [l + wide, t + high], [l, t + high]])
   }
-  const flat = (top: number, bottom: number, across = w / 2) => hole(HOLE, GAP, top, bottom, across)
-  const upright = (top: number, bottom: number, across = w / 2) => hole(GAP, HOLE, top, bottom, across)
+  const flat = (t: number, across = w / 2) => hole(HOLE, GAP, t, across)
+  // Half way between top and bottom
+  const upright = (top: number, bottom: number, across = w / 2) =>
+    hole(GAP, HOLE, (top + bottom - HOLE) / 2, across)
+  // Where a flat hole starts, half way down to `bottom` or half a row above it: on a row, so that
+  // the rising colour never cuts it in half
+  const halfWay = (bottom: number) => Math.floor((bottom - GAP) / 2 / STAGE.row) * STAGE.row
   const pinned = Math.min(PIN, w / 2)
   const lobeEnd = rows(middle)  // where the 8's lobes end, as its holes see them: a mirrored pair
 
@@ -145,9 +150,9 @@ export function slabPath(digit: number, { x, y, w, h }: Box): string {
     },
     // 8
     () => shape([slab[0], slab[1], ...waistRight, slab[2], slab[3], ...waistLeft])
-      + flat(0, lobeEnd) + flat(h - lobeEnd, h),
+      + flat(halfWay(lobeEnd)) + flat(h - halfWay(lobeEnd) - GAP),
     // 9
-    () => shape([...slab, [0, e], [CUT, e], [CUT, c], [0, c, 'round']]) + flat(0, c, pinned),
+    () => shape([...slab, [0, e], [CUT, e], [CUT, c], [0, c, 'round']]) + flat(halfWay(c), pinned),
   ]
   return draw[digit]()
 }
