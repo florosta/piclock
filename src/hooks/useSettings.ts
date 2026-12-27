@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
 import type { SavedSettings, Settings } from '../config/settings'
+import { listen } from '../lib/listen'
 import { accepted, okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
@@ -50,12 +51,8 @@ export function useSettings(): SettingsState {
   useEffect(() => {
     const leaving = () => { if (document.visibilityState === 'hidden') void sync.flush() }
     const closing = () => { void sync.flush() }
-    document.addEventListener('visibilitychange', leaving)
-    window.addEventListener('pagehide', closing)
-    return () => {
-      document.removeEventListener('visibilitychange', leaving)
-      window.removeEventListener('pagehide', closing)
-    }
+    const stops = [listen(document, { visibilitychange: leaving }), listen(window, { pagehide: closing })]
+    return () => stops.forEach(stop => stop())
   }, [sync])
 
   useEffect(() => { writeCopy(values) }, [values])

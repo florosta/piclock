@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { listen } from '../lib/listen'
 import { maySwipe } from '../lib/press'
 import { swipeAxis, swipedWay, type SwipeAxis, type Way } from '../lib/swipe'
 import { toPx } from '../ui/stage'
@@ -35,15 +36,11 @@ export function useSwipe(onSwipe: (way: Way) => void) {
     }
     const end = () => letGo.current?.()
     // On the window: the finger may leave the element. Another one down, anywhere, ends it.
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', end)
-    window.addEventListener('pointerdown', end, true)
+    const stop = listen(window, { pointermove: move, pointerup: up, pointercancel: end })
+    const stopOthers = listen(window, { pointerdown: end }, { capture: true })
     letGo.current = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', end)
-      window.removeEventListener('pointerdown', end, true)
+      stop()
+      stopOthers()
       letGo.current = null
     }
   })

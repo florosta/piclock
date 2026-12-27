@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { listen } from '../lib/listen'
 import { pressedTooSoon } from '../lib/press'
 
 /**
@@ -29,11 +30,6 @@ export function useNewContentShield(shielded: RefObject<HTMLElement | null>, sho
     function click(e: MouseEvent) {
       if (e.detail !== 0 && ignored(e)) e.stopPropagation()
     }
-    element.addEventListener('pointerdown', press, true)
-    element.addEventListener('click', click, true)
-    return () => {
-      element.removeEventListener('pointerdown', press, true)
-      element.removeEventListener('click', click, true)
-    }
+    return listen(element, { pointerdown: press, click }, { capture: true })
   }, [shielded])
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIRM_TIMEOUT_MS } from '../config/library'
+import { listen } from '../lib/listen'
 import { notASwipe } from '../lib/press'
 
 /** Which row of a list is swiped open (ui/SwipeRow), if any. `list` is what the rows are drawn from. */
@@ -29,12 +30,7 @@ export function useOpenRow(list: unknown) {
       if (e.detail === 0) clear()  // a key's click: no press behind it
       else if (swallowClick.current) e.stopPropagation()
     }
-    window.addEventListener('pointerdown', clear, true)
-    window.addEventListener('click', swallow, true)
-    return () => {
-      window.removeEventListener('pointerdown', clear, true)
-      window.removeEventListener('click', swallow, true)
-    }
+    return listen(window, { pointerdown: clear, click: swallow }, { capture: true })
   }, [])
 
   // An open row closes itself after a while, and on any press that does not land on
@@ -54,11 +50,8 @@ export function useOpenRow(list: unknown) {
         setOpenId(null)
       }
     }
-    window.addEventListener('pointerdown', closeUnlessOnOpen, true)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointerdown', closeUnlessOnOpen, true)
-    }
+    const stop = listen(window, { pointerdown: closeUnlessOnOpen }, { capture: true })
+    return () => { stop(); clearTimeout(timer) }
   }, [openId])
 
   /** A row that is told to close stays out of the way of another that has opened since. */

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
+import { useStable } from '../hooks/useStable'
+import { listen } from '../lib/listen'
 import { CORNER } from '../lib/slab'
 import { snapsOpen, swipeAxis, swipeOffset, type SwipeAxis } from '../lib/swipe'
 import Icon from './Icon'
@@ -68,8 +70,7 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
     if (!pressable || !(fromKeyboard || pressedWhenPressable.current)) e.stopPropagation()
   }
 
-  const changeOpen = useRef(onOpenChange)
-  useEffect(() => { changeOpen.current = onOpenChange })
+  const changeOpen = useStable(onOpenChange)
 
   function onPointerDown(e: React.PointerEvent) {
     pressedWhenPressable.current = pressable
@@ -102,18 +103,11 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
       if (!g || e.pointerId !== g.pointerId) return
       gesture.current = null
       setTracking(false)
-      if (g.axis === 'horizontal') changeOpen.current(snapsOpen(g.offset, g.width))
+      if (g.axis === 'horizontal') changeOpen(snapsOpen(g.offset, g.width))
     }
 
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
-  }, [tracking])
+    return listen(window, { pointermove: move, pointerup: up, pointercancel: up })
+  }, [tracking, changeOpen])
 
   const offset = dragged !== null ? `${dragged}px` : open ? `calc(-1 * ${REVEAL_WIDTH})` : '0px'
   const shown = open || dragged !== null

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useStable } from '../hooks/useStable'
+import { listen } from '../lib/listen'
 import { notASwipe } from '../lib/press'
 import { piece } from './styles'
 
@@ -35,10 +37,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
   const cancelled = useRef(false)
   const repeated = useRef(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const activate = useRef(onActivate)
-  // Synced in an effect rather than during render: the handlers below read it
-  // only from pointer events and timers, which always run after commit.
-  useEffect(() => { activate.current = onActivate })
+  const activate = useStable(onActivate)
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout)
@@ -59,12 +58,12 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
         if (cancelled.current) return
         repeated.current = true
         notASwipe(e.nativeEvent)
-        activate.current()
+        activate()
         timers.current.push(setTimeout(tick, REPEAT_RATE))
       }
       timers.current.push(setTimeout(tick, REPEAT_DELAY))
     }
-  }, [disabled, repeat])
+  }, [disabled, repeat, activate])
 
   // Move and release are watched on the window, not on the button. A press that
   // travels off the control — scrolling a list, sliding away from a key you
@@ -90,14 +89,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
       origin.current = null
     }
 
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
+    return listen(window, { pointermove: move, pointerup: up, pointercancel: up })
   }, [pressed, clearTimers])
 
   // Activation still runs off click, so keyboard and assistive tech work when
@@ -106,8 +98,8 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
   const onClick = useCallback(() => {
     if (disabled || cancelled.current) return
     if (repeated.current) { repeated.current = false; return }
-    activate.current()
-  }, [disabled])
+    activate()
+  }, [disabled, activate])
 
   return { pressed, handlers: { onPointerDown, onClick } }
 }

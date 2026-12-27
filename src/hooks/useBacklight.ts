@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DAY_IDLE_MS, NIGHT_IDLE_MS, WAKE_SHIELD_MS } from '../config/screen'
 import type { Settings } from '../config/settings'
+import { listen } from '../lib/listen'
 import { isNight, screenLevel } from '../lib/screen'
 import { sendJson } from '../lib/sendJson'
 import { useIdle } from './useIdle'
@@ -33,8 +34,7 @@ export function useBacklight(ringing: boolean, settings: Settings): BacklightSta
   useEffect(() => {
     if (!asleep) return
     const wake = () => { setAsleep(false); setWaking(true) }
-    document.addEventListener('pointerdown', wake)
-    return () => document.removeEventListener('pointerdown', wake)
+    return listen(document, { pointerdown: wake })
   }, [asleep])
 
   // Lit the moment it is touched, but shielded until that touch is over.
@@ -42,13 +42,8 @@ export function useBacklight(ringing: boolean, settings: Settings): BacklightSta
     if (!waking) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const lifted = () => { clearTimeout(timer); timer = setTimeout(() => setWaking(false), WAKE_SHIELD_MS) }
-    window.addEventListener('pointerup', lifted)
-    window.addEventListener('pointercancel', lifted)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointerup', lifted)
-      window.removeEventListener('pointercancel', lifted)
-    }
+    const stop = listen(window, { pointerup: lifted, pointercancel: lifted })
+    return () => { stop(); clearTimeout(timer) }
   }, [waking])
 
   const level = screenLevel({

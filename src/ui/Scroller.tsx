@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { listen } from '../lib/listen'
 
 /**
  * A scrollable region that works whether or not the browser gives us real
@@ -74,14 +75,7 @@ export default function Scroller({ children, style }: Props) {
       glide.current = requestAnimationFrame(step)
     }
 
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
+    return listen(window, { pointermove: move, pointerup: up, pointercancel: up })
   }, [])
 
   return (
