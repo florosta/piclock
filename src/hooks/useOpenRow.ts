@@ -54,10 +54,13 @@ export function useOpenRow(list: unknown) {
     return () => { stop(); clearTimeout(timer) }
   }, [openId])
 
-  /** A row that is told to close stays out of the way of another that has opened since. */
-  function setOpen(id: string, open: boolean) {
-    setOpenId(current => open ? id : (current === id ? null : current))
-  }
+  /** The SwipeRow's own props. */
+  const rowProps = (id: string) => ({
+    id,
+    open: openId === id,
+    // A row that is told to close stays out of the way of another that has opened since.
+    onOpenChange: (open: boolean) => setOpenId(current => open ? id : (current === id ? null : current)),
+  })
 
   /** What a tap on a row does: an open one closes. */
   function onTap(id: string, act: () => void) {
@@ -65,5 +68,5 @@ export function useOpenRow(list: unknown) {
     else act()
   }
 
-  return { openId, setOpen, onTap }
+  return { rowProps, onTap }
 }

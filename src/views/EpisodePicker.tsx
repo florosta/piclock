@@ -11,7 +11,7 @@ import Scroller from '../ui/Scroller'
 import Sheet, { HeadToggle } from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { s as sheet } from '../ui/styles'
-import SwipeRow, { Bin } from '../ui/SwipeRow'
+import SwipeRow from '../ui/SwipeRow'
 import Touchable from '../ui/Touchable'
 import PodcastList from './PodcastList'
 
@@ -110,7 +110,7 @@ const EpisodeList = memo(function EpisodeList({
   onSelect: (episode: Episode) => void
   onDelete: (episode: Episode) => void
 }) {
-  const { openId, setOpen, onTap } = useOpenRow(list)
+  const { rowProps, onTap } = useOpenRow(list)
   return (
     <Scroller>
       {list.map((ep: Episode) => {
@@ -118,10 +118,9 @@ const EpisodeList = memo(function EpisodeList({
         return (
           <SwipeRow
             key={ep.id}
-            id={ep.id}
-            open={openId === ep.id}
-            onOpenChange={isOpen => setOpen(ep.id, isOpen)}
-            revealed={<Bin label={`Delete ${ep.title}`} onClick={() => onDelete(ep)} />}
+            {...rowProps(ep.id)}
+            deleteLabel={`Delete ${ep.title}`}
+            onDelete={() => onDelete(ep)}
           >
             <Touchable
               onClick={() => onTap(ep.id, () => onSelect(ep))}

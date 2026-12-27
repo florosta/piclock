@@ -10,7 +10,7 @@ import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { cutShort, s as sheet } from '../ui/styles'
-import SwipeRow, { Bin } from '../ui/SwipeRow'
+import SwipeRow from '../ui/SwipeRow'
 import TimePicker from '../ui/TimePicker'
 import Touchable from '../ui/Touchable'
 
@@ -74,22 +74,16 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   onToggle: (id: string) => void
   onDelete: (id: string) => void
 }) {
-  const { openId, setOpen, onTap } = useOpenRow(alarms)
+  const { rowProps, onTap } = useOpenRow(alarms)
 
   return (
     <Scroller>
       {alarms.map(alarm => (
         <SwipeRow
           key={alarm.id}
-          id={alarm.id}
-          open={openId === alarm.id}
-          onOpenChange={isOpen => setOpen(alarm.id, isOpen)}
-          revealed={
-            <Bin
-              label={`Delete ${alarm.time}`}
-              onClick={() => { setOpen(alarm.id, false); onDelete(alarm.id) }}
-            />
-          }
+          {...rowProps(alarm.id)}
+          deleteLabel={`Delete ${alarm.time}`}
+          onDelete={() => onDelete(alarm.id)}
         >
           <div style={s.row}>
             <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>

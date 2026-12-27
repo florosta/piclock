@@ -14,7 +14,7 @@ const REVEAL_WIDTH = u(BIN + STAGE.gap)
 const SNAP_MS = 160
 
 /**
- * A row that a swipe left makes shorter, to let something in from the right (here, a bin). What
+ * A row that a swipe left makes shorter, to let in from the right the bin that deletes it. What
  * is on the row stays where it is: its frame slides left, and its contents as far right within it.
  * So it is all transforms, and nothing wraps again.
  *
@@ -25,11 +25,12 @@ const SNAP_MS = 160
  * touch, Scroller's own drag for a mouse). Past the slop the row's Touchable has
  * already cancelled its tap, so a swipe never selects.
  */
-export default function SwipeRow({ id, open, onOpenChange, revealed, children }: {
+export default function SwipeRow({ id, open, onOpenChange, deleteLabel, onDelete, children }: {
   id: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  revealed: React.ReactNode
+  deleteLabel: string
+  onDelete: () => void
   children: React.ReactNode
 }) {
   const reveal = useRef<HTMLDivElement>(null)
@@ -49,7 +50,7 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
     setTracking(false)
   }
 
-  // Open, and done sliding. Only then can what is revealed be pressed: a delete is for good, so it
+  // Open, and done sliding. Only then can the bin be pressed: a delete is for good, so it
   // must not land under a finger already on its way down.
   const atRest = open && dragged === null
   const [settled, setSettled] = useState(false)
@@ -65,7 +66,7 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
   const pressedWhenPressable = useRef(false)
 
   /** The press must have begun, as well as ended, on something that could be pressed. */
-  function onRevealedClick(e: React.MouseEvent) {
+  function onBinClick(e: React.MouseEvent) {
     const fromKeyboard = e.detail === 0
     if (!pressable || !(fromKeyboard || pressedWhenPressable.current)) e.stopPropagation()
   }
@@ -121,7 +122,7 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
       <div
         ref={reveal}
         className="slides"
-        onClickCapture={onRevealedClick}
+        onClickCapture={onBinClick}
         style={{
           ...s.reveal,
           ...slide(`translateX(calc(100% + ${offset}))`, `${snap}, visibility 0s ${shown ? 0 : SNAP_MS}ms`),
@@ -130,7 +131,9 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
           pointerEvents: pressable ? 'auto' : 'none',
         }}
       >
-        {revealed}
+        <Touchable active aria-label={deleteLabel} style={s.bin} onClick={() => { onOpenChange(false); onDelete() }}>
+          <Icon name="trash" />
+        </Touchable>
       </div>
       <div className="slides" style={{ ...s.frame, ...slide(`translateX(${offset})`) }}>
         <div className="slides" style={{ ...s.content, ...slide(`translateX(calc(-1 * ${offset}))`) }}>
@@ -138,15 +141,6 @@ export default function SwipeRow({ id, open, onOpenChange, revealed, children }:
         </div>
       </div>
     </div>
-  )
-}
-
-/** The key that deletes, which a swiped row reveals. */
-export function Bin({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Touchable onClick={onClick} active style={s.bin} aria-label={label}>
-      <Icon name="trash" />
-    </Touchable>
   )
 }
 
