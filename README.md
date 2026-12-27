@@ -88,9 +88,9 @@ It is safe to run again. It installs:
   nobody is touching it, and the app's own packages
 - three systemd services: `piclock` is the server, `piclock-kiosk` is the browser on the Pi's screen,
   and `piclock-desktop` stands in for it while you use the desktop
-- a Clock icon on the desktop, which brings the clock back
+- a Clock button in the taskbar and on the desktop, which brings the clock back
 - `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate the screen and start the
-  browser. If you already have either file, it is left alone, and you add the lines from `install.sh`
+  browser. The taskbar's `~/.config/wf-panel-pi/wf-panel-pi.ini` too. If you already have a file, it is left alone, and you add the lines from `install.sh`
 - the alarm's voice, Piper and Alba, about 260 MB. If that fails, the alarm plays music alone
 
 The screen is taken to be `DSI-2`. `wlr-randr` lists the name of yours; if it differs, change it in
@@ -161,8 +161,13 @@ edit `SCENE_ORDER`, `AREA_ORDER` and `OVERRIDES` in `src/config/ha.ts`.
 ### Desktop
 
 Desktop, in Settings on the Pi's own screen, closes the clock so that you can use other apps. The
-clock comes back when you open the Clock icon, when an alarm rings, or after 5 minutes without a
+clock comes back when you tap Clock in the taskbar, when an alarm rings, or after 5 minutes without a
 touch. Your apps stay open behind it. To change the delay, edit `systemd/piclock-desktop.service`.
+
+Two of the Pi's own settings make the desktop easier to touch. Log out and in after changing them:
+
+- `mouseEmulation="no"` in `~/.config/labwc/rc.xml`, so that apps scroll and pinch
+- `single_click=1` in `~/.config/libfm/libfm.conf`, so that one tap opens an icon
 
 ### Episodes
 

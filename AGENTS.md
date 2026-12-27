@@ -203,7 +203,11 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - **Host**: `florence@<pi-ip>`: the address varies, so it is not written down here;
   pass it to `npm run deploy -- <pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
-- **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi
+- **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi,
+  at scale 1.5, so the page is 853×480 CSS px. The scale is for the desktop: the clock is sized in `vw`.
+  1.6 leaves a row of pixels empty
+- **Touch**: `mouseEmulation="no"` in `~/.config/labwc/rc.xml`, so apps get real touches (scroll, pinch)
+  and not a mouse's. `single_click=1` in `~/.config/libfm/libfm.conf`: a double tap does not open an icon
 - **Cursor**: labwc's `mouseEmulation` draws an arrow from boot until the first touch, which
   the page's CSS cannot hide. So `~/.config/labwc/environment` sets `XCURSOR_THEME=blank`, a
   transparent theme in `~/.local/share/icons/blank`. A mouse plugged into the Pi is invisible too
@@ -298,7 +302,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `piclock-desktop.service`, which conflicts with `piclock-kiosk.service`: starting either stops
   the other, and nothing else keeps track of which is showing
 - `piclock-desktop` runs `swayidle`: 5 min without a touch anywhere starts the kiosk again. If it
-  fails, the kiosk starts at once (`OnFailure`). The Clock icon on the desktop starts it by hand
+  fails, the kiosk starts at once (`OnFailure`). Clock, in the taskbar or on the desktop, starts it by hand
 - `onRing` starts the kiosk after the sound, as Dismiss and Snooze are only on the clock
 - The clock's page is gone while the desktop shows, so nothing dims the screen. The server sets the
   daytime level once the page has closed; the page sets its own when it returns
