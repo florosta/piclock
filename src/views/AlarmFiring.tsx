@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { SNOOZE_MINUTES } from '../config/alarms'
+import type { ClockFace } from '../config/clockFaces'
+import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
 import Touchable from '../ui/Touchable'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 interface Props {
+  face: ClockFace
   onDismiss: () => void
   onSnooze: () => void
 }
 
-export default function AlarmFiring({ onDismiss, onSnooze }: Props) {
+export default function AlarmFiring({ face, onDismiss, onSnooze }: Props) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000)
@@ -22,7 +23,7 @@ export default function AlarmFiring({ onDismiss, onSnooze }: Props) {
       <div style={s.icon}><Icon name="alarm" /></div>
       {/* The time now, not the time it was set for: after a snooze, or ringing
           late, the set time would be read as the time. */}
-      <div style={s.time}>{pad(now.getHours())}:{pad(now.getMinutes())}</div>
+      <ClockTime face={face} at={now} size="var(--t-jumbo)" lineHeight={1} style={s.time} />
 
       {/* Half awake, in the dark: two targets, far apart, impossible to
           confuse — snooze on the left, dismiss lit on the right. */}
@@ -50,11 +51,6 @@ const s: Record<string, React.CSSProperties> = {
   },
   icon: { fontSize: 'var(--t-lg)', opacity: 'var(--o-secondary)' },
   time: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'var(--t-jumbo)', fontWeight: 200,
-    letterSpacing: 'var(--track-display)',
-    marginRight: 'calc(var(--track-display) * -1)',
-    lineHeight: 1,
     color: 'var(--amber)',
     textShadow: '0 0 80px rgba(232,201,122,0.4)',
   },

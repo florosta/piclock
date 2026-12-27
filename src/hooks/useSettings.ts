@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { findClockFace } from '../config/clockFaces'
+import type { ClockFace } from '../config/clockFaces'
 import type { BacklightState } from './useBacklight'
 
 const COLOUR_KEY = 'piclock-accent'
 const DEFAULT_COLOUR = '#e8c97a'
+const FACE_KEY = 'piclock-clock-face'
 // Stored as 'off' when turned off; anything else, including nothing yet, is on.
 const LEVELLING_KEY = 'piclock-speech-levelling'
 
@@ -25,6 +28,8 @@ export interface SettingsState {
   openDesktop: () => Promise<boolean>
   accentColor: string
   setAccentColor: (hex: string) => void
+  clockFace: ClockFace
+  setClockFace: (face: ClockFace) => void
   speechLevelling: boolean
   setSpeechLevelling: (on: boolean) => void
 }
@@ -32,6 +37,9 @@ export interface SettingsState {
 export function useSettings(backlight: BacklightState): SettingsState {
   const [accentColor, setAccentColorState] = useState(
     () => localStorage.getItem(COLOUR_KEY) ?? DEFAULT_COLOUR
+  )
+  const [clockFace, setClockFaceState] = useState(
+    () => findClockFace(localStorage.getItem(FACE_KEY))
   )
   const [speechLevelling, setSpeechLevellingState] = useState(
     () => localStorage.getItem(LEVELLING_KEY) !== 'off'
@@ -57,6 +65,11 @@ export function useSettings(backlight: BacklightState): SettingsState {
     setAccentColorState(hex)
   }
 
+  function setClockFace(face: ClockFace) {
+    localStorage.setItem(FACE_KEY, face.id)
+    setClockFaceState(face)
+  }
+
   function setSpeechLevelling(on: boolean) {
     localStorage.setItem(LEVELLING_KEY, on ? 'on' : 'off')
     setSpeechLevellingState(on)
@@ -64,6 +77,6 @@ export function useSettings(backlight: BacklightState): SettingsState {
 
   return {
     brightness: backlight.brightness, setBrightness: backlight.setBrightness, shutdown, openDesktop,
-    accentColor, setAccentColor, speechLevelling, setSpeechLevelling,
+    accentColor, setAccentColor, clockFace, setClockFace, speechLevelling, setSpeechLevelling,
   }
 }

@@ -12,6 +12,15 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"server/**/*.test.ts\""
   },
   "dependencies": {
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "@fontsource/alien-block": "^6.0.0",
+    "@fontsource/confu": "^6.0.0",
+    "@fontsource/danfo": "^6.0.1",
+    "@fontsource/kalem-kesik": "^6.0.0",
+    "@fontsource/lavender-waffles": "^6.0.0",
+    "@fontsource/modak": "^6.0.0",
+    "@fontsource/qesper-display": "^6.0.0",
+    "@fontsource/x5y8px-nega-clip": "^6.0.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "react": "^19.2.8",

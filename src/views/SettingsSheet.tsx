@@ -1,11 +1,17 @@
+import { CLOCK_FACES } from '../config/clockFaces'
+import type { ClockFace } from '../config/clockFaces'
 import { MAX_LEVEL, MIN_LEVEL } from '../config/screen'
 import { useCallback, useEffect, useRef } from 'react'
 import type { SettingsState } from '../hooks/useSettings'
+import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import Touchable from '../ui/Touchable'
 
+
+// What the clock face tiles show.
+const SAMPLE_TIME = new Date(2000, 0, 1, 12, 34)
 
 const COLOUR_ROWS = [
   [
@@ -37,6 +43,7 @@ export default function SettingsSheet({ settings, onOpenDesktop, onClose }: Prop
       <Scroller style={s.body}>
         <BrightnessSlider brightness={settings.brightness} setBrightness={settings.setBrightness} />
         <ColourPicker accent={settings.accentColor} setAccent={settings.setAccentColor} />
+        <FacePicker current={settings.clockFace} setFace={settings.setClockFace} />
 
         {/* The icon says on or off; the words say what is on. */}
         <Touchable
@@ -85,6 +92,26 @@ function ColourPicker({ accent, setAccent }: { accent: string; setAccent: (hex: 
           })}
         </div>
       ))}
+    </div>
+  )
+}
+
+function FacePicker({ current, setFace }: { current: ClockFace; setFace: (face: ClockFace) => void }) {
+  return (
+    <div style={s.colourBlock}>
+      <span style={s.colourLabel}>Clock face</span>
+      <div style={s.faces}>
+        {CLOCK_FACES.map(face => (
+          <Touchable
+            key={face.id}
+            style={{ ...s.face, background: face.id === current.id ? 'var(--surface-track)' : 'transparent' }}
+            onClick={() => setFace(face)}
+            aria-label={face.label}
+          >
+            <ClockTime face={face} at={SAMPLE_TIME} size="var(--t-lg)" />
+          </Touchable>
+        ))}
+      </div>
     </div>
   )
 }
@@ -214,6 +241,14 @@ const s: Record<string, React.CSSProperties> = {
   },
   swatches: {
     display: 'flex', gap: 'var(--s-2)', alignItems: 'center',
+  },
+  faces: {
+    display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--s-1)',
+  },
+  face: {
+    height: '8vw',
+    borderRadius: 'var(--r-md)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   swatchOuter: {
     width: '8vw', height: '8vw',
