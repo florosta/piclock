@@ -112,7 +112,7 @@ export default function ClockView({
       </div>
 
       <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} style={s.time} />
+        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse style={s.time} />
       </div>
 
       <div style={s.strip}>

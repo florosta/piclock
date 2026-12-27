@@ -9,7 +9,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
  * `size` is a type token. The line's height follows the token and never the face, so
  * changing face moves nothing around it. With `fill`, each time is drawn as large as fits.
  */
-export default function ClockTime({ face, at, size, lineHeight = 0.8, fill, style }: {
+export default function ClockTime({ face, at, size, lineHeight = 0.8, fill, pulse, style }: {
   face: ClockFace
   at: Date
   size: string
@@ -17,9 +17,13 @@ export default function ClockTime({ face, at, size, lineHeight = 0.8, fill, styl
   lineHeight?: number
   /** In vw. The ink fills this, and `size` is only for the line and until the font loads. */
   fill?: Box
+  /** The colon swells and fades every 2 s. It is dim either way. */
+  pulse?: boolean
   style?: React.CSSProperties
 }) {
-  const text = `${pad(at.getHours())}:${pad(at.getMinutes())}`
+  const hours = pad(at.getHours())
+  const minutes = pad(at.getMinutes())
+  const text = `${hours}:${minutes}`
   const fitted = useFittedText(text, face, fill)
   const right = fitted?.right ?? face.nudge[0]
   const down = face.nudge[1]
@@ -37,7 +41,7 @@ export default function ClockTime({ face, at, size, lineHeight = 0.8, fill, styl
       pointerEvents: 'none',
       ...style,
     }}>
-      {text}
+      {hours}<span className={pulse ? 'colon colon-pulse' : 'colon'}>:</span>{minutes}
     </div>
   )
 }
