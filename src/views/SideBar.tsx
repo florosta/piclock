@@ -180,7 +180,9 @@ export const SideBar = memo(function SideBar({
       <div style={s.guard} />
       {/* The cog has no block: the drawing of it dims (index.css), and no grey is laid over its touch. */}
       <div data-cog-key>
-        <Touchable aria-label="Settings" onClick={() => onPress('settings')} style={{ ...s.touch, ...s.cog, ...boxAt(COG) }}>
+        {/* One corner round, not `piece`'s four: a tap outside a round corner misses, the screen's own too. */}
+        <Touchable aria-label="Settings" onClick={() => onPress('settings')}
+          style={{ ...s.touch, ...s.cog, ...boxAt(COG), borderRadius: `0 0 0 ${r}` }}>
           {null}
         </Touchable>
       </div>
