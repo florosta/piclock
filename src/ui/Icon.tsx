@@ -24,7 +24,7 @@ export type IconName =
   | 'bulb' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
   | 'sun' | 'cloud' | 'cloudSun' | 'rain' | 'snow' | 'fog' | 'wind' | 'unknown'
-  | 'settings' | 'power'
+  | 'settings' | 'power' | 'desktop'
 
 /** Icons whose holes need evenodd rather than nonzero winding. */
 const EVENODD = new Set<IconName>([
@@ -110,6 +110,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
 
   // ── system ─────────────────────────────────────────────────────────────
   settings: <path d="M10.1 2h3.8l.6 2.8a7.5 7.5 0 0 1 2.2 1.3l2.7-.9 1.9 3.3-2 1.9a7.5 7.5 0 0 1 0 3.2l2 1.9-1.9 3.3-2.7-.9a7.5 7.5 0 0 1-2.2 1.3L13.9 22h-3.8l-.6-2.8a7.5 7.5 0 0 1-2.2-1.3l-2.7.9-1.9-3.3 2-1.9a7.5 7.5 0 0 1 0-3.2l-2-1.9 1.9-3.3 2.7.9A7.5 7.5 0 0 1 9.5 4.8z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />,
+  desktop: <path d="M2.2 3.6h19.6v13.2H2.2zM9.8 18h4.4v1.8h2.6v1.8H7.2v-1.8h2.6z" />,
   // Ring arc with 60° gap at top (outer r=9, inner r=6.5) + vertical bar through the gap
   power: <>
     <path d="M7.5 4.2A9 9 0 1 0 16.5 4.2L15.3 6.4A6.5 6.5 0 1 1 8.7 6.4Z" />

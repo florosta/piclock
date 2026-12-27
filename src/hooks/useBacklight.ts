@@ -11,7 +11,7 @@ const NIGHT_KEY = 'piclock-brightness-night'
 
 // The app also opens in any browser on the LAN. Only the clock itself may dim,
 // sleep or light the panel; a phone changes it through Settings alone.
-const ON_PANEL = ['localhost', '127.0.0.1'].includes(location.hostname)
+export const ON_PANEL = ['localhost', '127.0.0.1'].includes(location.hostname)
 
 const stored = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
 
@@ -27,6 +27,8 @@ export interface BacklightState {
   /** The level chosen for this time of day. */
   brightness: number
   setBrightness: (value: number) => void
+  /** The level chosen for daytime, whatever the hour. */
+  dayBrightness: number
   night: boolean
   /** Untouched for a while: dimmed by day, the night face by night. */
   asleep: boolean
@@ -83,6 +85,7 @@ export function useBacklight(ringing: boolean): BacklightState {
   return {
     brightness: night ? dark : day,
     setBrightness,
+    dayBrightness: day,
     night: night && !ringing,
     asleep: asleep && !ringing,
     shielded: (asleep || waking) && !ringing,

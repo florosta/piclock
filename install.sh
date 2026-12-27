@@ -32,13 +32,15 @@ install_voice() {
   rm -r "$VOICE_DIR/voice.tar.bz2" "${VOICE_DIR:?}/$VOICE"
 }
 
-sudo apt-get install -y mpv kanshi
+sudo apt-get install -y mpv kanshi swayidle
 cd "$APP"
 npm install
 
+# The scale is for the desktop, which is too small to touch without it. The clock looks the same at
+# any scale, but not every one fills the screen: 1.6 leaves a row of pixels empty.
 write_if_missing "$HOME/.config/kanshi/config" <<'END'
 profile {
-  output DSI-2 transform 270
+  output DSI-2 transform 270 scale 1.5
 }
 END
 write_if_missing "$HOME/.config/labwc/autostart" <<'END'
@@ -47,8 +49,30 @@ systemctl --user import-environment WAYLAND_DISPLAY
 systemctl --user restart piclock-kiosk
 END
 
+# The way back from the desktop: a button in the taskbar, and an icon. The file manager asks before
+# running a program, except through a link to one in /usr/share or /usr/local/share.
+sudo mkdir -p /usr/local/share/applications
+sudo tee /usr/local/share/applications/piclock.desktop > /dev/null <<END
+[Desktop Entry]
+Type=Application
+Name=Clock
+Icon=$APP/dist/clock.svg
+Exec=systemctl --user start piclock-kiosk
+END
+write_if_missing "$HOME/.config/wf-panel-pi/wf-panel-pi.ini" <<'END'
+[panel]
+launchers=piclock x-www-browser pcmanfm x-terminal-emulator
+END
+write_if_missing "$HOME/Desktop/piclock.desktop" <<END
+[Desktop Entry]
+Type=Link
+Name=Clock
+Icon=$APP/dist/clock.svg
+URL=/usr/local/share/applications/piclock.desktop
+END
+
 systemctl --user enable --now "$APP/systemd/piclock.service"
-systemctl --user link "$APP/systemd/piclock-kiosk.service"
+systemctl --user link "$APP/systemd/piclock-kiosk.service" "$APP/systemd/piclock-desktop.service"
 
 # Last, and allowed to fail: the alarm rings without it.
 if voice_works || { install_voice && voice_works; }; then

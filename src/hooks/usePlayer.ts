@@ -142,6 +142,20 @@ export function usePlayer(
     return el && ep ? settle(ep, el.currentTime, el.duration, mayFinish) : lastSettleRef.current
   }, [settle])
 
+  // With no session to settle (never played, or already stopped), a position scrubbed
+  // while paused is still saved. Position only, and never past the played threshold:
+  // nothing on this path may finish an episode. Read now, before the caller clears the
+  // src; sent after the last stop's save, so ABS ends at this position, not that one.
+  const saveScrubbed = useCallback((ep: Episode): Promise<void> => {
+    const el = audioRef.current
+    if (el && !isPlayed(el.currentTime, el.duration) && savedAtRef.current.get(ep.id) !== el.currentTime) {
+      const position = el.currentTime
+      const total = el.duration
+      lastSettleRef.current = lastSettleRef.current.then(() => saveProgress(ep, position, total))
+    }
+    return lastSettleRef.current
+  }, [saveProgress])
+
   // Attach audio event listeners once
   useEffect(() => {
     const el = audioRef.current
@@ -211,16 +225,8 @@ export function usePlayer(
     if (prev && sessionRef.current) {
       // Switching away counts as a stop; reselecting the same episode never finishes it.
       settleCurrent(prev.id !== episode.id)
-    } else if (prev && el && !isPlayed(el.currentTime, el.duration)
-      && savedAtRef.current.get(prev.id) !== el.currentTime) {
-      // No session to settle (never played, or already stopped), but a position
-      // scrubbed while paused is still saved. Position only, and never past the
-      // played threshold: nothing on this path may finish an episode. Read now,
-      // before the src is cleared; sent after the last stop's save, so ABS ends
-      // at this position, not that one.
-      const position = el.currentTime
-      const total = el.duration
-      lastSettleRef.current = lastSettleRef.current.then(() => saveProgress(prev, position, total))
+    } else if (prev) {
+      saveScrubbed(prev)
     }
     if (el) el.src = ''
     startTimeRef.current = episode.startTime ?? 0
@@ -230,7 +236,7 @@ export function usePlayer(
     setSleepTimerEnds(null)
     currentEpisodeRef.current = episode
     setCurrentEpisode(episode)
-  }, [settleCurrent, saveProgress])
+  }, [settleCurrent, saveScrubbed])
 
   // Play the currently selected episode
   const play = useCallback(() => {
@@ -267,10 +273,11 @@ export function usePlayer(
   // Stop and select nothing, saving the position but never finishing the episode
   const unload = useCallback(() => {
     audioRef.current?.pause()
-    const saved = settleCurrent(false)
+    const ep = currentEpisodeRef.current
+    const saved = ep && !sessionRef.current ? saveScrubbed(ep) : settleCurrent(false)
     clear()
     return saved
-  }, [settleCurrent, clear])
+  }, [settleCurrent, saveScrubbed, clear])
 
   useEffect(() => {
     reloadUnprocessedRef.current = () => { unload().finally(() => location.reload()) }

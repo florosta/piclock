@@ -64,7 +64,8 @@ src/
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
-    useSettings.ts     — brightness (from useBacklight), accent colour, Speech levelling (localStorage), power off
+    useSettings.ts     — brightness (from useBacklight), accent colour, Speech levelling (localStorage), power off,
+                         openDesktop
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
@@ -105,7 +106,8 @@ src/
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
     VolumeSheet.tsx    — big −/+ steppers (hold to repeat) either side of the level
-    SettingsSheet.tsx  — brightness, colour, Speech levelling toggle, power off
+    SettingsSheet.tsx  — brightness, colour, Speech levelling toggle, Desktop (on the Pi's own
+                         screen only), power off
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
                          now, never the time it was set for
@@ -142,8 +144,8 @@ sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing 
 docs/screens/*.png      — the README's pictures, 1280×720, with invented data
 install.sh             — run on the Pi, safe to repeat: packages, services, screen and autostart
                          files (if missing), Piper and Alba into ~/piclock-voice
-systemd/               — the Pi's two user services: piclock (the server, always started
-                         again) and piclock-kiosk (Chromium)
+systemd/               — the Pi's user services: piclock (the server, always started again),
+                         piclock-kiosk (Chromium) and piclock-desktop (see Desktop mode)
 deploy.sh              — build → rsync → restart both services
 ```
 
@@ -201,7 +203,11 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - **Host**: `florence@<pi-ip>`: the address varies, so it is not written down here;
   pass it to `npm run deploy -- <pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
-- **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi
+- **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi,
+  at scale 1.5, so the page is 853×480 CSS px. The scale is for the desktop: the clock is sized in `vw`.
+  1.6 leaves a row of pixels empty
+- **Touch**: `mouseEmulation="no"` in `~/.config/labwc/rc.xml`, so apps get real touches (scroll, pinch)
+  and not a mouse's. `single_click=1` in `~/.config/libfm/libfm.conf`: a double tap does not open an icon
 - **Cursor**: labwc's `mouseEmulation` draws an arrow from boot until the first touch, which
   the page's CSS cannot hide. So `~/.config/labwc/environment` sets `XCURSOR_THEME=blank`, a
   transparent theme in `~/.local/share/icons/blank`. A mouse plugged into the Pi is invisible too
@@ -210,7 +216,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - **App**: `/home/florence/piclock-app/`
 - **Server**: `piclock.service`, a systemd user service linked from `systemd/` in the app
   folder, so a deploy updates it. Logs: `journalctl --user-unit piclock`
-- **Kiosk**: `piclock-kiosk.service`, Chromium at `http://localhost:3000`
+- **Kiosk**: `piclock-kiosk.service`, Chromium at `http://localhost:3000`, with its own profile in
+  `~/.config/piclock-kiosk`: sharing the desktop browser's, it would open as a tab in any window left there
 - **Autostart**: `~/.config/labwc/autostart` runs kanshi, passes the display to systemd and
   starts the kiosk. The server does not depend on it
 - **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `ALARM_VOLUME`,
@@ -289,6 +296,19 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   but stays a clock
 - The touch that wakes the screen presses nothing
 
+## Desktop mode
+
+- The Raspberry Pi desktop always runs behind the clock. Desktop in Settings starts
+  `piclock-desktop.service`, which conflicts with `piclock-kiosk.service`: starting either stops
+  the other, and nothing else keeps track of which is showing
+- `piclock-desktop` runs `swayidle`: 5 min without a touch anywhere starts the kiosk again. If it
+  fails, the kiosk starts at once (`OnFailure`). Clock, in the taskbar or on the desktop, starts it by hand
+- `onRing` starts the kiosk after the sound, as Dismiss and Snooze are only on the clock
+- The clock's page is gone while the desktop shows, so nothing dims the screen. The server sets the
+  daytime level once the page has closed; the page sets its own when it returns
+- Leaving uses `unload()`, not `stop()`: it saves the place but never finishes an episode, since the
+  browser closing could cut that short
+
 ## Library
 
 - A stop at or beyond 97.5% (`PLAYED_THRESHOLD`) finishes the episode: the server marks
@@ -359,6 +379,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |
 | GET | `/api/ha/house` | Every entity worth showing, grouped by HA area |
 | POST | `/api/ha/service` | Call HA service |
+| POST | `/api/system/desktop` | Leave the clock for the desktop, at `{brightness}`; 409 while an alarm rings |
 | POST | `/api/system/shutdown` | Power the Pi off (needs passwordless `sudo shutdown`) |
 
 ## Dev workflow
