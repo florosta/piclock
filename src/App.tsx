@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePlayer } from './hooks/usePlayer'
 import { useEpisodes } from './hooks/useEpisodes'
-import { useBacklight } from './hooks/useBacklight'
+import { ON_PANEL, useBacklight } from './hooks/useBacklight'
 import { useAlarms } from './hooks/useAlarms'
 import { useHA } from './hooks/useHA'
 import { useHouse } from './hooks/useHouse'
@@ -46,6 +46,13 @@ export default function App() {
     const next = pickDefaultEpisode(episodes.episodes, Date.now())
     if (next) player.select(next)
   }, [episodes.episodes])
+
+  async function openDesktop() {
+    // Saves the place, but never finishes the episode: the browser closing could cut that short.
+    await player.unload()
+    // Still here: a fresh list selects an episode again.
+    if (!await settings.openDesktop()) episodes.refresh()
+  }
 
   return (
     <>
@@ -122,6 +129,7 @@ export default function App() {
       {showSettings && (
         <SettingsSheet
           settings={settings}
+          onOpenDesktop={ON_PANEL ? openDesktop : undefined}
           onClose={() => setShowSettings(false)}
         />
       )}

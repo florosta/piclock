@@ -26,10 +26,12 @@ const COLOUR_ROWS = [
 
 interface Props {
   settings: SettingsState
+  /** Given only on the Pi's own screen. */
+  onOpenDesktop?: () => void
   onClose: () => void
 }
 
-export default function SettingsSheet({ settings, onClose }: Props) {
+export default function SettingsSheet({ settings, onOpenDesktop, onClose }: Props) {
   return (
     <Sheet title="Settings" onClose={onClose}>
       <Scroller style={s.body}>
@@ -46,7 +48,14 @@ export default function SettingsSheet({ settings, onClose }: Props) {
           <span>Speech levelling</span>
         </Touchable>
 
-        <Touchable style={s.powerRow} onClick={settings.shutdown} aria-label="Power off">
+        {onOpenDesktop && (
+          <Touchable style={s.systemRow} onClick={onOpenDesktop} aria-label="Desktop">
+            <Icon name="desktop" />
+            <span>Desktop</span>
+          </Touchable>
+        )}
+
+        <Touchable style={s.systemRow} onClick={settings.shutdown} aria-label="Power off">
           <Icon name="power" />
           <span>Power off</span>
         </Touchable>
@@ -182,7 +191,7 @@ const s: Record<string, React.CSSProperties> = {
     width: '100%',
   },
 
-  powerRow: {
+  systemRow: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
     padding: 'var(--s-2) var(--s-3)',
     borderRadius: 'var(--r-md)',

@@ -21,6 +21,8 @@ export interface SettingsState {
   brightness: number
   setBrightness: (value: number) => void
   shutdown: () => void
+  /** Leaves the clock for the Pi's desktop, which closes this page. False if it did not open. */
+  openDesktop: () => Promise<boolean>
   accentColor: string
   setAccentColor: (hex: string) => void
   speechLevelling: boolean
@@ -41,6 +43,15 @@ export function useSettings(backlight: BacklightState): SettingsState {
     fetch('/api/system/shutdown', { method: 'POST' }).catch(() => {})
   }
 
+  function openDesktop() {
+    return fetch('/api/system/desktop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // The desktop has no night face, so it needs the daytime level to be readable.
+      body: JSON.stringify({ brightness: backlight.dayBrightness }),
+    }).then(r => r.ok, () => false)
+  }
+
   function setAccentColor(hex: string) {
     localStorage.setItem(COLOUR_KEY, hex)
     setAccentColorState(hex)
@@ -52,7 +63,7 @@ export function useSettings(backlight: BacklightState): SettingsState {
   }
 
   return {
-    brightness: backlight.brightness, setBrightness: backlight.setBrightness, shutdown, accentColor, setAccentColor,
-    speechLevelling, setSpeechLevelling,
+    brightness: backlight.brightness, setBrightness: backlight.setBrightness, shutdown, openDesktop,
+    accentColor, setAccentColor, speechLevelling, setSpeechLevelling,
   }
 }

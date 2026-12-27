@@ -84,8 +84,11 @@ On the Pi:
 
 It is safe to run again. It installs:
 
-- `mpv`, which plays the alarm, `kanshi`, which rotates the screen, and the app's own packages
-- two systemd services: `piclock` is the server, and `piclock-kiosk` is the browser on the Pi's screen
+- `mpv`, which plays the alarm, `kanshi`, which rotates the screen, `swayidle`, which notices when
+  nobody is touching it, and the app's own packages
+- three systemd services: `piclock` is the server, `piclock-kiosk` is the browser on the Pi's screen,
+  and `piclock-desktop` stands in for it while you use the desktop
+- a Clock icon on the desktop, which brings the clock back
 - `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate the screen and start the
   browser. If you already have either file, it is left alone, and you add the lines from `install.sh`
 - the alarm's voice, Piper and Alba, about 260 MB. If that fails, the alarm plays music alone
@@ -154,6 +157,12 @@ day and night brightness; the hours and delays are in `src/config/screen.ts`.
 Scenes and scripts come first, then lights and smart plugs grouped by Home Assistant area. Add
 one in Home Assistant and it appears here. To change the order, or to rename or hide something,
 edit `SCENE_ORDER`, `AREA_ORDER` and `OVERRIDES` in `src/config/ha.ts`.
+
+### Desktop
+
+Desktop, in Settings on the Pi's own screen, closes the clock so that you can use other apps. The
+clock comes back when you open the Clock icon, when an alarm rings, or after 5 minutes without a
+touch. Your apps stay open behind it. To change the delay, edit `systemd/piclock-desktop.service`.
 
 ### Episodes
 
