@@ -57,6 +57,7 @@ app.get('/api/events', (req, res) => {
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })
   else send('alarm-dismissed', {})
+  send('snooze', { snooze: alarmClock.snoozed() })
   req.on('close', () => sseClients.delete(send))
 })
 
@@ -93,6 +94,7 @@ const alarmClock = createAlarmClock({
     void startUnit('piclock-kiosk')
   },
   onQuiet: () => broadcast('alarm-dismissed', {}),
+  onSnooze: snooze => broadcast('snooze', { snooze }),
 })
 
 app.get('/api/alarms', (_req, res) => res.json(alarmClock.list()))
@@ -555,10 +557,9 @@ app.listen(PORT, '0.0.0.0', err => {
   alarmClock.start()
   const tick = () => {
     alarmClock.tick()
-    const alarm = findNextAlarm(alarmClock.list(), new Date())?.at ?? null
-    const snooze = alarmClock.snoozedUntil()
-    const snoozeFirst = snooze !== null && (!alarm || snooze <= alarm)
-    void alarmSound.prepare(snoozeFirst ? snooze : alarm, snoozeFirst)
+    const snooze = alarmClock.snoozed()
+    const at = findNextAlarm(alarmClock.list(), new Date(), snooze)?.at ?? null
+    void alarmSound.prepare(at, at?.getTime() === snooze?.until)
   }
   tick()
   setInterval(tick, ALARM_TICK_MS)

@@ -44,7 +44,7 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
         {/* Half awake, in the dark: two targets, far apart, impossible to
             confuse — snooze on the left, dismiss lit on the right. */}
         <Key mark="moon" box={SNOOZE} style={s.snooze} onClick={onSnooze}>
-          Snooze {snoozeMinutes}m
+          Snooze {snoozeMinutes} min
         </Key>
         <Key mark="cross" box={DISMISS} style={s.dismiss} onClick={onDismiss}>
           Dismiss

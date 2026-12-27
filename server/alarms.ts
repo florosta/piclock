@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
 import { isDue, isTime } from '../src/lib/alarms.ts'
-import type { Alarm } from '../src/types.ts'
+import type { Alarm, Snooze } from '../src/types.ts'
 import { writeJson } from './jsonFile.ts'
 
 /** An alarm as alarms.json holds it. */
@@ -16,7 +16,7 @@ export interface StoredAlarm extends Alarm {
 interface State {
   /** volume: the sound level to go back to once it stops. */
   ringing: { alarm: Alarm; since: number; volume: string | null } | null
-  snooze: { alarm: Alarm; until: number } | null
+  snooze: Snooze | null
 }
 
 export interface AlarmDeps {
@@ -26,6 +26,8 @@ export interface AlarmDeps {
   stopSound: (volume: string | null) => void
   onRing: (alarm: Alarm) => void
   onQuiet: () => void
+  /** The snooze there is now, at each change: null once it rings, or is ended. */
+  onSnooze: (snooze: Snooze | null) => void
   now?: () => Date
 }
 
@@ -86,8 +88,10 @@ export function createAlarmClock(deps: AlarmDeps) {
   }
 
   function setState(next: Partial<State>) {
+    const { snooze } = state
     state = { ...state, ...next }
     try { writeJson(stateFile, state) } catch (e) { console.error('alarm state not saved:', message(e)) }
+    if (state.snooze !== snooze) deps.onSnooze(state.snooze)
   }
 
   function ring(alarm: Alarm) {
@@ -99,6 +103,11 @@ export function createAlarmClock(deps: AlarmDeps) {
 
   function quiet() {
     deps.stopSound(state.ringing?.volume ?? null)
+  }
+
+  /** Whatever is ringing is another alarm, or this one again: it rings on. */
+  function endSnooze(id: string) {
+    if (state.snooze?.alarm.id === id) setState({ snooze: null })
   }
 
   return {
@@ -135,8 +144,8 @@ export function createAlarmClock(deps: AlarmDeps) {
 
       const { snooze } = state
       if (snooze && t >= snooze.until) {
-        setState({ snooze: null })
         if (t - snooze.until <= ALARM_GRACE_MS) ring(snooze.alarm)
+        setState({ snooze: null })
       }
 
       const alarms = load()
@@ -163,7 +172,8 @@ export function createAlarmClock(deps: AlarmDeps) {
     },
 
     snooze(minutes: number) {
-      const alarm = state.ringing?.alarm ?? { id: 'snooze', time: '', days: [], enabled: true }
+      // Pressed twice, it is not ringing the second time.
+      const alarm = state.ringing?.alarm ?? state.snooze?.alarm ?? { id: 'snooze', time: '', days: [], enabled: true }
       quiet()
       setState({ ringing: null, snooze: { alarm, until: now().getTime() + minutes * 60_000 } })
       deps.onQuiet()
@@ -171,12 +181,13 @@ export function createAlarmClock(deps: AlarmDeps) {
 
     ringing: (): Alarm | null => state.ringing?.alarm ?? null,
 
-    /** When a snooze ends; null if there is none. */
-    snoozedUntil: (): Date | null => (state.snooze ? new Date(state.snooze.until) : null),
+    snoozed: (): Snooze | null => state.snooze,
 
     list: load,
 
-    // These throw if the write fails: the caller must hear that an alarm was not set.
+    // These throw if the write fails: the caller must hear that an alarm was not set. Turning an
+    // alarm off or deleting it ends its snooze, once that is saved. Editing it does not: better one
+    // ring too many than none.
     add(input: AlarmInput): StoredAlarm {
       const alarm = { ...input, id: randomUUID(), armedAt: now().getTime() }
       save([...load(), alarm])
@@ -189,11 +200,13 @@ export function createAlarmClock(deps: AlarmDeps) {
       if (!current) return null
       const alarm = { ...current, ...input, armedAt: now().getTime() }
       save(alarms.map(a => (a.id === id ? alarm : a)))
+      if (input.enabled === false) endSnooze(id)
       return alarm
     },
 
     remove(id: string) {
       save(load().filter(a => a.id !== id))
+      endSnooze(id)
     },
   }
 }

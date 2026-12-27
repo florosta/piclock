@@ -41,8 +41,9 @@ interface Props {
   /** The one open beside the side bar. */
   panel: Panel | null
   player: PlayerState
-  /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
-  nextAlarm: string | null
+  /** When the next alarm, or the snooze, rings: "07:30", with its day if that is over 24 hours off.
+   *  Undefined until the alarms are known. */
+  nextAlarm: string | null | undefined
   /** The side bar in the minute's colours; black and white if not. */
   sideBarColour: boolean
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
