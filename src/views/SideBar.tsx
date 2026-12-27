@@ -52,7 +52,7 @@ interface FaceProps {
   playing: boolean
   /** How far across the controls are solid, 0 to 1: the place in the episode. */
   fill: number
-  /** Where their pale part ends and the fainter one starts, 0 to 1: where the sleep timer stops. */
+  /** Where their pale part ends and the fainter one starts, 0 to 1: where playing will stop. */
   paleTo: number
   /** Where a drag has reached, in seconds; null when not held. */
   place: number | null
