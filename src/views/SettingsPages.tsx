@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { LIMITS } from '../config/settings'
 import type { SettingsState } from '../hooks/useSettings'
-import { minuteStepped, timeText, twoDigits } from '../lib/alarms'
-import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Slider from '../ui/Slider'
 import { u } from '../ui/stage'
 import { piece, s as sheet } from '../ui/styles'
 import Switch from '../ui/Switch'
+import TimePicker from '../ui/TimePicker'
 import Touchable from '../ui/Touchable'
 
 interface PageProps { settings: SettingsState }
@@ -86,31 +85,18 @@ export function ActionLine({ name, main, onClick }: { name: string; main?: boole
   return <Touchable active={main} onClick={onClick} style={sheet.line}>{name}</Touchable>
 }
 
-/** A time on a line, its hours and minutes changed apart: the minutes never change the hour. */
+/** A time on a line. */
 function TimeLine({ label, time, setTime }: { label: string; time: string; setTime: (time: string) => void }) {
-  const [hour, minute] = time.split(':').map(Number)
-  const stepHour = (by: 1 | -1) => setTime(timeText((hour + by + 24) % 24, minute))
-  const stepMinute = (by: 1 | -1) => setTime(timeText(hour, minuteStepped(minute, by)))
   return (
     <div style={{ ...piece, ...sheet.line, ...s.timeLine }} role="group" aria-label={label}>
-      <div>{label}</div>
-      <div style={s.time}>
-        <NumberColumn
-          label={`${label}, hour`} value={twoDigits(hour)} size="small" keyColour="var(--row-key)"
-          onUp={() => stepHour(1)} onDown={() => stepHour(-1)}
-        />
-        <Colon size="small" />
-        <NumberColumn
-          label={`${label}, minutes`} value={twoDigits(minute)} size="small" keyColour="var(--row-key)"
-          onUp={() => stepMinute(1)} onDown={() => stepMinute(-1)}
-        />
-      </div>
+      <div style={s.label}>{label}</div>
+      <TimePicker label={label} time={time} size="small" onChange={setTime} />
     </div>
   )
 }
 
 const s: Record<string, React.CSSProperties> = {
   timeLine: { height: u(204) },
-  time: { marginLeft: 'auto', display: 'flex', gap: u(24) },  // on each side of the colon
+  label: { flex: 1 },
   nightOff: { ...sheet.status, paddingBlock: 0 },
 }

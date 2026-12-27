@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
-import { DAY_NAMES, daysText, minuteStepped, timeText, twoDigits, WEEK } from '../lib/alarms'
+import { DAY_NAMES, daysText, WEEK } from '../lib/alarms'
 import { notASwipe } from '../lib/press'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
-import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { cutShort, s as sheet } from '../ui/styles'
 import SwipeRow, { Bin } from '../ui/SwipeRow'
+import TimePicker from '../ui/TimePicker'
 import Touchable from '../ui/Touchable'
 
 type AlarmData = Omit<Alarm, 'id'>
@@ -128,8 +128,6 @@ function keysDoNotSwipe(e: React.PointerEvent) {
   if ((e.target as Element).closest('button')) notASwipe(e.nativeEvent)
 }
 
-interface Fields { hour: number; minute: number; days: number[] }
-
 function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   /** What it starts from. */
   alarm: AlarmTimes
@@ -140,16 +138,13 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   /** Saved or deleted. Not told if the form has gone by then. */
   onDone: () => void
 }) {
-  const [{ hour, minute, days }, setFields] = useState<Fields>(() => {
-    const [hour, minute] = alarm.time.split(':').map(Number)
-    return { hour, minute, days: alarm.days }
-  })
+  const [{ time, days }, setTimes] = useState(alarm)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
   const form = useRef<HTMLDivElement>(null)
 
-  function change(next: (fields: Fields) => Partial<Fields>) {
-    setFields(fields => ({ ...fields, ...next(fields) }))
+  function change(next: Partial<AlarmTimes>) {
+    setTimes(times => ({ ...times, ...next }))
     setFailed(null)
   }
 
@@ -167,21 +162,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
     // Nothing in it can be pressed until the answer comes, so what is saved is what it shows.
     <div ref={form} inert={sending} onPointerDown={keysDoNotSwipe} style={sheet.rows}>
       <div style={s.columns}>
-        <NumberColumn
-          label="Hours"
-          value={twoDigits(hour)}
-          size="large"
-          onUp={() => change(({ hour }) => ({ hour: (hour + 1) % 24 }))}
-          onDown={() => change(({ hour }) => ({ hour: (hour + 23) % 24 }))}
-        />
-        <Colon size="large" />
-        <NumberColumn
-          label="Minutes"
-          value={twoDigits(minute)}
-          size="large"
-          onUp={() => change(({ minute }) => ({ minute: minuteStepped(minute, 1) }))}
-          onDown={() => change(({ minute }) => ({ minute: minuteStepped(minute, -1) }))}
-        />
+        <TimePicker label="Alarm" time={time} size="large" onChange={time => change({ time })} />
       </div>
 
       <div style={s.keys}>
@@ -190,7 +171,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
             key={day}
             aria-label={DAY_NAMES[day]}
             aria-pressed={days.includes(day)}
-            onClick={() => change(({ days }) => ({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] }))}
+            onClick={() => change({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] })}
             active={days.includes(day)}
             style={s.day}
           >
@@ -199,7 +180,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
         ))}
         <Touchable
           aria-pressed={days.length === 0}
-          onClick={() => change(() => ({ days: [] }))}
+          onClick={() => change({ days: [] })}
           active={days.length === 0}
           style={{ ...s.day, ...s.once }}
         >
@@ -214,7 +195,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
           </Touchable>
         )}
         <Touchable
-          onClick={() => send('save', () => onSave({ time: timeText(hour, minute), days, enabled: true }))}
+          onClick={() => send('save', () => onSave({ time, days, enabled: true }))}
           active
           style={s.foot}
         >
@@ -245,7 +226,7 @@ const s: Record<string, React.CSSProperties> = {
   state: { ...key, flex: 'none', width: u(144), height: u(ROW) },
 
   // The digits' feet are at 310 on the screen, as the night hours' are.
-  columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center', gap: u(62) },
+  columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center' },
   keys: { display: 'flex', gap: u(STAGE.gap) },
   day: { ...key, height: u(84) },
   once: { flex: 1.4 },
