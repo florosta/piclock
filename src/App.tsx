@@ -27,7 +27,7 @@ export default function App() {
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
   const settings = useSettings()
-  const { speechLevelling, sleepTimerMinutes, snoozeMinutes } = settings.values
+  const { speechLevelling, sleepTimerMinutes, snoozeMinutes, sideBarColour } = settings.values
   const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
   // Asleep at night: the face holds still.
   const still = backlight.night && backlight.asleep
@@ -74,6 +74,7 @@ export default function App() {
         asleep={backlight.asleep}
         panel={panel.open}
         nextAlarm={alarms.nextAlarm}
+        sideBarColour={sideBarColour}
         clockEntities={CLOCK_ENTITIES.map(config => ({
           config,
           state: ha.states.find(s => s.entity_id === config.id) ?? null,
