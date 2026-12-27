@@ -14,7 +14,10 @@ import Touchable from '../ui/Touchable'
 
 type AlarmData = Omit<Alarm, 'id'>
 
-const NEW_ALARM: AlarmData = { time: '07:30', days: [1, 2, 3, 4, 5], enabled: true }
+/** What the form sets. */
+type AlarmTimes = Pick<Alarm, 'time' | 'days'>
+
+const NEW_ALARM: AlarmTimes = { time: '07:30', days: [1, 2, 3, 4, 5] }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
 
@@ -99,7 +102,7 @@ function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
                 <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
               </Touchable>
               <Touchable
-                aria-label={alarm.enabled ? 'Disable alarm' : 'Enable alarm'}
+                aria-label={`${alarm.enabled ? 'Disable' : 'Enable'} ${alarm.time}`}
                 onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
                 active={alarm.enabled}
                 style={s.state}
@@ -116,7 +119,8 @@ function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
 
 function AlarmForm({ alarm, onSave, onDelete }: {
   /** What it starts from. */
-  alarm: AlarmData
+  alarm: AlarmTimes
+  /** Saving an alarm turns it on. */
   onSave: (data: AlarmData) => void
   /** Not for a new one. */
   onDelete?: () => void
@@ -175,7 +179,7 @@ function AlarmForm({ alarm, onSave, onDelete }: {
       <div style={s.keys}>
         {onDelete && <Touchable onClick={onDelete} style={s.foot}>Delete</Touchable>}
         <Touchable
-          onClick={() => onSave({ time: `${pad(hour)}:${pad(minute)}`, days, enabled: alarm.enabled })}
+          onClick={() => onSave({ time: `${pad(hour)}:${pad(minute)}`, days, enabled: true })}
           active
           style={s.foot}
         >
