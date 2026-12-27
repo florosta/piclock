@@ -5,20 +5,25 @@ import { parseSettings, readSaved, stepped } from './settings.ts'
 
 test('parseSettings: takes any of the fields, and leaves out what it does not know', () => {
   assert.deepEqual(parseSettings({ snoozeMinutes: 5, alarmVoice: false, other: 1 }), { snoozeMinutes: 5, alarmVoice: false })
-  assert.deepEqual(parseSettings({ colonPulse: false }), { colonPulse: false })
   assert.deepEqual(parseSettings({}), {})
 })
 
 test('parseSettings: one bad value refuses the whole change', () => {
   const bad = [null, 'x', [], { alarmVolume: 59 }, { alarmVolume: 101 }, { alarmVolume: '85' }, { alarmVolume: NaN },
     { snoozeMinutes: 0 }, { snoozeMinutes: 2.5 }, { sleepTimerMinutes: 7 }, { nightFrom: 24 }, { dayBrightness: 0 },
-    { alarmVoice: 'off' }, { colonPulse: 1 }, { accentColor: 'red' }, { clockFace: 'gone' }, { snoozeMinutes: 5, nightTo: -1 }]
+    { alarmVoice: 'off' }, { snoozeMinutes: 5, nightTo: -1 }]
   for (const body of bad) assert.equal(parseSettings(body), null, JSON.stringify(body))
 })
 
 test('readSaved: a bad value is dropped and the rest kept', () => {
-  assert.deepEqual(readSaved({ clockFace: 'gone', snoozeMinutes: 5 }), { snoozeMinutes: 5 })
+  assert.deepEqual(readSaved({ alarmVolume: 20, snoozeMinutes: 5 }), { snoozeMinutes: 5 })
   for (const data of [null, 'x', []]) assert.deepEqual(readSaved(data), {})
+})
+
+test('settings saved by the old clock load, without its face, colour and colon', () => {
+  const old = { clockFace: 'alien-block', accentColor: '#e87272', colonPulse: false, snoozeMinutes: 5 }
+  assert.deepEqual(readSaved(old), { snoozeMinutes: 5 })
+  assert.deepEqual(parseSettings(old), { snoozeMinutes: 5 })
 })
 
 test('every default is allowed', () => assert.deepEqual(parseSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS))

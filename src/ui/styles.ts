@@ -33,6 +33,16 @@ export const s: Record<string, React.CSSProperties> = {
   row: { flex: 1, minWidth: 0, height: u(108), textAlign: 'left', fontWeight: 'inherit' },
   title: { fontSize: u(28), lineHeight: u(32), ...lines(2) },
 
+  // A line of Settings: four fill the screen.
+  line: {
+    height: u(147), padding: `0 ${u(36)}`,
+    display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: u(28),
+    fontSize: u(36), fontWeight: 'inherit',
+  },
+  // Two by two, or side by side.
+  pairs: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: u(STAGE.gap) },
+  lineValue: { marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' },
+
   /* The panels still to be redrawn */
   inset: { padding: `var(--s-1) ${u(36)}` },
   label: {

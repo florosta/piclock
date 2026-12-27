@@ -1,4 +1,3 @@
-import { CLOCK_FACES } from './clockFaces.ts'
 import { MAX_LEVEL, MIN_LEVEL } from './screen.ts'
 
 /** Everything chosen in Settings but the main volume, which belongs to the Pi's sound system. */
@@ -11,11 +10,6 @@ export interface Settings {
   /** Night, as hours of the day: from the first, up to the second. The same twice is no night. */
   nightFrom: number
   nightTo: number
-  accentColor: string
-  /** An id in CLOCK_FACES. */
-  clockFace: string
-  /** Whether the clock's colon swells and fades. */
-  colonPulse: boolean
   speechLevelling: boolean
   /** Backlight levels. */
   dayBrightness: number
@@ -33,9 +27,6 @@ export const DEFAULT_SETTINGS: Settings = {
   alarmVoice: true,
   nightFrom: 21,
   nightTo: 7,
-  accentColor: '#e8c97a',
-  clockFace: CLOCK_FACES[0].id,
-  colonPulse: true,
   speechLevelling: true,
   dayBrightness: 15,
   nightBrightness: 1,

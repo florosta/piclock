@@ -33,6 +33,16 @@ test('a second change keeps the first', t => {
   assert.deepEqual(written(), { snoozeMinutes: 5, alarmVolume: 60 })
 })
 
+test('a file from the old clock: what is gone is ignored, the rest is kept, and the next change tidies it', t => {
+  const { boot, file, written } = setup(t)
+  const kept = { snoozeMinutes: 5, alarmVolume: 70, alarmVoice: false, nightFrom: 22 }
+  writeFileSync(file, JSON.stringify({ accentColor: '#e87272', clockFace: 'modak', colonPulse: false, ...kept }))
+  const settings = boot()
+  assert.deepEqual(settings.get(), { ...DEFAULT_SETTINGS, ...kept })
+  settings.update({ snoozeMinutes: 6 })
+  assert.deepEqual(written(), { ...kept, snoozeMinutes: 6 })
+})
+
 test('a damaged file: the defaults, and it can be saved over', t => {
   const { boot, file, written } = setup(t)
   writeFileSync(file, '{"snooze')
