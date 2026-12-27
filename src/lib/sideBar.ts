@@ -45,7 +45,8 @@ export function barCloses(bar: Bar): boolean {
 
 /**
  * The podcast's controls, as shares of their width from the left: solid up to the place in the
- * episode, then pale up to where the sleep timer will stop it, and fainter past there.
+ * episode, then pale over what will play, and fainter over what will not. Playing, that is up to
+ * where the sleep timer stops it; paused, none of it.
  */
 export function controlsFill({ playing, sleepTimer, elapsed, duration }: {
   playing: boolean
@@ -55,8 +56,9 @@ export function controlsFill({ playing, sleepTimer, elapsed, duration }: {
 }): { fill: number; paleTo: number } {
   if (!(duration > 0)) return { fill: 0, paleTo: 1 }
   const share = (seconds: number) => Math.max(0, Math.min(1, seconds / duration))
-  const stops = playing && sleepTimer !== null
-  return { fill: share(elapsed), paleTo: stops ? share(elapsed + sleepTimer) : 1 }
+  const fill = share(elapsed)
+  if (!playing) return { fill, paleTo: fill }
+  return { fill, paleTo: sleepTimer === null ? 1 : share(elapsed + sleepTimer) }
 }
 
 /** A place in an episode, or its length: "24:48", and "102:10" past the hour. */

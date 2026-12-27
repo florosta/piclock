@@ -103,8 +103,9 @@ test('controlsFill: playing, solid to the place and pale to where the sleep time
   assert.deepEqual(controlsFill({ ...timed, elapsed: 0 }), { fill: 0, paleTo: 0.5 })
 })
 
-test('controlsFill: paused, the place stays and it is pale to the end', () => {
-  assert.deepEqual(controlsFill({ ...timed, playing: false }), { fill: 0.25, paleTo: 1 })
+test('controlsFill: paused, the place stays and nothing is pale', () => {
+  for (const sleepTimer of [600, null])
+    assert.deepEqual(controlsFill({ ...timed, playing: false, sleepTimer }), { fill: 0.25, paleTo: 0.25 })
 })
 
 test('controlsFill: with no timer, pale to the end', () => {
