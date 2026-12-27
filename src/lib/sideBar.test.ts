@@ -17,6 +17,19 @@ test('a tap opens it, with the time to close running, and a second closes it', (
   assert.equal(barCloses(after('tap', 'tap')), false)
 })
 
+test('a swipe shows or hides it, and does nothing if that is how it is', () => {
+  assert.equal(open(after('show')), true)
+  assert.equal(barCloses(after('show')), true)
+  assert.deepEqual(after('show', 'show'), after('show'))
+  assert.equal(open(after('show', 'hide')), false)
+  assert.deepEqual(after('hide'), shut)
+})
+
+test('a swipe changes nothing while playing or beside a panel, then or later', () => {
+  for (const bar of [after('play'), after('tap', 'panel')])
+    for (const event of ['show', 'hide'] as const) assert.deepEqual(barAfter(bar, event), bar)
+})
+
 test('while playing it is open, a tap changes nothing and nothing closes it', () => {
   const bar = after('play')
   assert.equal(open(bar), true)

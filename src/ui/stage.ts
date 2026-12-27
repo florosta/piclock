@@ -1,7 +1,12 @@
-import { SLIDE_MS } from '../config/clock'
+import { SLIDE_MS, STAGE } from '../config/clock'
 
 /** A length in the stage's own units (config/clock.ts). */
 export function u(units: number) { return `calc(var(--u) * ${units})` }
+
+/** The same length now, in px: --u (index.css) for scripts. */
+export function toPx(units: number) {
+  return units * Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height)
+}
 
 /** How the side bar, the numbers and the panels slide, together. With the class `slides`. */
 export const SLIDING = `transform ${SLIDE_MS}ms cubic-bezier(0.215, 0.61, 0.355, 1)`
