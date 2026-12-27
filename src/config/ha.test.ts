@@ -55,7 +55,7 @@ test('scenesIn finds scenes whatever area they report', () => {
 })
 
 test('what plugs in is drawn with a plug, a light with a bulb', () => {
-  const icon = (e: DiscoveredEntity) => iconFor(configFor(e), e.state)
+  const icon = (e: DiscoveredEntity) => iconFor(configFor(e))
   assert.equal(icon(entity('switch.kettle', 'Kettle', { device_class: 'outlet' })), 'plug')
   assert.equal(icon(entity('switch.fan', 'Fan', { device_class: 'plug' })), 'plug')
   assert.equal(icon(entity('light.lamp', 'Lamp')), 'bulb')
@@ -64,8 +64,8 @@ test('what plugs in is drawn with a plug, a light with a bulb', () => {
 test('a script or scene is drawn with the moon', () => {
   const config = configFor(entity('script.goodnight', 'Goodnight'))
   assert.equal(config.type, 'scene')
-  assert.equal(iconFor(config, 'off'), 'moon')
-  assert.equal(iconFor(configFor(entity('scene.movie_night', 'Movie Night')), 'unknown'), 'moon')
+  assert.equal(iconFor(config), 'moon')
+  assert.equal(iconFor(configFor(entity('scene.movie_night', 'Movie Night'))), 'moon')
 })
 
 test('sceneCall runs a script or scene with turn_on', () => {

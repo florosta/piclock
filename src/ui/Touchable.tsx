@@ -161,7 +161,6 @@ const on = {
   background: 'var(--ink)',
   color: 'var(--ground)',
   '--quiet': 'var(--quiet-on)',
-  opacity: 1,
 } as React.CSSProperties
 
 const off: React.CSSProperties = {

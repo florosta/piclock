@@ -23,7 +23,3 @@ export const LIGHT_COLOURS: readonly Pair[] = toned.filter(({ tone }) => tone ==
 
 /** The alarm's Snooze key: its step from the ground towards the ink. */
 export const KEY_STEP = 0.18
-/** A panel row's step towards the ink. */
-export const ROW_STEP = 0.1
-/** Quiet text's opacity. */
-export const QUIET = 0.85

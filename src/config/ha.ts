@@ -186,13 +186,6 @@ export function sortEntities(entities: EntityConfig[]): EntityConfig[] {
   return [...entities].sort((a, b) => rank(a.type) - rank(b.type) || a.label.localeCompare(b.label))
 }
 
-const WEATHER_ICON: Record<string, IconName> = {
-  'sunny': 'sun', 'clear-night': 'moon', 'partlycloudy': 'cloudSun', 'cloudy': 'cloud',
-  'rainy': 'rain', 'pouring': 'rain', 'snowy': 'snow', 'snowy-rainy': 'snow',
-  'fog': 'fog', 'windy': 'wind', 'lightning': 'bolt', 'lightning-rainy': 'bolt',
-  'hail': 'snow',
-}
-
 /** One word of at most 7 letters: the side bar's column holds "Thunder -10°" and no more. */
 const SHORT_WEATHER: Record<string, string> = {
   'clear-night': 'Clear', 'cloudy': 'Cloudy', 'exceptional': 'Extreme', 'fog': 'Fog', 'hail': 'Hail',
@@ -207,13 +200,13 @@ const SENSOR_ICON: Record<string, IconName> = {
 
 /** Derived from the entity's own type and format, so config/ha.ts stays one
  *  line per entity. Set `icon` on the entity to override. */
-export function iconFor(config: EntityConfig, state: string): IconName {
+export function iconFor(config: EntityConfig): IconName {
   if (config.icon) return config.icon
   switch (config.type) {
     case 'toggle':  return 'bulb'
     case 'climate': return 'radiator'
     case 'scene':   return 'moon'
-    case 'weather': return WEATHER_ICON[state] ?? 'unknown'
+    case 'weather': return 'unknown'
     case 'sensor':  return SENSOR_ICON[config.format ?? ''] ?? 'unknown'
   }
 }

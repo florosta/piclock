@@ -22,34 +22,11 @@
   --press: rgba(128, 128, 128, 0.35);  /* over what is pressed: shows on black and on white */
   --font: 'Space Grotesk', system-ui, sans-serif;
 
-  /* Opacity scale — one ladder for every de-emphasised element. Text is never below
-     --o-secondary, the least that reads clearly, and
-     never dimmed twice: not itself and its row too. Night goes lower on purpose. */
-  --o-full: 1;
-  --o-secondary: 0.65;
+  /* Opacity: one step for each reason to be fainter. Text is never dimmed twice, itself and its
+     row too. Night goes lower on purpose. */
   --o-disabled: 0.35;
   --o-pressed: 0.35;     /* a symbol or word with no block of its own, while a finger is on it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
-
-  /* Type scale — every font-size in the app comes from here */
-  --t-display: 28vw;   /* the clock, in Alien Block — measured: fills 1280px edge to edge */
-  --t-jumbo: 20vw;     /* alarm-firing time */
-  --t-xl: 6vw;         /* alarm rows, big numerals */
-  --t-lg: 4vw;         /* sheet values */
-  --t-md: 2.8vw;       /* body text, buttons */
-  --t-sm: 2.2vw;       /* labels */
-  --t-xs: 1.8vw;       /* meta, section headers */
-
-  /* Spacing scale. The screen is small, so everything uses the same few gaps:
-     --s-2 at the edges and between sections, --s-1 between rows, tiles and keys,
-     and --s-1 by --s-2 inside a card. */
-  --s-1: 0.8vw;
-  --s-2: 1.6vw;
-  --s-3: 2.4vw;
-  --s-4: 3.2vw;
-  --s-5: 4.8vw;
-
-  --tap: 7vw;  /* the least height of anything pressed: about 1cm on the Pi's screen */
 
   /* One unit of the clock's stage (config/clock.ts), which is 1280 by 720: the most that
      shows all of it, whatever the window's shape. */

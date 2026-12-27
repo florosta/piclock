@@ -222,7 +222,7 @@ function Area({ label, box, within, corners, disabled, onClick }: {
   onClick: () => void
 }) {
   return (
-    <Touchable aria-label={label} onClick={onClick} disabled={disabled} pressStyle={s.pressed}
+    <Touchable aria-label={label} onClick={onClick} disabled={disabled}
       style={{ ...s.touch, ...boxAt(box, within), borderRadius: corners }}>
       {null}
     </Touchable>
@@ -264,7 +264,6 @@ const s: Record<string, React.CSSProperties> = {
   // A drag is ours, not a scroll that the browser takes over.
   podcast: { position: 'absolute', ...boxAt(PODCAST), touchAction: 'none' },
   held: { '--press': 'transparent' } as React.CSSProperties,
-  touch: { position: 'absolute', background: 'transparent', opacity: 1 },
-  pressed: { background: 'var(--press)' },
+  touch: { position: 'absolute', background: 'transparent' },
   cog: { '--press': 'transparent' } as React.CSSProperties,
 }

@@ -69,7 +69,7 @@ export default function HADashboard({ house, onClose }: Props) {
                     aria-pressed={entity.state === 'on'}
                     style={s.thing}
                   >
-                    <Icon name={iconFor(config, entity.state)} style={{ fontSize: u(34) }} />
+                    <Icon name={iconFor(config)} style={{ fontSize: u(34) }} />
                     <span style={lines(2)}>{config.label}</span>
                   </Touchable>
                 )}

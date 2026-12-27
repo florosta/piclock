@@ -10,7 +10,6 @@ export interface PlayerState {
   audioRef: React.RefObject<HTMLAudioElement | null>
   currentEpisode: Episode | null
   playing: boolean
-  progress: number        // 0–1
   elapsed: number         // seconds
   sleepTimer: number | null  // seconds remaining, null = off
   select: (episode: Episode) => void   // load without playing; the one already playing plays on
@@ -67,7 +66,6 @@ export function usePlayer(
   // Both must be updated together in select() and clear(). Do not remove the ref.
   const currentEpisodeRef = useRef<Episode | null>(null)
   const [playing, setPlaying] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [elapsed, setElapsed] = useState(0)
   const [sleepTimerEnds, setSleepTimerEnds] = useState<number | null>(null)
   const [sleepTimer, setSleepTimerDisplay] = useState<number | null>(null)
@@ -102,17 +100,12 @@ export function usePlayer(
     return reportProgress(ep, position, duration)
   }, [])
 
-  const showPlace = useCallback((position: number, duration: number) => {
-    setProgress(duration > 0 ? position / duration : 0)
-    setElapsed(position)
-  }, [])
-
   // Detach the current episode: nothing selected, nothing loaded.
   const clear = useCallback(() => {
     const el = audioRef.current
     if (el) { el.pause(); el.src = '' }
     setPlaying(false)
-    setProgress(0); setElapsed(0)
+    setElapsed(0)
     setSleepTimerEnds(null)
     currentEpisodeRef.current = null
     setCurrentEpisode(null)
@@ -188,7 +181,7 @@ export function usePlayer(
     const el = audioRef.current
     if (!el) return
     const onTimeUpdate = () => {
-      if (el.duration && startTimeRef.current === null) showPlace(el.currentTime, el.duration)
+      if (el.duration && startTimeRef.current === null) setElapsed(el.currentTime)
     }
     const onDurationChange = () => {
       if (startTimeRef.current !== null && el.duration) {
@@ -209,7 +202,7 @@ export function usePlayer(
       settleCurrent(false)
       el.src = ''
       startTimeRef.current = position
-      showPlace(position, ep.duration)
+      setElapsed(position)
     }
     const onEnded = () => { setPlaying(false); setSleepTimerEnds(null); settleCurrent() }
     el.addEventListener('timeupdate', onTimeUpdate)
@@ -224,7 +217,7 @@ export function usePlayer(
       el.removeEventListener('ended', onEnded)
       el.removeEventListener('error', onError)
     }
-  }, [settleCurrent, showPlace])
+  }, [settleCurrent])
 
   // Sleep timer countdown — auto-pauses when it hits zero
   useEffect(() => {
@@ -277,11 +270,11 @@ export function usePlayer(
     placesRef.current.set(episode.id, place)
     startTimeRef.current = place.position
     setPlaying(false)
-    showPlace(place.position, episode.duration)
+    setElapsed(place.position)
     setSleepTimerEnds(null)
     currentEpisodeRef.current = episode
     setCurrentEpisode(episode)
-  }, [settleCurrent, saveMoved, showPlace])
+  }, [settleCurrent, saveMoved])
 
   // Play the currently selected episode
   const play = useCallback(() => {
@@ -341,13 +334,13 @@ export function usePlayer(
     else {
       // Nothing loaded yet, as before the first play: start from there once it is.
       startTimeRef.current = to
-      showPlace(to, duration)
+      setElapsed(to)
     }
     // Playing saves itself. Otherwise save soon, so that quick rewinds share one save.
     if (sessionRef.current) { heardOrMovedRef.current = true; return }
     if (moveSaveRef.current !== null) clearTimeout(moveSaveRef.current)
     moveSaveRef.current = setTimeout(saveMoved, MOVE_SAVE_DELAY_MS)
-  }, [saveMoved, showPlace])
+  }, [saveMoved])
 
   const skip = useCallback((seconds: number) => move(at => Math.max(0, at + seconds)), [move])
   const seekTo = useCallback((ratio: number) => move((_, length) => ratio * length), [move])
@@ -361,7 +354,7 @@ export function usePlayer(
   const settled = useCallback(() => lastSettleRef.current, [])
 
   return {
-    audioRef, currentEpisode, playing, progress, elapsed, sleepTimer,
+    audioRef, currentEpisode, playing, elapsed, sleepTimer,
     select, play, stop, unload, settled, skip, seekTo, setSleepTimer, cancelSleepTimer, speech,
   }
 }

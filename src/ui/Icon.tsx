@@ -15,27 +15,19 @@
  */
 
 export type IconName =
-  | 'rewind' | 'pause'
   | 'volumeDown' | 'volumeUp'
-  | 'list' | 'alarm' | 'home'
   | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
   | 'back'
   | 'bulb' | 'plug' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
-  | 'sun' | 'cloud' | 'cloudSun' | 'rain' | 'snow' | 'fog' | 'wind' | 'unknown'
-  | 'settings'
+  | 'sun' | 'unknown'
 
 /** Icons whose holes need evenodd rather than nonzero winding. */
 const EVENODD = new Set<IconName>([
-  'alarm', 'home', 'coin', 'unknown', 'bulb', 'radiator',
-  'door', 'settings',
+  'coin', 'unknown', 'bulb', 'radiator', 'door',
 ])
 
 const PATHS: Record<IconName, React.ReactNode> = {
-  // ── transport ──────────────────────────────────────────────────────────
-  rewind: <path d="M11.4 4.8v14.4L2.6 12zM21.4 4.8v14.4L12.6 12z" />,
-  pause: <path d="M5.2 3.6h4.6v16.8H5.2zM14.2 3.6h4.6v16.8h-4.6z" />,
-
   // ── volume: cone plus filled arc bands, computed as annulus sectors ────
   volumeDown: <>
     <path d="M2.6 9h4.3l5.5-4.8v15.6L6.9 15H2.6z" />
@@ -46,15 +38,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <path d="M15.39 5.71A9.4 9.4 0 0 1 15.39 18.29L14.05 17.09A7.6 7.6 0 0 0 14.05 6.91Z" />
     <path d="M18.06 3.3A13 13 0 0 1 18.06 20.7L16.72 19.49A11.2 11.2 0 0 0 16.72 4.51Z" />
   </>,
-
-  // ── navigation ─────────────────────────────────────────────────────────
-  list: <>
-    <rect x="2.8" y="5" width="18.4" height="2.9" rx="1.45" />
-    <rect x="2.8" y="10.55" width="18.4" height="2.9" rx="1.45" />
-    <rect x="2.8" y="16.1" width="18.4" height="2.9" rx="1.45" />
-  </>,
-  alarm: <path d="M12 5.6a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2zm1.15 3.2v4.6l3.1 2.15-1.3 1.85-4.1-2.85V8.8zM2.4 5.5 6.5 2.1l1.7 2.05L4.1 7.55zm19.2 0L17.5 2.1l-1.7 2.05 4.1 3.4z" />,
-  home: <path d="M12 2.6 1.6 11.3h3V21.4h14.8V11.3h3zm-2.2 12.2h4.4v6.6H9.8z" />,
 
   // ── controls ───────────────────────────────────────────────────────────
   close: <path d="m5 1.5 7 7 7-7L22.5 5l-7 7 7 7-3.5 3.5-7-7-7 7L1.5 19l7-7-7-7z" />,
@@ -81,31 +64,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
   person: <path d="M12 1.8a4.2 4.2 0 1 1 0 8.4 4.2 4.2 0 0 1 0-8.4zm0 10.2c4.4 0 8 2.6 8 5.8v4.2H4V17.8c0-3.2 3.6-5.8 8-5.8z" />,
   coin: <path d="M1.8 5.2h20.4v13.6H1.8zm10.2 3.4a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" />,
 
-  // ── weather ────────────────────────────────────────────────────────────
+  // ── other ──────────────────────────────────────────────────────────────
   sun: <>
     <circle cx="12" cy="12" r="5.2" />
     <path d="M10.6 1h2.8v3.4h-2.8zm0 18.6h2.8V23h-2.8zM1 10.6h3.4v2.8H1zm18.6 0H23v2.8h-3.4zM3.5 5.5l2-2 2.4 2.4-2 2zm12.6 12.6 2-2 2.4 2.4-2 2zM18.5 3.5l2 2-2.4 2.4-2-2zM5.9 16.1l2 2-2.4 2.4-2-2z" />
   </>,
-  cloud: <path d="M6.9 20.2a4.9 4.9 0 0 1-.5-9.8 6.1 6.1 0 0 1 11.7-1.3 4.5 4.5 0 0 1 .4 11.1z" />,
-  cloudSun: <>
-    <circle cx="7.4" cy="6.4" r="3.2" />
-    <path d="M6.2 1.2h2.4v2.2H6.2zm0 8.4h2.4v2.2H6.2zM1.4 5.2h2.2v2.4H1.4zm9.8 0h2.2v2.4h-2.2z" />
-    <path d="M10.2 21.4a4.4 4.4 0 0 1-.4-8.8 5.6 5.6 0 0 1 10.7-1.1 4.1 4.1 0 0 1 .4 9.9z" />
-  </>,
-  rain: <>
-    <path d="M7.2 15.6a4.4 4.4 0 0 1-.4-8.8 5.6 5.6 0 0 1 10.7-1.2 4.2 4.2 0 0 1 .4 10z" />
-    <path d="M7.6 17.4h2.5l-1.4 4.9H6.2zm4.9 0H15l-1.4 4.9h-2.5zm4.9 0h2.5l-1.4 4.9h-2.5z" />
-  </>,
-  snow: <>
-    <path d="M7.2 15.2a4.4 4.4 0 0 1-.4-8.8 5.6 5.6 0 0 1 10.7-1.2 4.2 4.2 0 0 1 .4 10z" />
-    <circle cx="8.4" cy="19" r="1.5" /><circle cx="12" cy="21.4" r="1.5" /><circle cx="15.6" cy="19" r="1.5" />
-  </>,
-  fog: <path d="M3 6.2h18v2.7H3zm2.4 5.5h16.2v2.7H5.4zM3 17.2h13.8v2.7H3z" />,
-  wind: <path d="M2.6 6.4h9.8a2.2 2.2 0 1 0-2.2-2.2H7.4a4.9 4.9 0 1 1 4.9 4.9H2.6zm0 8.5h11.9a4.9 4.9 0 1 1-4.9 4.9h2.8a2.2 2.2 0 1 0 2.2-2.2H2.6z" />,
   unknown: <path d="M12 2.4a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2zm-.2 3.8a3.7 3.7 0 0 1 2 6.8c-.5.3-.7.6-.7 1v.8h-2.4v-1.2c0-1.1.5-1.8 1.5-2.4.7-.4 1-.8 1-1.4a1.4 1.4 0 0 0-2.8 0H8a3.7 3.7 0 0 1 3.8-3.6zM10.7 16.4h2.6V19h-2.6z" />,
-
-  // ── system ─────────────────────────────────────────────────────────────
-  settings: <path d="M10.1 2h3.8l.6 2.8a7.5 7.5 0 0 1 2.2 1.3l2.7-.9 1.9 3.3-2 1.9a7.5 7.5 0 0 1 0 3.2l2 1.9-1.9 3.3-2.7-.9a7.5 7.5 0 0 1-2.2 1.3L13.9 22h-3.8l-.6-2.8a7.5 7.5 0 0 1-2.2-1.3l-2.7.9-1.9-3.3 2-1.9a7.5 7.5 0 0 1 0-3.2l-2-1.9 1.9-3.3 2.7.9A7.5 7.5 0 0 1 9.5 4.8z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />,
 }
 
 interface Props {
