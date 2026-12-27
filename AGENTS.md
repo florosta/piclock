@@ -91,14 +91,16 @@ src/
                          list rows)
   views/
     ClockView.tsx      — primary UI, in tiers: conditions/date along the top edge,
-                         clock, one row of equal keys: back 20s, play/pause (one
-                         key; play arms the 15-min sleep timer, pause cancels
-                         it), episodes, alarm, house, then one small now-playing
-                         line (show, episode title, sleep timer as moon + m:ss
-                         while it runs; nothing at all when nothing is selected)
-                         just above the progress bar. Volume is in Settings. Settings
-                         and the progress bar stay quiet. Entities in the line
-                         above the clock are CLOCK_ENTITIES in config/ha.ts
+                         clock, one row of keys, then one small now-playing line
+                         (show and episode title; nothing at all when nothing is
+                         selected) just above the progress bar. The keys: back
+                         20s, play/pause (play arms the 15-min sleep timer, pause
+                         cancels it), episodes, alarm, house; play and house are
+                         wide, the rest square. While the sleep timer runs, the
+                         progress bar lights the stretch it will still play.
+                         Settings (which has the volume) and the progress bar
+                         stay quiet. Entities in the line above the clock are
+                         CLOCK_ENTITIES in config/ha.ts
     EpisodePicker.tsx  — the picker: podcast list, then one show's episodes. Opens
                          on the selected episode's show (back arrow up to the
                          podcasts), or on the podcasts if nothing is selected.
@@ -160,6 +162,8 @@ deploy.sh              — build → rsync → restart both services
 - **Every value comes from a token** in `src/index.css`: type (`--t-display`…`--t-xs`),
   spacing (`--s-1`…`--s-5`), radii (`--r-*`), opacity (`--o-full`…`--o-disabled`).
   No raw `vw` font sizes or one-off opacities in a view — add a token instead
+- **Spacing**: `--s-2` at the edges and between sections, `--s-1` between rows, tiles and keys, and
+  `--s-1` by `--s-2` inside a card. Anything pressed is at least `--tap` high
 - Dark amber palette: `--amber: #e8c97a`, `--bg: #0a0a0a`
 - **No strokes anywhere.** There is no `--border` token: depth comes from stacked
   fills (`--bg` → `--surface` → `--surface-raised`), and separation between rows or

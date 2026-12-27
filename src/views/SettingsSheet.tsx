@@ -15,21 +15,17 @@ import Touchable from '../ui/Touchable'
 // What the clock face tiles show.
 const SAMPLE_TIME = new Date(2000, 0, 1, 12, 34)
 
-const COLOUR_ROWS = [
-  [
-    { label: 'Amber',      hex: '#e8c97a' },
-    { label: 'Red',        hex: '#e87272' },
-    { label: 'Green',      hex: '#7ae8a0' },
-    { label: 'Blue',       hex: '#7ab8e8' },
-    { label: 'White',      hex: '#dde0e4' },
-  ],
-  [
-    { label: 'Dark amber', hex: '#b08030' },
-    { label: 'Dark red',   hex: '#b04848' },
-    { label: 'Dark green', hex: '#48b078' },
-    { label: 'Dark blue',  hex: '#4898c8' },
-    { label: 'Slate',      hex: '#8090a0' },
-  ],
+const COLOURS = [
+  { label: 'Amber',      hex: '#e8c97a' },
+  { label: 'Red',        hex: '#e87272' },
+  { label: 'Green',      hex: '#7ae8a0' },
+  { label: 'Blue',       hex: '#7ab8e8' },
+  { label: 'White',      hex: '#dde0e4' },
+  { label: 'Dark amber', hex: '#b08030' },
+  { label: 'Dark red',   hex: '#b04848' },
+  { label: 'Dark green', hex: '#48b078' },
+  { label: 'Dark blue',  hex: '#4898c8' },
+  { label: 'Slate',      hex: '#8090a0' },
 ]
 
 interface Props {
@@ -76,15 +72,13 @@ export default function SettingsSheet({ settings, volume, onOpenDesktop, onClose
 }
 
 function VolumeSlider({ volume }: { volume: VolumeState }) {
-  const muted = volume.value === 0
   return (
     <Slider
-      icon={muted ? 'volumeDown' : 'volumeUp'}
+      icon={volume.value === 0 ? 'volumeDown' : 'volumeUp'}
       percent={volume.value}
       ratio={volume.value / 100}
       onRatio={ratio => volume.set(ratio * 100)}
     >
-      {muted && <span style={s.colourLabel}>muted</span>}
       {!volume.systemVolume && <span style={s.colourLabel}>app only</span>}
     </Slider>
   )
@@ -108,23 +102,21 @@ function ColourPicker({ accent, setAccent }: { accent: string; setAccent: (hex: 
   return (
     <div style={s.colourBlock}>
       <span style={s.colourLabel}>Colour</span>
-      {COLOUR_ROWS.map((row, i) => (
-        <div key={i} style={s.swatches}>
-          {row.map(({ label, hex }) => {
-            const active = hex.toLowerCase() === accent.toLowerCase()
-            return (
-              <Touchable
-                key={hex}
-                style={{ ...s.swatchOuter, background: active ? 'var(--surface-track)' : 'transparent' }}
-                onClick={() => setAccent(hex)}
-                aria-label={label}
-              >
-                <div style={{ ...s.swatchInner, background: hex }} />
-              </Touchable>
-            )
-          })}
-        </div>
-      ))}
+      <div style={s.swatches}>
+        {COLOURS.map(({ label, hex }) => {
+          const active = hex.toLowerCase() === accent.toLowerCase()
+          return (
+            <Touchable
+              key={hex}
+              style={{ ...s.swatchOuter, background: active ? 'var(--surface-track)' : 'transparent' }}
+              onClick={() => setAccent(hex)}
+              aria-label={label}
+            >
+              <div style={{ ...s.swatchInner, background: hex }} />
+            </Touchable>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -185,7 +177,6 @@ function Slider({ icon, percent, ratio, onRatio, children }: {
       <div style={s.sliderHead}>
         <Icon name={icon} />
         <span style={s.sliderValue}>{percent}%</span>
-        {children}
       </div>
       <div
         ref={track}
@@ -195,6 +186,7 @@ function Slider({ icon, percent, ratio, onRatio, children }: {
         <div style={s.trackBase} />
         <div style={{ ...s.trackFill, width: `${Math.max(0, ratio * 100)}%` }} />
       </div>
+      {children}
     </div>
   )
 }
@@ -202,17 +194,19 @@ function Slider({ icon, percent, ratio, onRatio, children }: {
 const s: Record<string, React.CSSProperties> = {
   body: {
     flex: 1, minHeight: 0,
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-2)',
-    padding: 'var(--s-2) var(--s-4) var(--s-4)',
+    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
+    padding: '0 var(--s-2) var(--s-2)',
   },
 
   sliderBlock: {
-    padding: 'var(--s-2) var(--s-3) var(--s-1)',
+    padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
+    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
   },
+  // One width whatever the value, so the tracks line up and none moves mid-drag.
   sliderHead: {
+    width: '15vw', flexShrink: 0,
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
     fontSize: 'var(--t-md)',
   },
@@ -221,7 +215,7 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   track: {
-    height: '7vw',
+    flex: 1, height: 'var(--tap)',
     display: 'flex', alignItems: 'center',
     position: 'relative',
     touchAction: 'none',
@@ -245,7 +239,8 @@ const s: Record<string, React.CSSProperties> = {
 
   toggleRow: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-    padding: 'var(--s-2) var(--s-3)',
+    minHeight: 'var(--tap)',
+    padding: '0 var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     fontSize: 'var(--t-md)',
@@ -254,7 +249,8 @@ const s: Record<string, React.CSSProperties> = {
 
   systemRow: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-    padding: 'var(--s-2) var(--s-3)',
+    minHeight: 'var(--tap)',
+    padding: '0 var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     fontSize: 'var(--t-md)',
@@ -263,7 +259,7 @@ const s: Record<string, React.CSSProperties> = {
   },
 
   colourBlock: {
-    padding: 'var(--s-2) var(--s-3)',
+    padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
@@ -274,13 +270,13 @@ const s: Record<string, React.CSSProperties> = {
     letterSpacing: 'var(--track-label)',
   },
   swatches: {
-    display: 'flex', gap: 'var(--s-2)', alignItems: 'center',
+    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
   },
   faces: {
     display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--s-1)',
   },
   face: {
-    height: '8vw',
+    height: 'var(--tap)',
     borderRadius: 'var(--r-md)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },

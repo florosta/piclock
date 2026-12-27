@@ -12,10 +12,6 @@ import Touchable from '../ui/Touchable'
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
-function fmtTimer(s: number) {
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 export interface ClockEntity {
   config: EntityConfig
   state: HAState | null
@@ -78,13 +74,20 @@ export default function ClockView({
   }
 
   // Pressing play always arms a 15-min sleep timer — intentional bedtime UX.
-  // One key plays and pauses, and always shows which it will do; the timer has
-  // its own readout in the now-playing line rather than hiding the key's mark.
-  const timerRunning = sleepTimer !== null
+  // One key plays and pauses, and always shows which it will do; the timer shows
+  // on the progress bar, as the stretch still to play.
   function togglePlay() {
     if (playing) { stop(); cancelSleepTimer() }
     else { play(); setSleepTimer(15) }
   }
+
+  const position = scrubRatio ?? progress
+  // Where the timer will stop it. Holds still while playing: as the position
+  // moves on, the time left shrinks by the same amount.
+  const stopsAt = sleepTimer !== null && currentEpisode && currentEpisode.duration > 0
+    ? Math.min(1, position + sleepTimer / currentEpisode.duration)
+    : null
+  const barTransition = (property: string) => scrubRatio !== null ? 'none' : `${property} 1s linear`
 
   return (
     <div style={{ ...s.root, ...(night ? s.night : {}) }}>
@@ -139,7 +142,7 @@ export default function ClockView({
               </span>
             ) : null}
           </Key>
-          <Key icon="home" label="House" onClick={onShowHA} />
+          <Key icon="home" label="House" onClick={onShowHA} style={s.wideKey} />
         </div>
       </div>
 
@@ -149,18 +152,13 @@ export default function ClockView({
         <div style={s.nowPlaying}>
           <span style={s.show}>{currentEpisode.podcast.title}</span>
           <span style={s.episodeTitle}>{currentEpisode.title}</span>
-          {timerRunning && (
-            <span style={s.sleep} aria-label={`Sleep timer ${fmtTimer(sleepTimer)}`}>
-              <Icon name="moon" />
-              {fmtTimer(sleepTimer)}
-            </span>
-          )}
         </div>
       )}
 
       {/* Full bleed on the very bottom edge, with no track behind it: at rest
           there is nothing to see, and playing draws a bar across the foot of
-          the screen. The paddingTop extends the hit area without changing the
+          the screen. While the sleep timer runs, the stretch it will still play
+          is lit, ending where it will stop. The paddingTop extends the hit area without changing the
           visual strip height. */}
       <div
         style={{ ...s.progressBar, cursor: currentEpisode ? 'pointer' : undefined }}
@@ -172,9 +170,16 @@ export default function ClockView({
         <div style={s.progressTrack}>
           <div style={{
             ...s.progressFill,
-            width: `${(scrubRatio ?? progress) * 100}%`,
-            transition: scrubbing.current ? 'none' : 'width 1s linear',
+            width: `${position * 100}%`,
+            transition: barTransition('width'),
           }} />
+          {stopsAt !== null && (
+            <div style={{
+              ...s.sleepStretch,
+              left: `${position * 100}%`, right: `${(1 - stopsAt) * 100}%`,
+              transition: barTransition('left'),
+            }} />
+          )}
         </div>
       </div>
 
@@ -183,9 +188,8 @@ export default function ClockView({
 }
 
 /**
- * One key in the bottom row. The keys share the width by flex, so the row
- * divides the screen evenly whatever the display width — and every target is
- * comfortably larger than a fingertip.
+ * One key in the bottom row: a square, comfortably larger than a fingertip.
+ * Play and House share the width that is left.
  */
 function Key({ icon, label, onClick, disabled, active, repeat, style, children }: {
   icon: IconName
@@ -250,15 +254,12 @@ const s: Record<string, React.CSSProperties> = {
   strip: {
     position: 'relative',
     flexShrink: 0,
-    padding: 'var(--s-1) var(--s-4) var(--s-2)',
+    padding: 'var(--s-1) var(--s-2)',
   },
-  // Sized for the timer whether or not it is running, so starting it does not
-  // nudge the clock.
   nowPlaying: {
     flexShrink: 0,
-    padding: '0 var(--s-5)',
+    padding: '0 var(--s-2)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-2)',
-    minHeight: 'var(--t-sm)',
     fontSize: 'var(--t-xs)', lineHeight: 1.2,
   },
   // A long show name gives way before it can crowd out the episode's.
@@ -267,15 +268,6 @@ const s: Record<string, React.CSSProperties> = {
     opacity: 'var(--o-secondary)',
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
-  // Tier 2: a step up from the show's name beside it, in size and in light.
-  sleep: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
-    flexShrink: 0,
-    fontSize: 'var(--t-sm)',
-    letterSpacing: 'var(--track-label)',
-    opacity: 'var(--o-primary)',
-    fontVariantNumeric: 'tabular-nums',
-  },
   episodeTitle: {
     minWidth: 0,
     opacity: 'var(--o-primary)',
@@ -283,28 +275,33 @@ const s: Record<string, React.CSSProperties> = {
   },
   progressBar: {
     flexShrink: 0,
-    paddingTop: '2vw',
+    paddingTop: '1.7vw',
     background: 'transparent',
   },
   progressTrack: {
-    height: '0.7vw',
+    height: '1vw',
     position: 'relative', overflow: 'hidden',
   },
   progressFill: {
     position: 'absolute', inset: '0 auto 0 0',
     background: 'var(--amber-dim)',
   },
-  // Five equal keys at this height are close to golden rectangles. Squares would
-  // either take the clock's room or shrink and leave gaps.
-  btnRow: { display: 'flex', gap: 'var(--s-2)', height: KEY_HEIGHT },
+  sleepStretch: {
+    position: 'absolute', top: 0, bottom: 0,
+    background: 'var(--amber)',
+    opacity: 'var(--o-primary)',
+  },
+  btnRow: { display: 'flex', gap: 'var(--s-1)', height: KEY_HEIGHT },
   key: {
-    flex: 1,
+    flex: 'none', width: KEY_HEIGHT, height: KEY_HEIGHT,
     fontSize: 'var(--t-lg)',
     flexDirection: 'column',
     gap: '0.4vw',
   },
+  wideKey: { flex: 1 },
   // Tier 1: the key you reach for in the dark is the brightest, with the biggest mark.
   playKey: {
+    flex: 1,
     fontSize: 'var(--t-xl)',
     opacity: 'var(--o-full)',
   },
@@ -312,8 +309,10 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', gap: '0.5vw',
   },
+  // As narrow as its longest word: "Mon 07:30" is wider than a square key, so the
+  // day goes above the time.
   stackText: {
-    whiteSpace: 'nowrap',
+    width: 'min-content', textAlign: 'center', lineHeight: 1.1,
     fontSize: 'var(--t-sm)',
     fontVariantNumeric: 'tabular-nums',
   },

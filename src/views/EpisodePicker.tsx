@@ -402,8 +402,8 @@ const s: Record<string, React.CSSProperties> = {
   },
   deleteLabel: { fontSize: 'var(--t-md)' },
   historyRow: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-3)', flexShrink: 0,
-    padding: 'var(--s-2) var(--s-3)',
+    display: 'flex', alignItems: 'center', gap: 'var(--s-2)', flexShrink: 0,
+    padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     opacity: 'var(--o-tertiary)',
