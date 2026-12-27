@@ -6,6 +6,9 @@ StartLimitIntervalSec=0
 
 [Service]
 ExecStartPre=-/usr/bin/curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/
-ExecStart=/usr/bin/chromium --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-restore-session-state --ozone-platform=wayland --disable-features=TranslateUI http://localhost:3000
+# Its own profile: sharing the desktop browser's, it would open as a tab in any window left there.
+ExecStart=/usr/bin/chromium --user-data-dir=%h/.config/piclock-kiosk --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-restore-session-state --ozone-platform=wayland --disable-features=TranslateUI http://localhost:3000
 Restart=always
 RestartSec=5
+# Leaving for the desktop waits for this to stop.
+TimeoutStopSec=10

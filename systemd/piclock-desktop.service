@@ -1,0 +1,10 @@
+# The Pi's own desktop, in place of the clock. Starting either one stops the other.
+# Untouched for 5 minutes, the clock comes back; so it does if this fails.
+[Unit]
+Description=piclock desktop
+Conflicts=piclock-kiosk.service
+After=piclock-kiosk.service
+OnFailure=piclock-kiosk.service
+
+[Service]
+ExecStart=/usr/bin/swayidle timeout 300 'systemctl --user --no-block start piclock-kiosk'

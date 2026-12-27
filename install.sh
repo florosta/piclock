@@ -32,7 +32,7 @@ install_voice() {
   rm -r "$VOICE_DIR/voice.tar.bz2" "${VOICE_DIR:?}/$VOICE"
 }
 
-sudo apt-get install -y mpv kanshi
+sudo apt-get install -y mpv kanshi swayidle
 cd "$APP"
 npm install
 
@@ -47,8 +47,24 @@ systemctl --user import-environment WAYLAND_DISPLAY
 systemctl --user restart piclock-kiosk
 END
 
+# The way back from the desktop. A link there, as the file manager asks before running a program.
+write_if_missing "$HOME/.local/share/applications/piclock.desktop" <<'END'
+[Desktop Entry]
+Type=Application
+Name=Clock
+Icon=preferences-system-time
+Exec=systemctl --user start piclock-kiosk
+END
+write_if_missing "$HOME/Desktop/piclock.desktop" <<END
+[Desktop Entry]
+Type=Link
+Name=Clock
+Icon=preferences-system-time
+URL=$HOME/.local/share/applications/piclock.desktop
+END
+
 systemctl --user enable --now "$APP/systemd/piclock.service"
-systemctl --user link "$APP/systemd/piclock-kiosk.service"
+systemctl --user link "$APP/systemd/piclock-kiosk.service" "$APP/systemd/piclock-desktop.service"
 
 # Last, and allowed to fail: the alarm rings without it.
 if voice_works || { install_voice && voice_works; }; then
