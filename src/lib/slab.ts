@@ -97,12 +97,12 @@ export function slabPath(digit: number, { x, y, w, h }: Box): string {
     return shape([[l, t], [l + wide, t], [l + wide, t + high], [l, t + high]])
   }
   const flat = (t: number, across = w / 2) => hole(HOLE, GAP, t, across)
-  // Half way between top and bottom
+  // Where a hole this high starts, half way between top and bottom or half a row above it: on a
+  // row, so that the rising colour never stops part of the way through one
+  const halfWay = (high: number, top: number, bottom: number) =>
+    Math.floor((top + bottom - high) / 2 / STAGE.row) * STAGE.row
   const upright = (top: number, bottom: number, across = w / 2) =>
-    hole(GAP, HOLE, (top + bottom - HOLE) / 2, across)
-  // Where a flat hole starts, half way down to `bottom` or half a row above it: on a row, so that
-  // the rising colour never cuts it in half
-  const halfWay = (bottom: number) => Math.floor((bottom - GAP) / 2 / STAGE.row) * STAGE.row
+    hole(GAP, HOLE, halfWay(HOLE, top, bottom), across)
   const pinned = Math.min(PIN, w / 2)
   const lobeEnd = rows(middle)  // where the 8's lobes end, as its holes see them: a mirrored pair
 
@@ -150,9 +150,9 @@ export function slabPath(digit: number, { x, y, w, h }: Box): string {
     },
     // 8
     () => shape([slab[0], slab[1], ...waistRight, slab[2], slab[3], ...waistLeft])
-      + flat(halfWay(lobeEnd)) + flat(h - halfWay(lobeEnd) - GAP),
+      + flat(halfWay(GAP, 0, lobeEnd)) + flat(h - halfWay(GAP, 0, lobeEnd) - GAP),
     // 9
-    () => shape([...slab, [0, e], [CUT, e], [CUT, c], [0, c, 'round']]) + flat(halfWay(c), pinned),
+    () => shape([...slab, [0, e], [CUT, e], [CUT, c], [0, c, 'round']]) + flat(halfWay(GAP, 0, c), pinned),
   ]
   return draw[digit]()
 }
