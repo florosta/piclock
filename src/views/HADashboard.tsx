@@ -144,18 +144,19 @@ function EntityTile({ entity, config, onToggle }: {
   )
 }
 
-const TILE = '15vw'
-const SCENE_TILE_HEIGHT = '10vw'
+const TILE = '15vw'  // at least: a row's tiles share what is left over
+const TILE_HEIGHT = '13vw'
+const SCENE_TILE_HEIGHT = '8vw'
 
 const s: Record<string, React.CSSProperties> = {
-  section: { display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' },
+  section: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
   row: {
     display: 'grid',
-    gridTemplateColumns: `repeat(auto-fill, ${TILE})`,
-    gap: 'var(--s-2)',
+    gridTemplateColumns: `repeat(auto-fill, minmax(${TILE}, 1fr))`,
+    gap: 'var(--s-1)',
   },
   tile: {
-    height: TILE, width: '100%', minWidth: 0,
+    height: TILE_HEIGHT, width: '100%', minWidth: 0,
     borderRadius: 'var(--r-md)',
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 'var(--s-1)',
@@ -181,7 +182,7 @@ const s: Record<string, React.CSSProperties> = {
     gridColumn: 'span 2',
     height: SCENE_TILE_HEIGHT,
     flexDirection: 'row', gap: 'var(--s-2)',
-    padding: '0 var(--s-3)',
+    padding: '0 var(--s-2)',
   },
   sceneLabel: {
     fontSize: 'var(--t-md)',

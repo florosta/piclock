@@ -28,7 +28,7 @@ src/
                          (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
                          LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
-                         GAIN_SMOOTHING_S, VOLUME_STEP. MAKEUP_GAIN is a trim that
+                         GAIN_SMOOTHING_S. MAKEUP_GAIN is a trim that
                          roughly matches levelling on to off (measured on synthetic
                          speech; confirm by ear); the rest tuned by ear
   lib/
@@ -43,7 +43,6 @@ src/
     listenTracker.ts   — client for the ABS listening-session routes (+ test)
     speechChain.ts     — createSpeechChain: high-pass → leveller → makeup gain →
                          limiter, with a bypass (setEnabled); contextOutcome (+ test)
-    volume.ts          — stepVolume: a stepper press, clamped 0–100 (+ test)
   hooks/
     usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
                          listening sessions; settle() on every stop finishes the
@@ -91,15 +90,17 @@ src/
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
   views/
-    ClockView.tsx      — primary UI, in tiers: conditions/date line, clock, then a
-                         now-playing block (show, episode title up to two lines,
-                         sleep timer as moon + m:ss while it runs; nothing at all
-                         when nothing is selected), then one row of keys: back
-                         20s, play/pause (one wider key; play arms the 15-min
-                         sleep timer, pause cancels it), volume (full opacity,
-                         carries the level), episodes, alarm, house. Settings
-                         and the progress bar stay quiet. Entities in the line
-                         above the clock are CLOCK_ENTITIES in config/ha.ts
+    ClockView.tsx      — primary UI, in tiers: conditions/date along the top edge,
+                         clock, one row of keys, then one small now-playing line
+                         (show and episode title; nothing at all when nothing is
+                         selected) just above the progress bar. The keys: back
+                         20s, play/pause (play arms the 15-min sleep timer, pause
+                         cancels it), episodes, alarm, house; play and house are
+                         wide, the rest square. While the sleep timer runs, the
+                         progress bar lights the stretch it will still play.
+                         Settings (which has the volume) and the progress bar
+                         stay quiet. Entities in the line above the clock are
+                         CLOCK_ENTITIES in config/ha.ts
     EpisodePicker.tsx  — the picker: podcast list, then one show's episodes. Opens
                          on the selected episode's show (back arrow up to the
                          podcasts), or on the podcasts if nothing is selected.
@@ -108,8 +109,7 @@ src/
                          left to reveal Delete (closes after 4s)
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
-    VolumeSheet.tsx    — big −/+ steppers (hold to repeat) either side of the level
-    SettingsSheet.tsx  — brightness, colour, clock face, Speech levelling toggle, Desktop (on the Pi's own
+    SettingsSheet.tsx  — volume and brightness sliders, colour, clock face, Speech levelling toggle, Desktop (on the Pi's own
                          screen only), power off
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
@@ -163,6 +163,8 @@ deploy.sh              — build → rsync → npm ci on the Pi if package-lock.
 - **Every value comes from a token** in `src/index.css`: type (`--t-display`…`--t-xs`),
   spacing (`--s-1`…`--s-5`), radii (`--r-*`), opacity (`--o-full`…`--o-disabled`).
   No raw `vw` font sizes or one-off opacities in a view — add a token instead
+- **Spacing**: `--s-2` at the edges and between sections, `--s-1` between rows, tiles and keys, and
+  `--s-1` by `--s-2` inside a card. Anything pressed is at least `--tap` high
 - Dark amber palette: `--amber: #e8c97a`, `--bg: #0a0a0a`
 - **No strokes anywhere.** There is no `--border` token: depth comes from stacked
   fills (`--bg` → `--surface` → `--surface-raised`), and separation between rows or
@@ -192,7 +194,7 @@ and where each fix lives:
 | Scrolling a list fires the row you started on | 12px drag slop cancels the tap |
 | Flicking a list past its edge closes the sheet | backdrop tap needs down+up on the backdrop, under slop |
 | Page rubber-bands behind a sheet | `overscroll-behavior: none` / `contain` on `.scroll` |
-| Volume needs eight separate presses | hold-to-repeat (`repeat` prop on `Touchable`) |
+| Skipping back needs a press for every 20 s | hold-to-repeat (`repeat` prop on `Touchable`) |
 | `<input type="time">` opens a cursor-sized picker | −/+ steppers in `AlarmManager` |
 | Swiping a row sideways scrolls or selects it | `SwipeRow` in `EpisodePicker`: window listeners, sideways past 12px only, `touch-action: pan-y` |
 | Lists will not scroll when the panel is presented as a mouse | `ui/Scroller` drags the container itself for non-touch pointers |

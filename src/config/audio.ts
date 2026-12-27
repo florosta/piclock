@@ -1,5 +1,5 @@
 /**
- * The podcast's speech chain (lib/speechChain.ts) and the volume steppers.
+ * The podcast's speech chain (lib/speechChain.ts) and the volume.
  *
  * Every value here is a starting guess, to be tuned by ear on the Pi. The chain
  * runs: high-pass -> leveller -> makeup gain -> limiter. The alarm (mpv on the
@@ -59,8 +59,5 @@ export const LIMITER: CompressorSettings = {
 export const RESUME_TIMEOUT_MS = 1500
 
 // Time constant, in seconds, of the output gain's glide to a new volume, so a
-// held stepper does not click on every step.
+// dragged slider does not click on every step.
 export const GAIN_SMOOTHING_S = 0.015
-
-// Percent the volume steppers move per press, and per repeat while held.
-export const VOLUME_STEP = 5

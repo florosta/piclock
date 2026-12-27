@@ -187,7 +187,7 @@ function Chip({ on, onClick, children }: {
 const s: Record<string, React.CSSProperties> = {
   list: {
     flex: 1, minHeight: 0,
-    padding: '0 var(--s-4) var(--s-4)',
+    padding: '0 var(--s-2) var(--s-2)',
     display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
   },
   // Rows are separated by the gap between raised fills, not by rules.
@@ -195,7 +195,7 @@ const s: Record<string, React.CSSProperties> = {
     position: 'relative',
     flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: 'var(--s-2) var(--s-3)',
+    padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
   },
@@ -205,7 +205,7 @@ const s: Record<string, React.CSSProperties> = {
   },
   // Above the edit overlay, whose fill would fade the time; taps still go through to it.
   rowLeft: { position: 'relative', zIndex: 1, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
-  rowRight: { position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 'var(--s-2)' },
+  rowRight: { position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 'var(--s-1)' },
   alarmTime: {
     fontSize: 'var(--t-xl)', fontWeight: 200, lineHeight: 1,
     letterSpacing: '0.02em', fontVariantNumeric: 'tabular-nums',
@@ -213,12 +213,12 @@ const s: Record<string, React.CSSProperties> = {
   bareBtn: {
     background: 'none',
     fontSize: 'var(--t-lg)',
-    width: '9vw', height: '9vw',
+    width: '9vw', height: 'var(--tap)',
   },
 
   addForm: {
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-2)',
-    padding: 'var(--s-2) var(--s-4) var(--s-3)',
+    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
+    padding: '0 var(--s-2) var(--s-2)',
     alignItems: 'center',
   },
   stepper: {
@@ -244,26 +244,26 @@ const s: Record<string, React.CSSProperties> = {
 
   daysRow: { display: 'flex', gap: 'var(--s-1)' },
   chip: {
-    minWidth: '7vw', height: '7vw',
+    minWidth: 'var(--tap)', height: 'var(--tap)',
     fontSize: 'var(--t-sm)',
     letterSpacing: 'var(--track-label)',
     opacity: 'var(--o-secondary)',
   },
   addActions: {
-    display: 'flex', gap: 'var(--s-3)', justifyContent: 'center',
+    display: 'flex', gap: 'var(--s-1)', justifyContent: 'center',
     width: '100%',
   },
   textBtn: {
     fontSize: 'var(--t-md)',
-    padding: 'var(--s-1) var(--s-5)',
+    minHeight: 'var(--tap)',
+    padding: '0 var(--s-5)',
     letterSpacing: 'var(--track-label)',
   },
   addBtn: {
     width: '100%', flexShrink: 0,
     gap: 'var(--s-2)',
     fontSize: 'var(--t-md)',
-    padding: 'var(--s-3) var(--s-4)',
-    marginTop: 'var(--s-1)',
+    minHeight: 'var(--tap)',
     opacity: 'var(--o-secondary)',
     letterSpacing: 'var(--track-label)',
   },

@@ -14,8 +14,8 @@ import { useIdle } from '../hooks/useIdle'
  *  - tapping the dimmed backdrop closes, but only if the finger went down and
  *    came up on the backdrop without travelling — so flicking a list and
  *    lifting off past its edge no longer throws the sheet away;
- *  - a downward swipe on the grab handle closes, which is where a hand
- *    reaches first;
+ *  - a downward swipe on the grab handle or the title bar closes, which is
+ *    where a hand reaches first;
  *  - left alone, it closes itself after IDLE_CLOSE_MS, so a sheet opened
  *    at night is not still glowing over the clock in the morning.
  */
@@ -61,7 +61,7 @@ export default function Sheet({ title, onClose, actions, onBack, children }: Pro
       <div style={s.sheet} onPointerDown={e => e.stopPropagation()}>
 
         <div
-          style={s.grip}
+          style={s.head}
           onPointerDown={e => { swipe.current = e.clientY }}
           onPointerMove={e => {
             if (swipe.current !== null && e.clientY - swipe.current > SWIPE_CLOSE) {
@@ -71,17 +71,16 @@ export default function Sheet({ title, onClose, actions, onBack, children }: Pro
           }}
           onPointerUp={() => { swipe.current = null }}
         >
-          <div style={s.gripBar} />
-        </div>
-
-        <div style={s.header}>
-          <div style={s.lead}>
-            {onBack && <IconButton name="back" label="Back" onClick={onBack} />}
-            <span style={s.title}>{title}</span>
-          </div>
-          <div style={s.actions}>
-            {actions}
-            <IconButton name="close" label="Close" onClick={onClose} />
+          <div style={s.grip}><div style={s.gripBar} /></div>
+          <div style={s.header}>
+            <div style={s.lead}>
+              {onBack && <IconButton name="back" label="Back" onClick={onBack} />}
+              <span style={s.title}>{title}</span>
+            </div>
+            <div style={s.actions}>
+              {actions}
+              <IconButton name="close" label="Close" onClick={onClose} />
+            </div>
           </div>
         </div>
 

@@ -25,11 +25,12 @@ export const s: Record<string, React.CSSProperties> = {
     maxHeight: '90vh',
     display: 'flex', flexDirection: 'column',
   },
+  // The handle and the title bar together: a downward swipe on either closes.
+  head: { flexShrink: 0, touchAction: 'none' },
   grip: {
     flexShrink: 0,
-    padding: 'var(--s-2) 0 var(--s-1)',
+    paddingTop: 'var(--s-1)',
     display: 'flex', justifyContent: 'center',
-    touchAction: 'none',
   },
   gripBar: {
     width: '12vw', height: '0.5vw',
@@ -38,8 +39,8 @@ export const s: Record<string, React.CSSProperties> = {
   },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--s-3)',
-    padding: 'var(--s-2) var(--s-4) var(--s-3)',
-    flexShrink: 0,
+    // None on the right: the close button's own box already insets its mark.
+    padding: '0 0 var(--s-1) var(--s-2)',
   },
   // The back arrow and the title. Takes what the actions leave, so a long title
   // (a show's name) ellipses rather than pushing the close button off.
@@ -51,23 +52,23 @@ export const s: Record<string, React.CSSProperties> = {
     opacity: 'var(--o-secondary)',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
-  actions: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexShrink: 0 },
+  actions: { display: 'flex', gap: 'var(--s-1)', alignItems: 'center', flexShrink: 0 },
   iconBtn: {
     background: 'none', border: 'none',
     fontSize: 'var(--t-lg)',
-    width: '9vw', height: '9vw',
+    width: 'var(--tap)', height: 'var(--tap)',
   },
 
   /* Shared content styles, so every sheet's rows and labels match */
   body: {
     flex: 1,
-    padding: 'var(--s-3) var(--s-4) var(--s-4)',
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-4)',
+    padding: '0 var(--s-2) var(--s-2)',
+    display: 'flex', flexDirection: 'column', gap: 'var(--s-2)',
   },
   status: {
     textAlign: 'center',
     opacity: 'var(--o-tertiary)',
-    padding: 'var(--s-5)',
+    padding: 'var(--s-3)',
     fontSize: 'var(--t-md)',
   },
   label: {
@@ -87,19 +88,19 @@ export const s: Record<string, React.CSSProperties> = {
   /* List rows: the episode list and the podcast list draw theirs the same */
   list: {
     flex: 1, minHeight: 0,
-    padding: '0 var(--s-4) var(--s-4)',
+    padding: '0 var(--s-2) var(--s-2)',
   },
   rows: { display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
   row: {
     flex: 1, minWidth: 0,
-    display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
-    padding: 'var(--s-2) var(--s-3)',
+    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
+    padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     textAlign: 'left',
     opacity: 1,
   },
   cover: {
-    width: '10vw', height: '10vw', borderRadius: 'var(--r-sm)',
+    width: '8vw', height: '8vw', borderRadius: 'var(--r-sm)',
     objectFit: 'cover', flexShrink: 0,
     background: 'var(--surface)',
   },

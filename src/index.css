@@ -85,12 +85,16 @@
   --t-sm: 2.2vw;       /* labels */
   --t-xs: 1.8vw;       /* meta, section headers */
 
-  /* Spacing scale */
+  /* Spacing scale. The screen is small, so everything uses the same few gaps:
+     --s-2 at the edges and between sections, --s-1 between rows, tiles and keys,
+     and --s-1 by --s-2 inside a card. */
   --s-1: 0.8vw;
   --s-2: 1.6vw;
   --s-3: 2.4vw;
   --s-4: 3.2vw;
   --s-5: 4.8vw;
+
+  --tap: 7vw;  /* the least height of anything pressed: about 1cm on the Pi's screen */
 
   /* Radii */
   --r-sm: 0.8vw;

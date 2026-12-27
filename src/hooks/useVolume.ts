@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * than the alarm at every setting and disappear at low ones — and mpv plays the
  * alarm straight to the same sink, so it would never match.
  *
- * Writes are optimistic and throttled: holding a stepper must feel immediate,
+ * Writes are optimistic and throttled: dragging the slider must feel immediate,
  * but must not shell out on every repeat.
  */
 

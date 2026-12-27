@@ -11,7 +11,7 @@ export default function ClockTime({ face, at, size, lineHeight = 0.8, style }: {
   face: ClockFace
   at: Date
   size: string
-  /** Against `size`. 0.8 clears every face's ink. */
+  /** Against `size`. The tallest face's ink is 1.06 of it, so runs past the line: leave room. */
   lineHeight?: number
   style?: React.CSSProperties
 }) {
