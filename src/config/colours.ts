@@ -3,17 +3,16 @@ export const WARM_WHITE = '#f6eedd'
 
 export interface Pair { ground: string; ink: string }
 
-// Chosen in OKLCH: light 0.845, bright 0.72, deep 0.41. The order is the loop the minutes run
-// through, each colour far from the next.
+// Chosen in OKLCH, each the strongest its hue gives with numbers that still read; the light ones
+// are the lighter half of those under black. The order is the loop the minutes run through: black
+// and white numbers take turns, and each colour is far from the last two.
 const LOOP: readonly (readonly ['light' | 'bright' | 'deep', string])[] = [
-  ['bright', '#4dc066'], ['bright', '#7e9fff'], ['deep', '#8a1714'], ['light', '#78e3cc'],
-  ['deep', '#722272'], ['light', '#b7cbff'], ['bright', '#9cb10d'], ['bright', '#b28bfd'],
-  ['light', '#e9c979'], ['bright', '#04b0fb'], ['light', '#ffbc89'], ['deep', '#01555e'],
-  ['light', '#feb8ae'], ['deep', '#56308f'], ['bright', '#04bfa5'], ['light', '#f2b4ef'],
-  ['deep', '#005076'], ['bright', '#fb7668'], ['bright', '#07b9cd'], ['bright', '#ef861b'],
-  ['light', '#96d5ff'], ['deep', '#84154a'], ['light', '#c6d686'], ['bright', '#db7bd8'],
-  ['light', '#9cdfa5'], ['bright', '#f373a4'], ['light', '#6fdff0'], ['deep', '#015b21'],
-  ['light', '#d3c0ff'], ['bright', '#cb9e01'], ['deep', '#28409a'], ['light', '#ffb3cc'],
+  ['bright', '#bb7fff'], ['deep', '#215b00'], ['bright', '#7099ff'], ['deep', '#9e004a'],
+  ['light', '#04eafe'], ['deep', '#5e22c9'], ['bright', '#ff8c03'], ['deep', '#0048b0'],
+  ['bright', '#ff5eb1'], ['deep', '#035765'], ['bright', '#ff6e6a'], ['deep', '#005a41'],
+  ['light', '#ff83fd'], ['deep', '#015189'], ['light', '#ffbc19'], ['deep', '#7a05b5'],
+  ['light', '#22ffc4'], ['deep', '#96006f'], ['light', '#9bfe65'], ['deep', '#3333cf'],
+  ['light', '#fdeb03'], ['deep', '#8d0193'], ['bright', '#2dc2ff'], ['deep', '#a00013'],
 ]
 
 const toned = LOOP.map(([tone, ground]) =>

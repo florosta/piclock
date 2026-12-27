@@ -25,16 +25,21 @@ test('every colour reads: 7 on the clock, 4.5 for quiet text on a panel and its 
 })
 
 test('the loop runs through midnight', () => {
-  assert.equal(COLOURS.length, 32)
-  assert.equal(LIGHT_COLOURS.length, 12)
-  assert.deepEqual(pairAt(1439), COLOURS[31])
+  assert.equal(COLOURS.length, 24)
+  assert.equal(LIGHT_COLOURS.length, 6)
+  assert.deepEqual(pairAt(1439), COLOURS[23])
   assert.deepEqual(pairAt(1440), pairAt(0))
   assert.deepEqual(stillPairAt(1440), stillPairAt(0))
 })
 
+test('the numbers take turns: black one minute, white the next, through midnight', () => {
+  for (let minute = 0; minute < 1440; minute++)
+    assert.notEqual(pairAt(minute).ink, pairAt(minute + 1).ink, `minute ${minute}`)
+})
+
 test('the still colours: near-black ink, the light ones in turn', () => {
   assert.ok(LIGHT_COLOURS.every(pair => pair.ink === NEAR_BLACK && COLOURS.includes(pair)))
-  assert.deepEqual([0, 1, 11, 12].map(stillPairAt), [0, 1, 11, 0].map(i => LIGHT_COLOURS[i]))
+  assert.deepEqual([0, 1, 5, 6].map(stillPairAt), [0, 1, 5, 0].map(i => LIGHT_COLOURS[i]))
 })
 
 test('darkBehind: the darker colour is the ground', () => {

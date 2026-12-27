@@ -32,6 +32,7 @@ throwaway: a reference for look and behaviour, not code to move over as it is.
 - The new clock replaces the old: its faces, their fonts and the colour picker go.
 - Amber goes as the app's theme ("this is a new world"), but may be one of the clock's changing colours.
 - Many colours, chosen in OKLCH, each checked against white and black.
+- Black and white numbers take turns.
 
 Everything else below is a proposal.
 
@@ -66,19 +67,23 @@ may be half a row off, as being in the middle matters more there.
 next minute starts from that pair, so nothing flashes back to empty. On the minute the digits move to
 their new boxes in about 0.4 s.
 
-**Colours.** 32, chosen in OKLCH by `prototypes/flux/colours.py`, which also draws them (`colours.html`) and
-lists them in order (`colours.json`). Twelve hues 30° apart, counted from the old amber's:
+**Colours.** 24, chosen in OKLCH by `prototypes/flux/colours.py`, which also draws them (`colours.html`) and
+lists them in order (`colours.json`). Black and white numbers take turns, minute by minute, so there are 12
+colours for each:
 
 | Tone | Colours | Lightness | Numbers on it | Contrast with its numbers |
 |---|---|---|---|---|
-| Light | 12 | 0.845 | near-black `#0a0a0a` | 11.8 or more |
-| Bright | 12 | 0.72 | near-black | 7.4 or more |
-| Deep | 8 | 0.41 | warm white `#f6eedd` | 7.2 or more |
+| Light | 6 | 0.79 to 0.925 | near-black `#0a0a0a` | 9.3 or more |
+| Bright | 6 | 0.70 to 0.765 | near-black | 7.1 or more |
+| Deep | 12 | 0.415 to 0.455 | warm white `#f6eedd` | 7.1 or more |
 
-- Each was measured against black and white, and has whichever reads best. No colour reads well with both.
-- Three muddy deep ones (two browns and an olive) are left out, and one of two teals that looked alike.
-- The order is a fixed loop in which each colour is far from the next, as they meet at the rising line.
-  32 divides into the minutes of a day, so the loop runs through midnight and a minute keeps its colour.
+- Each is the strongest its hue gives while its numbers still read: 7 to 1 under near-black, and 7.1 under
+  warm white, so that quiet text on a panel row still reads at 4.5.
+- The hues are the ones that look furthest apart, leaving out deep browns and olives, which are muddy.
+- The light ones are the lighter half of those under near-black.
+- The order is a fixed loop in which the numbers' colour changes every minute and each colour is far from
+  the last two, as they meet at the rising line. 24 and 6 both divide into the minutes of a day, so the
+  loop and the still colours run through midnight and a minute keeps its colour.
 
 **At night** (the hours chosen in Settings):
 
@@ -90,7 +95,7 @@ lists them in order (`colours.json`). Twelve hues 30° apart, counted from the o
 - "In use" is the app's own `asleep` turned round, so there is no new timer. A podcast playing does not
   count as use: it is what you fall asleep to.
 - Near-black numbers, because Slab is nearly solid: only the slits and gaps then give light. The colours
-  are the twelve light ones, in turn: near-black on a deep colour would be too faint to read.
+  are the six light ones, in turn: near-black on a deep colour would be too faint to read.
 - On waking, the fill goes straight to the current second.
 - Asleep, the side bar is hidden even while a podcast plays, so the still face is all there is. The touch
   that wakes it brings the bar back.
