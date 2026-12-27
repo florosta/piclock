@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findNextAlarm, isDue, lastOccurrence, nextAlarmLabel, nextOccurrence } from './alarms.ts'
+import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, WEEK } from './alarms.ts'
 import type { Alarm } from '../types.ts'
 
 const alarm = (over: Partial<Alarm> = {}): Alarm =>
@@ -44,4 +44,28 @@ test('nextAlarmLabel: names the day once it is 24 hours off or more', () => {
   const label = (now: Date) => nextAlarmLabel(findNextAlarm([alarm()], now)!, now)
   assert.equal(label(at(1, 22, 0)), 'Mon 07:30')
   assert.equal(label(at(3, 22, 0)), '07:30')
+})
+
+test('daysText: a word for the usual sets, else the days from Monday, whatever order they were chosen in', () => {
+  assert.equal(daysText([]), 'Once')
+  assert.equal(daysText([5, 1, 2, 4, 3]), 'Weekdays')
+  assert.equal(daysText([0, 6]), 'Weekends')
+  assert.equal(daysText([0, 1, 2, 3, 4, 5, 6]), 'Every day')
+  assert.equal(daysText([5, 1, 3]), 'Mon Wed Fri')
+  assert.equal(daysText([0, 1]), 'Mon Sun')
+  assert.equal(daysText([1, 2, 3, 4, 6]), 'Mon Tue Wed Thu Sat')
+})
+
+test('WEEK: every day once, from Monday', () => {
+  assert.deepEqual(WEEK, [1, 2, 3, 4, 5, 6, 0])
+})
+
+test('minuteStepped: in fives, round the hour', () => {
+  assert.deepEqual([minuteStepped(30, 1), minuteStepped(30, -1)], [35, 25])
+  assert.deepEqual([minuteStepped(55, 1), minuteStepped(0, -1)], [0, 55])
+})
+
+test('minuteStepped: from a minute that is not a five, to the next five that way', () => {
+  assert.deepEqual([minuteStepped(47, 1), minuteStepped(47, -1)], [50, 45])
+  assert.deepEqual([minuteStepped(58, 1), minuteStepped(2, -1)], [0, 0])
 })
