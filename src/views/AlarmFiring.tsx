@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { SNOOZE_MINUTES } from '../config/alarms'
 import type { ClockFace } from '../config/clockFaces'
 import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
@@ -7,11 +6,12 @@ import Touchable from '../ui/Touchable'
 
 interface Props {
   face: ClockFace
+  snoozeMinutes: number
   onDismiss: () => void
   onSnooze: () => void
 }
 
-export default function AlarmFiring({ face, onDismiss, onSnooze }: Props) {
+export default function AlarmFiring({ face, snoozeMinutes, onDismiss, onSnooze }: Props) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000)
@@ -30,7 +30,7 @@ export default function AlarmFiring({ face, onDismiss, onSnooze }: Props) {
       <div style={s.btns}>
         <Touchable onClick={onSnooze} style={s.btn}>
           <Icon name="moon" />
-          <span>Snooze {SNOOZE_MINUTES}m</span>
+          <span>Snooze {snoozeMinutes}m</span>
         </Touchable>
         <Touchable onClick={onDismiss} active style={s.btn}>
           <Icon name="close" />

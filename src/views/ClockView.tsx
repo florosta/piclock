@@ -26,6 +26,8 @@ interface Props {
   nextAlarm: string | null
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
   clockEntities: ClockEntity[]
+  /** Plays, and arms the sleep timer. */
+  onPlay: () => void
   onShowPicker: () => void
   onShowAlarms: () => void
   onShowHA: () => void
@@ -33,7 +35,7 @@ interface Props {
 }
 
 export default function ClockView({
-  player, face, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
+  player, face, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function ClockView({
     return () => clearInterval(id)
   }, [])
 
-  const { currentEpisode, playing, progress, sleepTimer, play, stop, skip, seekTo, setSleepTimer, cancelSleepTimer } = player
+  const { currentEpisode, playing, progress, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
 
   const scrubbing = useRef(false)
   const [scrubRatio, setScrubRatio] = useState<number | null>(null)
@@ -73,12 +75,12 @@ export default function ClockView({
     seekTo(ratio)
   }
 
-  // Pressing play always arms a 15-min sleep timer — intentional bedtime UX.
+  // Pressing play always arms the sleep timer — intentional bedtime UX.
   // One key plays and pauses, and always shows which it will do; the timer shows
   // on the progress bar, as the stretch still to play.
   function togglePlay() {
     if (playing) { stop(); cancelSleepTimer() }
-    else { play(); setSleepTimer(15) }
+    else onPlay()
   }
 
   const position = scrubRatio ?? progress

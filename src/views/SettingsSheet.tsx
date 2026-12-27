@@ -30,28 +30,33 @@ const COLOURS = [
 
 interface Props {
   settings: SettingsState
+  /** Which of the two brightnesses the slider changes. */
+  night: boolean
   volume: VolumeState
   /** Given only on the Pi's own screen. */
   onOpenDesktop?: () => void
   onClose: () => void
 }
 
-export default function SettingsSheet({ settings, volume, onOpenDesktop, onClose }: Props) {
+export default function SettingsSheet({ settings, night, volume, onOpenDesktop, onClose }: Props) {
+  const { values, change } = settings
+  const brightness = night ? 'nightBrightness' : 'dayBrightness'
+
   return (
     <Sheet title="Settings" onClose={onClose}>
       <Scroller style={s.body}>
         <VolumeSlider volume={volume} />
-        <BrightnessSlider brightness={settings.brightness} setBrightness={settings.setBrightness} />
-        <ColourPicker accent={settings.accentColor} setAccent={settings.setAccentColor} />
-        <FacePicker current={settings.clockFace} setFace={settings.setClockFace} />
+        <BrightnessSlider brightness={values[brightness]} setBrightness={level => change({ [brightness]: level })} />
+        <ColourPicker accent={values.accentColor} setAccent={accentColor => change({ accentColor })} />
+        <FacePicker current={settings.clockFace} setFace={face => change({ clockFace: face.id })} />
 
         {/* The icon says on or off; the words say what is on. */}
         <Touchable
-          style={{ ...s.toggleRow, opacity: settings.speechLevelling ? 'var(--o-full)' : 'var(--o-secondary)' }}
-          onClick={() => settings.setSpeechLevelling(!settings.speechLevelling)}
-          aria-label={settings.speechLevelling ? 'Turn speech levelling off' : 'Turn speech levelling on'}
+          style={{ ...s.toggleRow, opacity: values.speechLevelling ? 'var(--o-full)' : 'var(--o-secondary)' }}
+          onClick={() => change({ speechLevelling: !values.speechLevelling })}
+          aria-label={values.speechLevelling ? 'Turn speech levelling off' : 'Turn speech levelling on'}
         >
-          <Icon name={settings.speechLevelling ? 'toggleOn' : 'toggleOff'} />
+          <Icon name={values.speechLevelling ? 'toggleOn' : 'toggleOff'} />
           <span>Speech levelling</span>
         </Touchable>
 

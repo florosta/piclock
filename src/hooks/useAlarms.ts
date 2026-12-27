@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { SNOOZE_MINUTES } from '../config/alarms'
 import { findNextAlarm, nextAlarmLabel } from '../lib/alarms'
 import type { Alarm } from '../types'
 
@@ -68,12 +67,9 @@ export function useAlarms() {
     setFiringAlarm(null)
   }
 
-  async function snooze(minutes = SNOOZE_MINUTES) {
-    await fetch('/api/alarm/snooze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ minutes }),
-    })
+  /** For as long as Settings says, which the server knows. */
+  async function snooze() {
+    await fetch('/api/alarm/snooze', { method: 'POST' })
     setFiringAlarm(null)
   }
 

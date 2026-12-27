@@ -24,11 +24,12 @@ export default function App() {
   const ha = useHA()
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
-  const backlight = useBacklight(alarms.firingAlarm !== null)
-  const settings = useSettings(backlight)
+  const settings = useSettings()
+  const { speechLevelling, sleepTimerMinutes, snoozeMinutes } = settings.values
+  const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
   useEffect(() => {
-    player.speech.setLevelling(settings.speechLevelling)
-  }, [player.speech, settings.speechLevelling])
+    player.speech.setLevelling(speechLevelling)
+  }, [player.speech, speechLevelling])
 
   const [showPicker, setShowPicker] = useState(false)
   const [showAlarms, setShowAlarms] = useState(false)
@@ -44,6 +45,12 @@ export default function App() {
     const next = pickDefaultEpisode(episodes.episodes, Date.now())
     if (next) player.select(next)
   }, [episodes.episodes])
+
+  // Playing always arms the sleep timer.
+  function playToSleep() {
+    player.play()
+    player.setSleepTimer(sleepTimerMinutes)
+  }
 
   async function openDesktop() {
     // Saves the place, but never finishes the episode: the browser closing could cut that short.
@@ -65,6 +72,7 @@ export default function App() {
           config,
           state: ha.states.find(s => s.entity_id === config.id) ?? null,
         }))}
+        onPlay={playToSleep}
         onShowPicker={() => { episodes.refresh(); setShowPicker(true) }}
         onShowAlarms={() => setShowAlarms(true)}
         onShowHA={() => { house.refresh(); setShowHA(true) }}
@@ -76,7 +84,7 @@ export default function App() {
           episodes={episodes}
           currentEpisode={player.currentEpisode}
           elapsed={player.elapsed}
-          onSelect={ep => { player.select(ep); player.play(); player.setSleepTimer(15); setShowPicker(false) }}
+          onSelect={ep => { player.select(ep); playToSleep(); setShowPicker(false) }}
           onDelete={async ep => {
             // Hidden before unload clears the player, so a list landing while the
             // session closes cannot re-select it. remove() releases it if the delete fails.
@@ -122,6 +130,7 @@ export default function App() {
       {showSettings && (
         <SettingsSheet
           settings={settings}
+          night={backlight.night}
           volume={volume}
           onOpenDesktop={ON_PANEL ? openDesktop : undefined}
           onClose={() => setShowSettings(false)}
@@ -133,8 +142,9 @@ export default function App() {
       {alarms.firingAlarm && (
         <AlarmFiring
           face={settings.clockFace}
+          snoozeMinutes={snoozeMinutes}
           onDismiss={alarms.dismiss}
-          onSnooze={() => alarms.snooze()}
+          onSnooze={alarms.snooze}
         />
       )}
     </>
