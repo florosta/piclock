@@ -52,10 +52,4 @@ export const s: Record<string, React.CSSProperties> = {
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
     maxWidth: '100%',
   },
-  sectionLabel: {
-    fontSize: 'var(--t-xs)',
-    color: 'var(--quiet)',
-    letterSpacing: 'var(--track-wide)',
-    textTransform: 'uppercase',
-  },
 }

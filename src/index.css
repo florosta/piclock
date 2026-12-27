@@ -55,7 +55,6 @@
   --u: calc(min(100vw, 177.78vh) / 1280);
 
   /* Tracking */
-  --track-wide: 0.2em;
   --track-label: 0.05em;
 }
 

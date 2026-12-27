@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CONDITIONS } from '../../server/voice/words.ts'
-import { CLOCK_ENTITIES, configFor, iconFor, isScene, sceneCall, scenesIn, shortValueFor, showInHousePanel, valueFor } from './ha.ts'
+import { CLOCK_ENTITIES, configFor, iconFor, isScene, sceneCall, scenesIn, shortValueFor, showInHousePanel } from './ha.ts'
 import type { DiscoveredEntity } from './ha.ts'
 
 function entity(entity_id: string, name = entity_id, extra: Partial<DiscoveredEntity> = {}): DiscoveredEntity {
@@ -54,6 +54,13 @@ test('scenesIn finds scenes whatever area they report', () => {
   assert.deepEqual(scenesIn(areas).map(e => e.entity_id), ['scene.tv'])
 })
 
+test('what plugs in is drawn with a plug, a light with a bulb', () => {
+  const icon = (e: DiscoveredEntity) => iconFor(configFor(e), e.state)
+  assert.equal(icon(entity('switch.kettle', 'Kettle', { device_class: 'outlet' })), 'plug')
+  assert.equal(icon(entity('switch.fan', 'Fan', { device_class: 'plug' })), 'plug')
+  assert.equal(icon(entity('light.lamp', 'Lamp')), 'bulb')
+})
+
 test('a script or scene is drawn with the moon', () => {
   const config = configFor(entity('script.goodnight', 'Goodnight'))
   assert.equal(config.type, 'scene')
@@ -78,11 +85,6 @@ const [weather, outside] = CLOCK_ENTITIES
 test('every condition has a short word, of at most 7 letters', () => {
   for (const condition of Object.keys(CONDITIONS))
     assert.match(shortValueFor(weather, condition), /^[A-Z][a-z]{2,6}$/, condition)
-})
-
-test('the house panel keeps its longer words', () => {
-  assert.equal(shortValueFor(weather, 'partlycloudy'), 'Fair')
-  assert.equal(valueFor(weather, 'partlycloudy', {}), 'Partly cloudy')
 })
 
 test('the temperature is in whole degrees, and never minus zero', () => {

@@ -1,228 +1,214 @@
 import { useState } from 'react'
+import { STAGE } from '../config/clock'
+import { useOpenRow } from '../hooks/useOpenRow'
+import { DAY_NAMES, daysText, minuteStepped, WEEK } from '../lib/alarms'
 import type { Alarm } from '../types'
-import Icon from '../ui/Icon'
-import Sheet from '../ui/Sheet'
-import { piece, s as sheet } from '../ui/styles'
+import ListStatus from '../ui/ListStatus'
+import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
-import Stepper from '../ui/Stepper'
+import Sheet, { HeadPlus } from '../ui/Sheet'
+import { u } from '../ui/stage'
+import { s as sheet } from '../ui/styles'
+import SwipeRow, { Bin } from '../ui/SwipeRow'
 import Touchable from '../ui/Touchable'
 
-const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+type AlarmData = Omit<Alarm, 'id'>
+
+/** What the form sets. */
+type AlarmTimes = Pick<Alarm, 'time' | 'days'>
+
+const NEW_ALARM: AlarmTimes = { time: '07:30', days: [1, 2, 3, 4, 5] }
 
 function pad(n: number) { return String(n).padStart(2, '0') }
 
 interface Props {
   alarms: Alarm[]
-  onAdd: (data: Omit<Alarm, 'id'>) => void
-  onEdit: (id: string, data: Omit<Alarm, 'id'>) => void
+  loading: boolean
+  onAdd: (data: AlarmData) => void
+  onEdit: (id: string, data: AlarmData) => void
   onToggle: (id: string) => void
   onDelete: (id: string) => void
   onClose: () => void
 }
 
-export default function AlarmManager({ alarms, onAdd, onEdit, onToggle, onDelete, onClose }: Props) {
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<Alarm | null>(null)
-  const [hour, setHour] = useState(7)
-  const [minute, setMinute] = useState(30)
-  const [newDays, setNewDays] = useState<number[]>([1, 2, 3, 4, 5])
-  function reset() {
-    setAdding(false)
-    setEditing(null)
-    setHour(7); setMinute(30)
-    setNewDays([1, 2, 3, 4, 5])
+/** Two levels in one panel, as the episodes are: the alarms, and the one being set. */
+export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle, onDelete, onClose }: Props) {
+  const [form, setForm] = useState<'new' | Alarm | null>(null)
+  const back = () => setForm(null)
+  // Its row stays until the server has answered, but slides shut at once: that is new under a finger too.
+  const [deletedId, setDeletedId] = useState<string | null>(null)
+  const remove = (id: string) => { setDeletedId(id); onDelete(id) }
+
+  if (form === null) {
+    return (
+      <Sheet
+        title="Alarms"
+        shown={`list ${alarms.map(a => a.id)} ${deletedId}`}
+        onClose={onClose}
+        actions={<HeadPlus label="New alarm" onClick={() => setForm('new')} />}
+      >
+        <AlarmList alarms={alarms} loading={loading} onOpen={setForm} onToggle={onToggle} onDelete={remove} />
+      </Sheet>
+    )
   }
-
-  function startEdit(alarm: Alarm) {
-    const [h, m] = alarm.time.split(':').map(Number)
-    setHour(h); setMinute(m)
-    setNewDays([...alarm.days])
-    setEditing(alarm)
+  if (form === 'new') {
+    return (
+      <Sheet title="New alarm" shown="new" onBack={back} onClose={onClose}>
+        <AlarmForm alarm={NEW_ALARM} onSave={data => { onAdd(data); back() }} />
+      </Sheet>
+    )
   }
-
-  function submitAdd() {
-    onAdd({ time: `${pad(hour)}:${pad(minute)}`, days: newDays, enabled: true })
-    reset()
-  }
-
-  function submitEdit() {
-    if (!editing) return
-    onEdit(editing.id, { time: `${pad(hour)}:${pad(minute)}`, days: newDays, enabled: editing.enabled })
-    reset()
-  }
-
-  function toggleDay(d: number) {
-    setNewDays(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d])
-  }
-
-  const inForm = adding || editing !== null
-  const title = adding ? 'New alarm' : editing ? 'Edit alarm' : 'Alarms'
-
   return (
-    // On a 720px-tall screen the add form would sit below the list and need
-    // scrolling to reach, so it takes the sheet over instead of appending to it.
-    <Sheet title={title} onClose={onClose}>
-      <Scroller style={sheet.body}>
-
-        {inForm ? (
-          <div style={s.addForm}>
-            <TimeStepper hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} />
-
-            <div style={s.daysRow}>
-              {DAY_LABELS.map((label, d) => (
-                <Chip key={d} on={newDays.includes(d)} onClick={() => toggleDay(d)}>{label}</Chip>
-              ))}
-              <Chip on={newDays.length === 0} onClick={() => setNewDays([])}>1×</Chip>
-            </div>
-
-            <div style={s.addActions}>
-              <Touchable onClick={reset} style={s.textBtn}>Cancel</Touchable>
-              <Touchable onClick={adding ? submitAdd : submitEdit} active style={s.textBtn}>Save</Touchable>
-            </div>
-          </div>
-        ) : (
-          <>
-            {alarms.map(alarm => (
-              <div key={alarm.id} style={s.row}>
-                <Touchable onClick={() => startEdit(alarm)} style={s.editOverlay}>{null}</Touchable>
-                <div style={s.rowLeft}>
-                  <div style={{ ...s.alarmTime, opacity: alarm.enabled ? 1 : 'var(--o-secondary)' }}>
-                    {alarm.time}
-                  </div>
-                  <div style={sheet.label}>
-                    {alarm.days.length === 0 ? 'Once' : alarm.days.map(d => DAY_LABELS[d]).join(' ')}
-                  </div>
-                </div>
-                <div style={s.rowRight}>
-                  <Touchable
-                    aria-label={alarm.enabled ? 'Disable alarm' : 'Enable alarm'}
-                    onClick={() => onToggle(alarm.id)}
-                    style={{ ...s.bareBtn, opacity: alarm.enabled ? 1 : 'var(--o-secondary)' }}
-                  >
-                    <Icon name={alarm.enabled ? 'toggleOn' : 'toggleOff'} />
-                  </Touchable>
-                  <Touchable
-                    aria-label="Delete alarm"
-                    onClick={() => onDelete(alarm.id)}
-                    style={{ ...s.bareBtn, fontSize: 'var(--t-md)', opacity: 'var(--o-secondary)' }}
-                  >
-                    <Icon name="trash" />
-                  </Touchable>
-                </div>
-              </div>
-            ))}
-
-            <Touchable onClick={() => setAdding(true)} style={s.addBtn}>
-              <Icon name="plus" />
-              <span>Add alarm</span>
-            </Touchable>
-          </>
-        )}
-
-      </Scroller>
+    <Sheet title="Edit alarm" shown="edit" onBack={back} onClose={onClose}>
+      <AlarmForm
+        alarm={form}
+        onSave={data => { onEdit(form.id, data); back() }}
+        onDelete={() => { onDelete(form.id); back() }}
+      />
     </Sheet>
   )
 }
 
-/**
- * Hours and minutes as two −/+ steppers instead of <input type="time">.
- * The native control expects a keyboard or a mouse-precision spinner; on the
- * Pi it opened a picker sized for a cursor. These are thumb-sized targets that
- * repeat when held, and laid out on one line the whole form fits the sheet
- * without scrolling. Minutes move in fives — nobody sets an alarm for 06:47.
- */
-function TimeStepper({ hour, minute, onHour, onMinute }: {
-  hour: number
-  minute: number
-  onHour: (h: number) => void
-  onMinute: (m: number) => void
+function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
+  alarms: Alarm[]
+  loading: boolean
+  onOpen: (alarm: Alarm) => void
+  onToggle: (id: string) => void
+  onDelete: (id: string) => void
 }) {
+  const { openId, setOpen, onTap } = useOpenRow(alarms)
+
   return (
-    <div style={s.stepper}>
-      <Stepper
-        label="Hours"
-        value={pad(hour)}
-        onDown={() => onHour((hour + 23) % 24)}
-        onUp={() => onHour((hour + 1) % 24)}
-      />
-      <div style={s.colon}>:</div>
-      <Stepper
-        label="Minutes"
-        value={pad(minute)}
-        onDown={() => onMinute((minute + 55) % 60)}
-        onUp={() => onMinute((minute + 5) % 60)}
-      />
+    <Scroller style={sheet.list}>
+      <div style={sheet.rows}>
+        <ListStatus loading={loading} error={null} empty={alarms.length === 0 ? 'No alarms' : null} />
+
+        {alarms.map(alarm => (
+          <SwipeRow
+            key={alarm.id}
+            id={alarm.id}
+            open={openId === alarm.id}
+            onOpenChange={isOpen => setOpen(alarm.id, isOpen)}
+            revealed={
+              <Bin
+                label={`Delete ${alarm.time}`}
+                onClick={() => { setOpen(alarm.id, false); onDelete(alarm.id) }}
+              />
+            }
+          >
+            <div style={s.row}>
+              <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>
+                <span style={{ ...s.time, ...(alarm.enabled ? {} : s.quiet) }}>{alarm.time}</span>
+                <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
+              </Touchable>
+              <Touchable
+                aria-label={`${alarm.enabled ? 'Disable' : 'Enable'} ${alarm.time}`}
+                onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
+                active={alarm.enabled}
+                style={s.state}
+              >
+                {alarm.enabled ? 'On' : 'Off'}
+              </Touchable>
+            </div>
+          </SwipeRow>
+        ))}
+      </div>
+    </Scroller>
+  )
+}
+
+function AlarmForm({ alarm, onSave, onDelete }: {
+  /** What it starts from. */
+  alarm: AlarmTimes
+  /** Saving an alarm turns it on. */
+  onSave: (data: AlarmData) => void
+  /** Not for a new one. */
+  onDelete?: () => void
+}) {
+  const [hour, setHour] = useState(() => Number(alarm.time.split(':')[0]))
+  const [minute, setMinute] = useState(() => Number(alarm.time.split(':')[1]))
+  const [days, setDays] = useState(alarm.days)
+
+  function toggleDay(day: number) {
+    setDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day])
+  }
+
+  return (
+    <div style={sheet.rows}>
+      <div style={s.columns}>
+        <NumberColumn
+          label="Hours"
+          value={pad(hour)}
+          size="large"
+          onUp={() => setHour(h => (h + 1) % 24)}
+          onDown={() => setHour(h => (h + 23) % 24)}
+        />
+        <Colon size="large" />
+        <NumberColumn
+          label="Minutes"
+          value={pad(minute)}
+          size="large"
+          onUp={() => setMinute(m => minuteStepped(m, 1))}
+          onDown={() => setMinute(m => minuteStepped(m, -1))}
+        />
+      </div>
+
+      <div style={s.keys}>
+        {WEEK.map(day => (
+          <Touchable
+            key={day}
+            aria-label={DAY_NAMES[day]}
+            aria-pressed={days.includes(day)}
+            onClick={() => toggleDay(day)}
+            active={days.includes(day)}
+            style={s.day}
+          >
+            {DAY_NAMES[day].slice(0, 2)}
+          </Touchable>
+        ))}
+        <Touchable
+          aria-pressed={days.length === 0}
+          onClick={() => setDays([])}
+          active={days.length === 0}
+          style={{ ...s.day, ...s.once }}
+        >
+          Once
+        </Touchable>
+      </div>
+
+      <div style={s.keys}>
+        {onDelete && <Touchable onClick={onDelete} style={s.foot}>Delete</Touchable>}
+        <Touchable
+          onClick={() => onSave({ time: `${pad(hour)}:${pad(minute)}`, days, enabled: true })}
+          active
+          style={s.foot}
+        >
+          Save
+        </Touchable>
+      </div>
     </div>
   )
 }
 
-function Chip({ on, onClick, children }: {
-  on: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <Touchable onClick={onClick} active={on} style={s.chip}>{children}</Touchable>
-  )
-}
+const ROW = 120
+const key: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: u(28), fontWeight: 'inherit' }
 
 const s: Record<string, React.CSSProperties> = {
-  row: {
-    ...piece, ...sheet.inset,
-    position: 'relative',
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+  row: { flex: 1, minWidth: 0, display: 'flex', gap: u(STAGE.gap) },
+  alarm: {
+    ...key, height: u(ROW),
+    justifyContent: 'flex-start', gap: u(30), padding: `0 ${u(36)}`,
+    whiteSpace: 'nowrap',
   },
-  editOverlay: {
-    position: 'absolute', inset: 0,
-  },
-  // Above the edit overlay, whose fill would fade the time; taps still go through to it.
-  rowLeft: { position: 'relative', zIndex: 1, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
-  rowRight: { position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 'var(--s-1)' },
-  alarmTime: {
-    fontSize: 'var(--t-xl)', fontWeight: 200, lineHeight: 1,
-    letterSpacing: '0.02em', fontVariantNumeric: 'tabular-nums',
-  },
-  bareBtn: {
-    background: 'none',
-    fontSize: 'var(--t-lg)',
-    width: '9vw', height: 'var(--tap)',
-  },
+  time: { fontSize: u(60), letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums' },
+  days: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
+  quiet: { color: 'var(--quiet)' },
+  state: { ...key, flex: 'none', width: u(144), height: u(ROW) },
 
-  addForm: {
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
-    alignItems: 'center',
-  },
-  stepper: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
-  },
-  colon: {
-    fontSize: 'var(--t-lg)', fontWeight: 200,
-    opacity: 'var(--o-secondary)',
-    padding: '0 var(--s-1)',
-  },
-
-  daysRow: { display: 'flex', gap: 'var(--s-1)' },
-  chip: {
-    minWidth: 'var(--tap)', height: 'var(--tap)',
-    fontSize: 'var(--t-sm)',
-    letterSpacing: 'var(--track-label)',
-    opacity: 'var(--o-secondary)',
-  },
-  addActions: {
-    display: 'flex', gap: 'var(--s-1)', justifyContent: 'center',
-    width: '100%',
-  },
-  textBtn: {
-    fontSize: 'var(--t-md)',
-    minHeight: 'var(--tap)',
-    padding: '0 var(--s-5)',
-    letterSpacing: 'var(--track-label)',
-  },
-  addBtn: {
-    width: '100%',
-    gap: 'var(--s-2)',
-    fontSize: 'var(--t-md)',
-    minHeight: 'var(--tap)',
-    letterSpacing: 'var(--track-label)',
-  },
+  // The digits' feet are at 310 on the screen, as the night hours' are.
+  columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center', gap: u(62) },
+  keys: { display: 'flex', gap: u(STAGE.gap) },
+  day: { ...key, height: u(84) },
+  once: { flex: 1.4 },
+  foot: { ...key, height: u(96), fontSize: u(34) },
 }

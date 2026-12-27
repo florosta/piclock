@@ -116,6 +116,7 @@ export default function App() {
         {panel.drawn === 'alarms' && (
           <AlarmManager
             alarms={alarms.alarms}
+            loading={alarms.loading}
             onAdd={alarms.addAlarm}
             onEdit={alarms.editAlarm}
             onToggle={alarms.toggleAlarm}
