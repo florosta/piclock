@@ -2,6 +2,7 @@ import type { Express } from 'express'
 import { SWEEP_MS, LIVE_SESSION_MS } from '../src/config/library.ts'
 import { buildHistory, isSweepCandidate } from '../src/lib/library.ts'
 import type { Episode, ListenSession, LiveSession, PodcastSummary } from '../src/types.ts'
+import { errorText } from './errorText.ts'
 
 export type Abs = {
   base: string
@@ -307,6 +308,6 @@ export async function runSweepPass(deps: SweepDeps): Promise<void> {
     if (deleted.length) deps.log(`[sweep] deleted: ${deleted.join('; ')}`)
     if (failed.length) deps.log(`[sweep] cleanup failed: ${failed.join('; ')}`)
   } catch (err) {
-    deps.log(`[sweep] skipped: ${err instanceof Error ? err.message : 'error'}`)
+    deps.log(`[sweep] skipped: ${errorText(err)}`)
   }
 }

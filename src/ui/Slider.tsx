@@ -1,101 +1,99 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import type { Limit } from '../config/settings'
+import { stepped } from '../lib/settings'
+import { filled, slidTo } from '../lib/slider'
+import { swipeAxis, type SwipeAxis } from '../lib/swipe'
 import Icon from './Icon'
 import type { IconName } from './Icon'
-import { s as sheet } from './styles'
+import { u } from './stage'
+import { piece, s as sheet } from './styles'
+import { DRAG_SLOP } from './Touchable'
 
-/** `ratio` is how full the track is, 0 to 1; `onRatio` gets the same from a touch or drag. */
-export default function Slider({ icon, label, percent, ratio, onRatio, children }: {
-  icon: IconName
+const STEP_KEYS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
+
+/**
+ * A whole row that fills with ink. A drag moves the value from where it is, by as much as the
+ * finger goes, so touching it changes nothing, wherever the finger lands.
+ */
+export default function Slider({ icon, label, spoken = label, note, value, shown, limit, onChange }: {
+  icon?: IconName
   label: string
-  percent: number
-  ratio: number
-  onRatio: (ratio: number) => void
-  children?: React.ReactNode
+  /** For a screen reader, where the label needs its page's title to make sense. */
+  spoken?: string
+  note?: string
+  value: number
+  /** The value as it reads on the row. */
+  shown: string
+  limit: Limit
+  onChange: (value: number) => void
 }) {
-  const track = useRef<HTMLDivElement>(null)
-  const dragging = useRef(false)
+  const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; axis: SwipeAxis } | null>(null)
 
-  const setFromX = useCallback((clientX: number) => {
-    const node = track.current
-    if (!node) return
-    const r = node.getBoundingClientRect()
-    onRatio(Math.max(0, Math.min(1, (clientX - r.left) / r.width)))
-  }, [onRatio])
+  function onPointerDown(e: React.PointerEvent) {
+    e.stopPropagation()  // nothing around it may take the drag for its own: not a scroll, nor a swipe back
+    if (!e.isPrimary || e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)  // the finger may leave the row
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: value, at: value, axis: 'undecided' }
+  }
 
-  useEffect(() => {
-    function move(e: PointerEvent) { if (dragging.current) setFromX(e.clientX) }
-    function up() { dragging.current = false }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
-  }, [setFromX])
+  function onPointerMove(e: React.PointerEvent) {
+    const d = drag.current
+    if (d?.id !== e.pointerId) return
+    const dx = e.clientX - d.x
+    if (d.axis === 'undecided') d.axis = swipeAxis(dx, e.clientY - d.y, DRAG_SLOP)
+    if (d.axis !== 'horizontal') return
+    const next = slidTo(d.from, dx, e.currentTarget.clientWidth, limit)
+    // Both: the value may have gone back, not saved, or not be drawn yet since the last move.
+    if (next === value && next === d.at) return
+    d.at = next
+    onChange(next)
+  }
+
+  // Lifted, cancelled or taken away: all of them end here.
+  function onLostPointerCapture(e: React.PointerEvent) {
+    if (drag.current?.id === e.pointerId) drag.current = null
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    const by = STEP_KEYS[e.key]
+    if (!by) return
+    e.preventDefault()
+    const next = stepped(value, by, limit)
+    if (next !== value) onChange(next)
+  }
+
+  const words = (quiet: string) => (
+    <>
+      {icon && <Icon name={icon} size={u(42)} />}
+      <span>{label}{note && <span style={{ ...s.note, color: quiet }}>{note}</span>}</span>
+      <span style={sheet.lineValue}>{shown}</span>
+    </>
+  )
 
   return (
-    <div style={s.sliderBlock}>
-      <div style={s.sliderHead}>
-        <Icon name={icon} />
-        <span style={s.sliderValue}>{percent}%</span>
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={note ? `${spoken}, ${note}` : spoken}
+      aria-valuemin={limit.min}
+      aria-valuemax={limit.max}
+      aria-valuenow={value}
+      aria-valuetext={shown}
+      style={s.slider}
+      {...{ onPointerDown, onPointerMove, onLostPointerCapture, onKeyDown }}
+    >
+      <div style={s.face}>{words('var(--quiet)')}</div>
+      {/* The same words in the other colour, shown only as far as the ink has come */}
+      <div aria-hidden style={{ ...s.face, ...s.full, clipPath: `inset(0 ${(1 - filled(value, limit)) * 100}% 0 0)` }}>
+        {words('var(--quiet-on)')}
       </div>
-      <div style={s.sliderBody}>
-        <span style={sheet.label}>{label}</span>
-        <div
-          ref={track}
-          style={s.track}
-          onPointerDown={e => { dragging.current = true; setFromX(e.clientX) }}
-        >
-          <div style={s.trackBase} />
-          <div style={{ ...s.trackFill, width: `${Math.max(0, ratio * 100)}%` }} />
-        </div>
-      </div>
-      {children}
     </div>
   )
 }
 
 const s: Record<string, React.CSSProperties> = {
-  sliderBlock: {
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
-    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-  },
-  // One width whatever the value, so the tracks line up and none moves mid-drag.
-  sliderHead: {
-    width: '15vw', flexShrink: 0,
-    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-    fontSize: 'var(--t-md)',
-  },
-  sliderValue: {
-    fontSize: 'var(--t-lg)', fontWeight: 200, lineHeight: 1,
-    fontVariantNumeric: 'tabular-nums',
-  },
-  // The label over the track.
-  sliderBody: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' },
-  track: {
-    height: 'var(--tap)',
-    display: 'flex', alignItems: 'center',
-    position: 'relative',
-    touchAction: 'none',
-  },
-  trackBase: {
-    position: 'absolute', inset: 'auto 0', top: '50%',
-    transform: 'translateY(-50%)',
-    height: '2.4vw',
-    background: 'var(--surface-track)',
-    borderRadius: '999px',
-    pointerEvents: 'none',
-  },
-  trackFill: {
-    position: 'absolute', left: 0, top: '50%',
-    transform: 'translateY(-50%)',
-    height: '2.4vw',
-    background: 'var(--amber-dim)',
-    borderRadius: '999px',
-    pointerEvents: 'none',
-  },
+  slider: { ...piece, ...sheet.line, position: 'relative', touchAction: 'none' },
+  face: { ...sheet.line, position: 'absolute', inset: 0 },
+  full: { background: 'var(--ink)', color: 'var(--ground)' },
+  note: { fontSize: u(28), marginLeft: u(28) },
 }

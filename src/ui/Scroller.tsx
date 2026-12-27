@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { STAGE } from '../config/clock'
+import { listen } from '../lib/listen'
+import { u } from './stage'
+import { s as sheet } from './styles'
 
 /**
  * A scrollable region that works whether or not the browser gives us real
@@ -19,12 +23,8 @@ const FRICTION = 0.94      // per frame; ~0.5s of coast from a firm flick
 const MIN_VELOCITY = 0.04  // px/ms below which the glide stops
 const MAX_SAMPLE_MS = 90   // velocity is measured over the last moments only
 
-interface Props {
-  children: React.ReactNode
-  style?: React.CSSProperties
-}
-
-export default function Scroller({ children, style }: Props) {
+/** What it holds is laid out as rows. */
+export default function Scroller({ children }: { children: React.ReactNode }) {
   const el = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; top: number; t: number; v: number } | null>(null)
   const glide = useRef<number | null>(null)
@@ -35,13 +35,13 @@ export default function Scroller({ children, style }: Props) {
 
   useEffect(() => stopGlide, [stopGlide])
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
+  function onPointerDown(e: React.PointerEvent) {
     stopGlide()
     // Touch panning is the browser's job — intercepting it would fight the
     // native scroller and lose.
     if (e.pointerType === 'touch' || !el.current) return
     drag.current = { y: e.clientY, top: el.current.scrollTop, t: e.timeStamp, v: 0 }
-  }, [stopGlide])
+  }
 
   useEffect(() => {
     // Bound to the window, not the element: a drag that leaves the list still
@@ -74,24 +74,15 @@ export default function Scroller({ children, style }: Props) {
       glide.current = requestAnimationFrame(step)
     }
 
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
+    return listen(window, { pointermove: move, pointerup: up, pointercancel: up })
   }, [])
 
   return (
-    <div
-      ref={el}
-      className="scroll"
-      onPointerDown={onPointerDown}
-      style={style}
-    >
-      {children}
+    <div ref={el} className="scroll" onPointerDown={onPointerDown} style={list}>
+      <div style={sheet.rows}>{children}</div>
     </div>
   )
 }
+
+// What scrolls under the header: off the bottom of the screen, with the edge's space after the last.
+const list: React.CSSProperties = { flex: '0 1 auto', minHeight: 0, paddingBottom: u(STAGE.edge) }

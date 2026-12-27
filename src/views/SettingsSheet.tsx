@@ -1,21 +1,21 @@
 import { useState } from 'react'
-import { MAX_LEVEL, MIN_LEVEL } from '../config/screen'
+import { MAX_LEVEL } from '../config/screen'
+import { LIMITS } from '../config/settings'
+import type { Limit } from '../config/settings'
 import type { SettingsState } from '../hooks/useSettings'
 import type { VolumeState } from '../hooks/useVolume'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import Slider from '../ui/Slider'
 import { s as sheet } from '../ui/styles'
-import { ActionRow, AlarmPage, DisplayPage, PodcastsPage, SystemPage } from './SettingsPages'
+import { ActionLine, AlarmPage, DisplayPage, PodcastsPage, SystemPage } from './SettingsPages'
 
-const PAGES = [
-  { name: 'Display', icon: 'moon' },
-  { name: 'Podcasts', icon: 'list' },
-  { name: 'Alarm', icon: 'alarm' },
-  { name: 'System', icon: 'power' },
-] as const
+const PAGES = ['Display', 'Podcasts', 'Alarm', 'System'] as const
 
-type Page = typeof PAGES[number]['name']
+type Page = typeof PAGES[number]
+
+// Not in LIMITS: it belongs to the Pi's sound system, not to the settings.
+const VOLUME: Limit = { min: 0, max: 100, step: 1 }
 
 interface Props {
   settings: SettingsState
@@ -33,15 +33,13 @@ export default function SettingsSheet({ settings, night, volume, onOpenDesktop, 
 
   return (
     <Sheet title={page ?? 'Settings'} onBack={page ? () => setPage(null) : undefined} onClose={onClose}>
-      <Scroller style={s.body}>
+      <Scroller>
         {page === null && (
           <>
             <VolumeSlider volume={volume} />
             <BrightnessSlider settings={settings} night={night} />
-            <div style={s.pages}>
-              {PAGES.map(({ name, icon }) => (
-                <ActionRow key={name} icon={icon} name={name} onClick={() => setPage(name)} />
-              ))}
+            <div style={sheet.pairs}>
+              {PAGES.map(name => <ActionLine key={name} name={name} onClick={() => setPage(name)} />)}
             </div>
           </>
         )}
@@ -59,12 +57,12 @@ function VolumeSlider({ volume }: { volume: VolumeState }) {
     <Slider
       icon={volume.value === 0 ? 'volumeDown' : 'volumeUp'}
       label="Volume"
-      percent={volume.value}
-      ratio={volume.value / 100}
-      onRatio={ratio => volume.set(ratio * 100)}
-    >
-      {!volume.systemVolume && <span style={sheet.label}>app only</span>}
-    </Slider>
+      note={volume.systemVolume ? undefined : 'app only'}
+      value={volume.value}
+      shown={String(volume.value)}
+      limit={VOLUME}
+      onChange={volume.set}
+    />
   )
 }
 
@@ -73,21 +71,13 @@ function BrightnessSlider({ settings: { values, change }, night }: { settings: S
   const level = values[which]
   return (
     <Slider
-      icon="sun"
-      label={night ? 'Night brightness' : 'Day brightness'}
-      percent={Math.round((level / MAX_LEVEL) * 100)}
-      ratio={(level - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL)}
-      onRatio={ratio => change({ [which]: Math.round(MIN_LEVEL + ratio * (MAX_LEVEL - MIN_LEVEL)) })}
+      key={which}  // a drag as night falls ends there, and does not go on in the other one
+      icon={night ? 'moon' : 'sun'}
+      label={night ? 'Brightness at night' : 'Brightness'}
+      value={level}
+      shown={String(Math.round((level / MAX_LEVEL) * 100))}
+      limit={LIMITS[which]}
+      onChange={next => change({ [which]: next })}
     />
   )
-}
-
-const s: Record<string, React.CSSProperties> = {
-  body: {
-    flex: 1, minHeight: 0,
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
-    padding: '0 var(--s-2) var(--s-2)',
-  },
-  // Two by two, so the first level never needs scrolling.
-  pages: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s-1)' },
 }

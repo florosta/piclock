@@ -1,5 +1,6 @@
-import { SAVE_DELAY_MS } from '../config/settings.ts'
+import { DEFAULT_SETTINGS, SAVE_DELAY_MS } from '../config/settings.ts'
 import type { SavedSettings, Settings } from '../config/settings.ts'
+import { readSaved } from './settings.ts'
 
 interface Deps {
   initial: Settings
@@ -7,6 +8,10 @@ interface Deps {
   send: (change: Partial<Settings>) => Promise<SavedSettings>
   onChange: (settings: Settings) => void
 }
+
+/** What the server sends, checked: during a deploy, an older one still answers the new page. */
+const checked = ({ version, settings }: SavedSettings): SavedSettings =>
+  ({ version, settings: { ...DEFAULT_SETTINGS, ...readSaved(settings) } })
 
 /**
  * One page's view of the settings the server keeps. A change shows at once and is sent at
@@ -31,7 +36,7 @@ export function createSettingsSync({ initial, send, onChange }: Deps) {
     try {
       const answer = await send(sending)
       // One held up on the way is older than what receive() has since been told.
-      if (answer.version >= saved.version) saved = answer
+      if (answer.version >= saved.version) saved = checked(answer)
     } catch (e) {
       console.error('Settings not saved', e)
     }
@@ -58,7 +63,7 @@ export function createSettingsSync({ initial, send, onChange }: Deps) {
     },
     /** What the server has, whoever changed it. Always believed: these arrive in order. */
     receive(latest: SavedSettings) {
-      saved = latest
+      saved = checked(latest)
       show()
     },
   }

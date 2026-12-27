@@ -12,6 +12,7 @@ import {
   COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS, RISE_DARK_S, RISE_S,
 } from '../../src/config/alarmSound.ts'
 import { VOICE_ATTEMPTS, VOICE_FRESH_MS } from '../../src/config/voice.ts'
+import { errorText } from '../errorText.ts'
 import { mixOpening, readWav } from '../voice/opening.ts'
 import type { Say } from '../voice/say.ts'
 import type { Day } from './compose.ts'
@@ -121,7 +122,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
       await compose(deps.cache, day)
       console.log('alarm composed:', JSON.stringify(day))
     } catch (e) {
-      console.error('alarm not composed:', e instanceof Error ? e.message : e)
+      console.error('alarm not composed:', errorText(e))
     }
   }
 
@@ -142,7 +143,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
       renameSync(`${file}.part`, file)
       voicedFor = at
     } catch (e) {
-      console.error('alarm voice not added:', e instanceof Error ? e.message : e)
+      console.error('alarm voice not added:', errorText(e))
     }
   }
 

@@ -1,335 +1,177 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ClockFace } from '../config/clockFaces'
-import { iconFor, valueFor } from '../config/ha'
-import type { EntityConfig } from '../config/ha'
-import type { HAState } from '../hooks/useHA'
+import { useMemo, useState } from 'react'
+import { BLACK_ROOM, GLIDE_MS, SLIDE_MS, STAGE, SWAP_MS } from '../config/clock'
+import type { Pair } from '../config/colours'
+import { shortValueFor } from '../config/ha'
+import type { ClockEntity } from '../config/ha'
+import { useGlide, useLate } from '../hooks/useGlide'
+import { useHoldDrag } from '../hooks/useHoldDrag'
+import { useNow } from '../hooks/useNow'
+import { useSideBar } from '../hooks/useSideBar'
+import { useStable } from '../hooks/useStable'
+import { useSwipe } from '../hooks/useSwipe'
 import type { PlayerState } from '../hooks/usePlayer'
-import ClockTime from '../ui/ClockTime'
-import Icon from '../ui/Icon'
-import type { IconName } from '../ui/Icon'
+import { DAY_NAMES, timeOf } from '../lib/alarms'
+import type { AlarmTime } from '../lib/alarms'
+import { fillAt, minuteOf } from '../lib/fill'
+import { alarmText, controlsFill } from '../lib/sideBar'
+import type { Panel } from '../lib/sideBar'
+import { boxesAt, digitsAt } from '../lib/stacks'
+import SlabTime from '../ui/SlabTime'
+import { SLIDING, centred, inPair, stageBox, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
+import { SideBar, SideBarFace } from './SideBar'
+import type { BarKey } from './SideBar'
 
-const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-
-export interface ClockEntity {
-  config: EntityConfig
-  state: HAState | null
-}
+// How far a panel pushes the numbers and the side bar: it leaves only the bar, at the left.
+const PUSH = STAGE.width - STAGE.bar - STAGE.edge
 
 interface Props {
-  player: PlayerState
-  face: ClockFace
-  /** Whether the colon swells and fades. */
-  colonPulse: boolean
-  /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
+  /** After dark the whole face is drawn fainter. The panels are not: they are for reading. */
   night: boolean
-  /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
-  nextAlarm: string | null
+  /** Asleep at night: nothing fills, and there is only the time. */
+  still: boolean
+  /** Untouched for a while, day or night. */
+  asleep: boolean
+  /** The one open beside the side bar. */
+  panel: Panel | null
+  player: PlayerState
+  /** When the next alarm, or the snooze, rings. Undefined until the alarms are known. */
+  nextAlarm: AlarmTime | null | undefined
+  /** The side bar in the minute's colours; black and white if not. */
+  sideBarColour: boolean
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
-  clockEntities: ClockEntity[]
+  clockEntities: { config: ClockEntity; state: string }[]
   /** Plays, and arms the sleep timer. */
   onPlay: () => void
-  onShowPicker: () => void
-  onShowAlarms: () => void
-  onShowHA: () => void
-  onShowSettings: () => void
+  /** A panel's key: opens it, or closes it if it is open. */
+  onPanel: (key: Panel) => void
 }
 
 export default function ClockView({
-  player, face, colonPulse, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
+  night, still, asleep, panel, player, nextAlarm, sideBarColour, clockEntities,
+  onPlay, onPanel,
 }: Props) {
-  const [now, setNow] = useState(new Date())
-  useEffect(() => {
-    // 1s interval: negligible cost, ensures the display is never more than 1s stale
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
-
-  const { currentEpisode, playing, progress, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
-
-  const scrubbing = useRef(false)
-  const [scrubRatio, setScrubRatio] = useState<number | null>(null)
-
-  function ratioFromPointer(e: React.PointerEvent<HTMLDivElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-  }
-
-  function onScrubDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!currentEpisode) return
-    e.preventDefault()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    scrubbing.current = true
-    setScrubRatio(ratioFromPointer(e))
-  }
-
-  function onScrubMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!scrubbing.current) return
-    setScrubRatio(ratioFromPointer(e))
-  }
-
-  function onScrubUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (!scrubbing.current) return
-    scrubbing.current = false
-    const ratio = ratioFromPointer(e)
-    setScrubRatio(null)
-    seekTo(ratio)
-  }
+  const { currentEpisode, playing, elapsed, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
+  const now = useNow()
+  const { open, tapNumbers, swipeNumbers } = useSideBar({ playing, panel: panel !== null, still, asleep })
+  const swipe = useSwipe(swipeNumbers)
+  const duration = currentEpisode?.duration ?? 0
+  const { place, handlers } = useHoldDrag({
+    id: currentEpisode?.id ?? null, elapsed, duration, onDrop: to => seekTo(to / duration),
+  })
 
   // Pressing play always arms the sleep timer — intentional bedtime UX.
-  // One key plays and pauses, and always shows which it will do; the timer shows
-  // on the progress bar, as the stretch still to play.
   function togglePlay() {
     if (playing) { stop(); cancelSleepTimer() }
     else onPlay()
   }
 
-  const position = scrubRatio ?? progress
-  // Where the timer will stop it. Holds still while playing: as the position
-  // moves on, the time left shrinks by the same amount.
-  const stopsAt = sleepTimer !== null && currentEpisode && currentEpisode.duration > 0
-    ? Math.min(1, position + sleepTimer / currentEpisode.duration)
-    : null
-  const barTransition = (property: string) => scrubRatio !== null ? 'none' : `${property} 1s linear`
+  const press = useStable((key: BarKey) => {
+    if (key === 'rewind') skip(-20)
+    else if (key === 'play') togglePlay()
+    else onPanel(key)
+  })
+
+  const alarm = alarmText(nextAlarm)
+  const weather = clockEntities
+    .map(({ config, state }) => shortValueFor(config, state))
+    .filter(Boolean).join(' ')
+  // A drag takes the place with it, and so where the timer stops. Otherwise in whole seconds: the
+  // place comes in several times a second, and the bar is drawn for each change.
+  const { fill, paleTo } = controlsFill({ playing, sleepTimer, elapsed: place ?? Math.floor(elapsed), duration })
 
   return (
-    <div style={{ ...s.root, ...(night ? s.night : {}) }}>
-
-      {/* Conditions and date along the top edge: read the room first, then the
-          time, which is the thing your eye lands on anyway. */}
-      <div style={s.above}>
-        {clockEntities.map(({ config, state }) => (
-          <span key={config.id} style={s.aboveItem}>
-            <Icon name={iconFor(config, state?.state ?? 'unavailable')} />
-            {valueFor(config, state?.state ?? 'unavailable', state?.attributes ?? {})}
-          </span>
-        ))}
-        <span style={s.aboveItem}>
-          {DAYS[now.getDay()]} {now.getDate()} {MONTHS[now.getMonth()]}
-        </span>
-        <Touchable style={s.settingsBtn} onClick={onShowSettings} aria-label="Settings">
-          <Icon name="settings" />
-        </Touchable>
-      </div>
-
-      <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse={colonPulse} style={s.time} />
-      </div>
-
-      <div style={s.strip}>
-        <div style={s.btnRow}>
-          <Key icon="rewind" label="Back 20 seconds" onClick={() => skip(-20)} disabled={!currentEpisode} repeat />
-
-          <Key
-            icon={playing ? 'pause' : 'play'}
-            label={playing ? 'Pause' : 'Play'}
-            onClick={togglePlay}
-            disabled={!currentEpisode}
-            active={playing}
-            style={s.playKey}
+    <div style={s.root}>
+      <div style={{ ...s.stage, ...(night ? s.night : {}) }}>
+        <div className="slides" style={{ ...s.pushed, transform: `translateX(${panel ? u(-PUSH) : 0})` }}>
+          {/* Under the face, which lets touches through: its press would grey the numbers. */}
+          <div style={s.tapArea} onPointerDown={swipe}>
+            <Touchable style={s.tapArea} onClick={tapNumbers} aria-label="Controls">
+              {null}
+            </Touchable>
+          </div>
+          <Face now={now} still={still} open={open} inColour={sideBarColour}>
+            <SideBarFace
+              open={open}
+              inColour={sideBarColour}
+              panel={panel}
+              corner={panel ? timeOf(now) : weather}
+              date={`${DAY_NAMES[now.getDay()]} ${now.getDate()}`}
+              show={currentEpisode?.podcast.title ?? null}
+              title={currentEpisode?.title ?? ''}
+              duration={duration}
+              playing={playing}
+              fill={fill}
+              paleTo={paleTo}
+              place={place}
+              alarmTime={alarm.time}
+              alarmDay={alarm.day}
+            />
+          </Face>
+          <SideBar
+            open={open}
+            podcast={currentEpisode && `${currentEpisode.podcast.title}, ${currentEpisode.title}`}
+            playing={playing}
+            alarmLabel={alarm.label}
+            onPress={press}
+            hold={handlers}
+            held={place !== null}
           />
-
-          <Key icon="list" label="Episodes" onClick={onShowPicker} />
-          {/* The key is the indicator: lit when an alarm is set, and carrying
-              the time it will go off. */}
-          <Key
-            icon="alarm"
-            label={nextAlarm ? `Alarms, next at ${nextAlarm}` : 'Alarms'}
-            onClick={onShowAlarms}
-            active={!!nextAlarm}
-          >
-            {nextAlarm ? (
-              <span style={s.stack}>
-                <Icon name="alarm" size="0.7em" />
-                <span style={s.stackText}>{nextAlarm}</span>
-              </span>
-            ) : null}
-          </Key>
-          <Key icon="home" label="House" onClick={onShowHA} style={s.wideKey} />
         </div>
       </div>
-
-      {/* What is playing, on one line just above its progress bar. Nothing
-          selected, nothing drawn. */}
-      {currentEpisode && (
-        <div style={s.nowPlaying}>
-          <span style={s.show}>{currentEpisode.podcast.title}</span>
-          <span>·</span>
-          <span style={s.episodeTitle}>{currentEpisode.title}</span>
-        </div>
-      )}
-
-      {/* Full bleed on the very bottom edge, with no track behind it: at rest
-          there is nothing to see, and playing draws a bar across the foot of
-          the screen. While the sleep timer runs, the stretch it will still play
-          is drawn dimmer, ending where it will stop. The paddingTop extends the hit area without changing the
-          visual strip height. */}
-      <div
-        style={{ ...s.progressBar, cursor: currentEpisode ? 'pointer' : undefined }}
-        onPointerDown={onScrubDown}
-        onPointerMove={onScrubMove}
-        onPointerUp={onScrubUp}
-        onPointerCancel={onScrubUp}
-      >
-        <div style={s.progressTrack}>
-          <div style={{
-            ...s.progressFill,
-            width: `${position * 100}%`,
-            transition: barTransition('width'),
-          }} />
-          {stopsAt !== null && (
-            <div style={{
-              ...s.sleepStretch,
-              left: `${position * 100}%`, right: `${(1 - stopsAt) * 100}%`,
-              transition: barTransition('left'),
-            }} />
-          )}
-        </div>
-      </div>
-
     </div>
   )
 }
 
 /**
- * One key in the bottom row: a square, comfortably larger than a fingertip.
- * Play and House share the width that is left.
+ * The time over the whole stage, the next minute's colours rising up it, and the side bar: in the
+ * same colours, or over them in black and white. Drawn again on every frame of a glide, so what it
+ * is given to draw must be memo'd.
  */
-function Key({ icon, label, onClick, disabled, active, repeat, style, children }: {
-  icon: IconName
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  active?: boolean
-  repeat?: boolean
-  style?: React.CSSProperties
-  children?: React.ReactNode
+function Face({ now, still, open, inColour, children }: {
+  now: Date
+  still: boolean
+  open: boolean
+  /** The side bar is, too: drawn in both colour layers. */
+  inColour: boolean
+  children: React.ReactNode
 }) {
+  const minute = minuteOf(now)
+  // The numbers make room at the side bar's pace, and move on the minute at their own.
+  const [last, setLast] = useState({ minute, open, ms: GLIDE_MS })
+  if (last.minute !== minute || last.open !== open)
+    setLast({ minute, open, ms: last.open !== open ? SLIDE_MS : GLIDE_MS })
+  const width = STAGE.width - (open ? STAGE.bar + (inColour ? 0 : BLACK_ROOM) : 0)
+  const boxes = useGlide(useMemo(() => boxesAt(minute, width), [minute, width]), last.ms)
+  const digitsMinute = useLate(minute, SWAP_MS)
+  const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
+  const { above, below, line } = fillAt(now, still)
+  const time = <SlabTime digits={digits} boxes={boxes} />
+
   return (
-    <Touchable
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      active={active}
-      repeat={repeat}
-      style={{ ...s.key, ...style }}
-    >
-      {children ?? <Icon name={icon} />}
-    </Touchable>
+    <div style={s.face} role="img" aria-label={timeOf(now)}>
+      {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
+      <Layer pair={above}>{time}{inColour && children}</Layer>
+      {/* With nothing filled it has only a side bar in colour, which has to be there to join in a
+          slide: the numbers are then drawn once, as they glide on the minute. */}
+      <Layer pair={below} from={line}>{line < STAGE.height && time}{inColour && children}</Layer>
+      {!inColour && children}
+    </div>
   )
 }
 
-const KEY_HEIGHT = '11vw'
-
-// How far above the progress bar a touch still scrubs it.
-const BAR_REACH = '1.7vw'
-
-// Out to both sides, but for --s-1. The height is what is left between the weather and the
-// keys: it limits only the narrowest times, such as 11:11.
-const CLOCK_INK = { width: 98.4, height: 32 }
+/** The stage in one pair of colours, from a line down. */
+function Layer({ pair, from = 0, children }: { pair: Pair; from?: number; children: React.ReactNode }) {
+  const clip = from > 0 ? { clipPath: `inset(${u(from)} -1px -1px -1px)` } : {}
+  return <div style={{ ...s.layer, ...inPair(pair), ...clip }}>{children}</div>
+}
 
 const s: Record<string, React.CSSProperties> = {
-  root: {
-    width: '100%', height: '100%',
-    display: 'flex', flexDirection: 'column',
-  },
+  root: { ...centred, width: '100%', height: '100%' },
+  stage: { ...stageBox, overflow: 'hidden' },
+  pushed: { position: 'absolute', inset: 0, transition: SLIDING },
+  tapArea: { position: 'absolute', inset: 0, touchAction: 'pan-y' },
+  face: { position: 'absolute', inset: 0, pointerEvents: 'none' },
+  layer: { position: 'absolute', inset: 0 },
   night: { opacity: 'var(--o-night)' },
-  settingsBtn: {
-    position: 'absolute', right: 0,
-    width: '5vw', height: '5vw',
-    fontSize: 'var(--t-sm)',
-    opacity: 'var(--o-secondary)',
-  },
-  clock: {
-    flex: 1, minHeight: 0,
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  above: {
-    position: 'relative',
-    flexShrink: 0,
-    paddingTop: 'var(--s-1)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--s-4)',
-    fontSize: 'var(--t-sm)',
-    opacity: 'var(--o-primary)',
-    letterSpacing: 'var(--track-wide)',
-    textTransform: 'uppercase',
-  },
-  aboveItem: {
-    display: 'flex', alignItems: 'center', gap: '0.7vw',
-    fontVariantNumeric: 'tabular-nums',
-  },
-  time: {
-    textShadow: '0 0 60px var(--amber-glow)',
-  },
-  strip: {
-    position: 'relative',
-    flexShrink: 0,
-    padding: 'var(--s-1) var(--s-2)',
-  },
-  // Nearer the bar it belongs to than the keys. It sits in the bar's reach, so it lets
-  // touches through.
-  nowPlaying: {
-    flexShrink: 0,
-    padding: 'var(--s-1) var(--s-2) 0',
-    marginBottom: `calc(var(--s-1) - ${BAR_REACH})`,
-    pointerEvents: 'none',
-    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
-    fontSize: 'var(--t-sm)', lineHeight: 1.2,
-    opacity: 'var(--o-secondary)',
-  },
-  // A long show name gives way before it can crowd out the episode's.
-  show: {
-    flexShrink: 0, maxWidth: '40%',
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-  },
-  episodeTitle: {
-    minWidth: 0,
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-  },
-  progressBar: {
-    flexShrink: 0,
-    paddingTop: BAR_REACH,
-    background: 'transparent',
-  },
-  progressTrack: {
-    height: '1vw',
-    position: 'relative', overflow: 'hidden',
-  },
-  progressFill: {
-    position: 'absolute', inset: '0 auto 0 0',
-    background: 'var(--amber)',
-    opacity: 'var(--o-primary)',
-  },
-  sleepStretch: {
-    position: 'absolute', top: 0, bottom: 0,
-    background: 'var(--amber-dim)',
-  },
-  btnRow: { display: 'flex', gap: 'var(--s-1)', height: KEY_HEIGHT },
-  key: {
-    flex: 'none', width: KEY_HEIGHT, height: KEY_HEIGHT,
-    fontSize: 'var(--t-lg)',
-    flexDirection: 'column',
-    gap: '0.4vw',
-  },
-  wideKey: { flex: 1 },
-  // Tier 1: the key you reach for in the dark is the brightest, with the biggest mark.
-  playKey: {
-    flex: 1,
-    fontSize: 'var(--t-xl)',
-    opacity: 'var(--o-full)',
-  },
-  stack: {
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', gap: '0.5vw',
-  },
-  // As narrow as its longest word: "Mon 07:30" is wider than a square key, so the
-  // day goes above the time.
-  stackText: {
-    width: 'min-content', textAlign: 'center', lineHeight: 1.1,
-    fontSize: 'var(--t-sm)',
-    fontVariantNumeric: 'tabular-nums',
-  },
-
 }

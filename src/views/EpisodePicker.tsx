@@ -1,26 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
+import { STAGE } from '../config/clock'
 import type { EpisodesState } from '../hooks/useEpisodes'
-import { CONFIRM_TIMEOUT_MS } from '../config/library'
-import { buildPodcastRows, episodeState, withoutId } from '../lib/library'
-import { snapsOpen, swipeAxis, swipeOffset, type SwipeAxis } from '../lib/swipe'
+import { useOpenRow } from '../hooks/useOpenRow'
+import { useStable } from '../hooks/useStable'
+import { buildPodcastRows, lengthText } from '../lib/library'
 import type { Episode, HistoryEntry } from '../types'
-import Cover from '../ui/Cover'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
-import Sheet from '../ui/Sheet'
-import { meta, s as sheet } from '../ui/styles'
 import Scroller from '../ui/Scroller'
-import Touchable, { DRAG_SLOP } from '../ui/Touchable'
+import Sheet, { HeadToggle } from '../ui/Sheet'
+import { u } from '../ui/stage'
+import { s as sheet } from '../ui/styles'
+import SwipeRow from '../ui/SwipeRow'
+import Touchable from '../ui/Touchable'
 import PodcastList from './PodcastList'
 
-// How far a row slides left to show its Delete button.
-const REVEAL_WIDTH = '22vw'
-
-function formatDuration(s: number) {
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  return h > 0 ? `${h}h ${m}m` : `${m}m`
-}
+const NO_HISTORY: HistoryEntry[] = []
 
 function formatDate(ms: number) {
   return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -29,21 +24,26 @@ function formatDate(ms: number) {
 interface Props {
   episodes: EpisodesState
   currentEpisode: Episode | null
-  elapsed: number     // seconds; live for currentEpisode, ep.startTime for others
+  elapsed: number     // seconds, in currentEpisode
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>   // never rejects
+  /** Hides its row at once, and brings it back if it could not be deleted. */
+  onDelete: (episode: Episode) => void
   onClose: () => void
 }
 
 /**
- * The picker: two levels in one sheet, the podcasts and one show's episodes. It
+ * The picker: two levels in one panel, the podcasts and one show's episodes. It
  * opens on the show of the selected episode, or on the podcast list when nothing
- * is selected. The title bar belongs to the level: "Podcasts", or the back arrow,
- * the show's title and the "All" toggle.
+ * is selected. The header belongs to the level: "Podcasts", or the show's title, which
+ * goes back, and the "All" toggle.
  */
 export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSelect, onDelete, onClose }: Props) {
   const { episodes: list, history, podcasts, loading, error } = episodes
   const selectedItemId = currentEpisode?.podcast.itemId ?? null
+  // Several times a second while playing, elapsed changes: the lists see only what they show of it.
+  const currentLength = currentEpisode && lengthText(currentEpisode.duration, elapsed)
+  const select = useStable(onSelect)
+  const remove = useStable(onDelete)
   // The open show (its library item id); null is the podcast list.
   const [podcastId, setPodcastId] = useState<string | null>(selectedItemId)
   // Off each time the picker opens; it stays as set while moving between shows.
@@ -66,7 +66,7 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
 
   if (!podcast) {
     return (
-      <Sheet title="Podcasts" onClose={onClose}>
+      <Sheet title="Podcasts" shown={String(rows.map(row => row.itemId))} onClose={onClose}>
         <PodcastList rows={rows} loading={loading} error={error} onOpen={setPodcastId} />
       </Sheet>
     )
@@ -75,342 +75,99 @@ export default function EpisodePicker({ episodes, currentEpisode, elapsed, onSel
   return (
     <Sheet
       title={podcast.title}
+      shown={String(showEpisodes.map(ep => ep.id))}
       onBack={() => setPodcastId(null)}
       onClose={onClose}
       actions={
-        // The icon says on or off; the word says what is on.
-        <Touchable
-          onClick={() => setShowAll(v => !v)}
-          style={{ ...s.toggle, opacity: showAll ? 'var(--o-full)' : 'var(--o-secondary)' }}
-          aria-label="Show all"
-        >
-          <Icon name={showAll ? 'toggleOn' : 'toggleOff'} />
-          <span style={s.toggleLabel}>All</span>
-        </Touchable>
+        <HeadToggle label="Show all" on={showAll} onClick={() => setShowAll(v => !v)}>All</HeadToggle>
       }
     >
       <EpisodeList
         key={podcast.itemId}
         list={showEpisodes}
-        history={showAll ? showHistory : []}
-        showAll={showAll}
+        history={showAll ? showHistory : NO_HISTORY}
         loading={loading}
         error={error}
-        currentEpisode={currentEpisode}
-        elapsed={elapsed}
-        onSelect={onSelect}
-        onDelete={onDelete}
+        currentId={currentEpisode?.id ?? null}
+        currentLength={currentLength}
+        onSelect={select}
+        onDelete={remove}
       />
     </Sheet>
   )
 }
 
-/** One show's episodes: on-device rows that swipe open to Delete, then its history under "All". */
-function EpisodeList({ list, history, showAll, loading, error, currentEpisode, elapsed, onSelect, onDelete }: {
+/** One show's episodes: on-device rows that swipe open to a bin, then its history under "All". */
+const EpisodeList = memo(function EpisodeList({
+  list, history, loading, error, currentId, currentLength, onSelect, onDelete,
+}: {
   list: Episode[]
   history: HistoryEntry[]    // already empty unless "All" is on
-  showAll: boolean
   loading: boolean
   error: string | null
-  currentEpisode: Episode | null
-  elapsed: number
+  currentId: string | null
+  currentLength: string | null
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>
+  onDelete: (episode: Episode) => void
 }) {
-  // The row swiped open to show its Delete button: at most one at a time. The state
-  // lives here, so closing the picker, or going back to the podcasts, closes it too.
-  const [openId, setOpenId] = useState<string | null>(null)
-  // Ids whose delete is in flight: their Delete is disabled and they cannot reopen.
-  const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
-
-  // A new list (a refresh, a row gone) closes any open row, rather than leave the
-  // same id open over a list that has moved under it.
-  const [listShown, setListShown] = useState(list)
-  if (list !== listShown) {
-    setListShown(list)
-    setOpenId(null)
-  }
-
-  // Set when a press closed the open row, so the click ending that press does not
-  // also select the row it landed on: selecting plays, starts the sleep timer and
-  // closes the picker. Cleared as every press begins, by a listener added at mount
-  // and so always ahead of the one below that sets it. (A setTimeout(0) from the
-  // press would clear it while the finger is still down, before the click.)
-  const swallowClick = useRef(false)
-  useEffect(() => {
-    function clear() { swallowClick.current = false }
-    window.addEventListener('pointerdown', clear, true)
-    return () => window.removeEventListener('pointerdown', clear, true)
-  }, [])
-
-  // An open row closes itself after a while, and on any press that does not land on
-  // it: walking away must not leave a one-tap delete behind. Capture phase on the
-  // window, so it runs before any control's own handler and wherever the press lands.
-  // Keyed on openId, so opening another row restarts the timer.
-  useEffect(() => {
-    if (openId === null) return
-    const timer = setTimeout(() => setOpenId(null), CONFIRM_TIMEOUT_MS)
-    function closeUnlessOnOpen(e: PointerEvent) {
-      const on = (e.target as Element).closest?.('[data-swipe]')?.getAttribute('data-swipe')
-      if (on !== openId) {
-        swallowClick.current = true
-        setOpenId(null)
-      }
-    }
-    window.addEventListener('pointerdown', closeUnlessOnOpen, true)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointerdown', closeUnlessOnOpen, true)
-    }
-  }, [openId])
-
-  function deleteEpisode(ep: Episode) {
-    if (deleting.has(ep.id)) return
-    setOpenId(null)
-    setDeleting(prev => new Set(prev).add(ep.id))
-    const release = () => setDeleting(prev => withoutId(prev, ep.id))
-    onDelete(ep).then(release, release)
-  }
-
+  const { rowProps, onTap } = useOpenRow(list)
   return (
-    <Scroller style={sheet.list}>
-      {/* Rows are separated by the gap between raised fills, not by rules. */}
-      <div style={sheet.rows}>
-        <ListStatus
-          loading={loading}
-          error={error}
-          empty={list.length === 0 && history.length === 0
-            ? (showAll ? 'No episodes yet' : 'Nothing on the device')
-            : null}
-        />
-
-        {list.map((ep: Episode) => {
-          const current = currentEpisode?.id === ep.id
-          const epElapsed = current ? elapsed : (ep.startTime ?? 0)
-          const epProgress = ep.duration > 0 ? epElapsed / ep.duration : 0
-          const started = epElapsed > 0
-          const isNew = episodeState(ep) === 'new'
-          const open = openId === ep.id
-          const inFlight = deleting.has(ep.id)
-          return (
-            <SwipeRow
-              key={ep.id}
-              id={ep.id}
-              open={open}
-              locked={inFlight}
-              onOpenChange={isOpen => setOpenId(cur => isOpen ? ep.id : (cur === ep.id ? null : cur))}
-              revealed={
-                <Touchable
-                  onClick={() => deleteEpisode(ep)}
-                  disabled={inFlight}
-                  style={s.delete}
-                  aria-label={`Delete ${ep.title}`}
-                >
-                  <Icon name="trash" />
-                  <span style={s.deleteLabel}>Delete</span>
-                </Touchable>
-              }
+    <Scroller>
+      {list.map((ep: Episode) => {
+        const current = currentId === ep.id
+        return (
+          <SwipeRow
+            key={ep.id}
+            {...rowProps(ep.id)}
+            deleteLabel={`Delete ${ep.title}`}
+            onDelete={() => onDelete(ep)}
+          >
+            <Touchable
+              onClick={() => onTap(ep.id, () => onSelect(ep))}
+              active={current}
+              style={s.episode}
             >
-              {/* A tap on an open row closes it, and so does the first tap anywhere
-                  while a row is open: neither selects. */}
-              <Touchable
-                onClick={() => open || swallowClick.current ? setOpenId(null) : onSelect(ep)}
-                active={current}
-                style={sheet.row}
-              >
-                <Cover src={ep.podcast.coverUrl} />
-                <div style={sheet.info}>
-                  <div style={sheet.epTitle}>{ep.title}</div>
-                  <div style={sheet.epMeta}>
-                    {formatDate(ep.publishedAt)} · {started
-                      ? `${formatDuration(epElapsed)} / ${formatDuration(ep.duration)}`
-                      : formatDuration(ep.duration)}
-                  </div>
-                  {started && (
-                    <div style={sheet.epProgress}>
-                      <div style={{ ...sheet.epProgressFill, width: `${epProgress * 100}%` }} />
-                    </div>
-                  )}
-                </div>
-                <span style={sheet.mark}>
-                  {current ? <Icon name="play" /> : isNew && <span style={s.newDot} />}
-                </span>
-              </Touchable>
-            </SwipeRow>
-          )
-        })}
-
-        {/* Played history has no file: a quiet record, not a control. */}
-        {history.map(h => {
-          const fraction = h.fraction   // buildHistory keeps it within 0..1
-          return (
-            <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.historyRow}>
-              <div style={sheet.info}>
-                <div style={sheet.epTitle}>{h.title}</div>
-                <div style={s.historyMeta}>{formatDate(h.listenedAt)}</div>
-              </div>
-              <span style={s.historyMark}>
-                {h.outcome === 'played' ? <Icon name="check" /> : `${Math.round(fraction * 100)}%`}
+              <span style={s.what}>
+                <span style={sheet.title}>{ep.title}</span>
+                <span style={s.date}>{formatDate(ep.publishedAt)}</span>
               </span>
-            </div>
-          )
-        })}
-      </div>
+              <span style={s.length}>{current ? currentLength : lengthText(ep.duration, ep.startTime)}</span>
+            </Touchable>
+          </SwipeRow>
+        )
+      })}
+
+      {/* Listened to and gone: not pressed, so not a block. */}
+      {history.map(h => (
+        <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.gone}>
+          <span style={s.goneTitle}>{h.title}</span>
+          <span>{formatDate(h.listenedAt)}</span>
+          {h.outcome === 'played'
+            ? <span role="img" aria-label="Played" style={s.outcome}><Icon name="check" size={u(30)} style={s.tick} /></span>
+            : <span style={s.outcome}>{Math.round(h.fraction * 100)}%</span>}
+        </div>
+      ))}
+      <ListStatus
+        loading={loading}
+        error={error}
+        empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
+      />
     </Scroller>
   )
-}
-
-/**
- * A row that slides left to show what sits behind it (here, Delete).
- *
- * Tracked with pointer listeners on the window, like ui/Touchable, so it works
- * whether the panel reports touch or mouse pointers. A press stays a tap until it
- * travels past DRAG_SLOP; it is a swipe only if it went more sideways than vertical,
- * and a vertical drag is left alone for the list to scroll (touch-action: pan-y for
- * touch, Scroller's own drag for a mouse). Past the slop the row's Touchable has
- * already cancelled its tap, so a swipe never selects.
- */
-function SwipeRow({ id, open, locked, onOpenChange, revealed, children }: {
-  id: string
-  open: boolean
-  /** A delete is in flight: the row cannot be swiped open. */
-  locked: boolean
-  onOpenChange: (open: boolean) => void
-  revealed: React.ReactNode
-  children: React.ReactNode
-}) {
-  const reveal = useRef<HTMLDivElement>(null)
-  const gesture = useRef<{
-    pointerId: number; x: number; y: number
-    start: number; offset: number; width: number; axis: SwipeAxis
-  } | null>(null)
-  const [tracking, setTracking] = useState(false)
-  // px from closed while the row follows the finger; null when it rests open or closed
-  const [dragOffset, setDragOffset] = useState<number | null>(null)
-  // The closed row has slid all the way back over what it reveals. Until then the
-  // Delete tile stays drawn, or a blank strip shows while the row slides home.
-  const [covered, setCovered] = useState(true)
-  const changeOpen = useRef(onOpenChange)
-  useEffect(() => { changeOpen.current = onOpenChange })
-
-  function onPointerDown(e: React.PointerEvent) {
-    const width = reveal.current?.offsetWidth ?? 0
-    if (locked || !width) return
-    const start = open ? -width : 0
-    gesture.current = {
-      pointerId: e.pointerId, x: e.clientX, y: e.clientY,
-      start, offset: start, width, axis: 'undecided',
-    }
-    setTracking(true)
-  }
-
-  useEffect(() => {
-    if (!tracking) return
-
-    function move(e: PointerEvent) {
-      const g = gesture.current
-      if (!g || e.pointerId !== g.pointerId) return
-      const dx = e.clientX - g.x
-      if (g.axis === 'undecided') g.axis = swipeAxis(dx, e.clientY - g.y, DRAG_SLOP)
-      if (g.axis !== 'horizontal') return
-      g.offset = swipeOffset(g.start, dx, g.width)
-      setCovered(false)
-      setDragOffset(g.offset)
-    }
-    function up(e: PointerEvent) {
-      const g = gesture.current
-      if (!g || e.pointerId !== g.pointerId) return
-      gesture.current = null
-      setTracking(false)
-      setDragOffset(null)
-      if (g.axis === 'horizontal') changeOpen.current(snapsOpen(g.offset, g.width))
-    }
-
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
-  }, [tracking])
-
-  const transform = dragOffset !== null ? `translateX(${dragOffset}px)`
-    : open ? `translateX(calc(-1 * ${REVEAL_WIDTH}))`
-    : 'none'
-
-  return (
-    <div data-swipe={id} style={s.swipe} onPointerDown={onPointerDown}>
-      <div
-        ref={reveal}
-        style={{ ...s.reveal, visibility: open || dragOffset !== null || !covered ? 'visible' : 'hidden' }}
-      >
-        {revealed}
-      </div>
-      <div
-        style={{
-          ...s.slide,
-          transform,
-          transition: dragOffset !== null ? 'none' : 'transform var(--dur) ease-out',
-        }}
-        // Its own slide only: the row's press scale bubbles a transitionend too.
-        onTransitionEnd={e => { if (e.target === e.currentTarget && !open) setCovered(true) }}
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
+})
 
 const s: Record<string, React.CSSProperties> = {
-  // Sized and bare like the header's IconButtons, widened for its label.
-  toggle: {
-    ...sheet.iconBtn,
-    width: 'auto', padding: '0 var(--s-2)', gap: 'var(--s-1)',
+  episode: { ...sheet.row, gap: u(36), padding: `0 ${u(STAGE.inset)}` },
+  what: { flex: 1, minWidth: 0 },
+  date: { display: 'block', fontSize: u(24), lineHeight: u(26), color: 'var(--quiet)' },
+  length: { fontSize: u(28), whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
+  gone: {
+    ...sheet.row, flex: 'none',
+    display: 'flex', alignItems: 'center', gap: u(36),
+    padding: `0 ${u(STAGE.inset)}`,
+    fontSize: u(24), color: 'var(--quiet)',
   },
-  toggleLabel: { fontSize: 'var(--t-sm)', letterSpacing: 'var(--track-label)' },
-  // The row and what its slide reveals share one clipped, rounded box. Vertical
-  // drags stay with the list; only a sideways one is the row's.
-  swipe: {
-    position: 'relative', flexShrink: 0,
-    overflow: 'hidden', borderRadius: 'var(--r-md)',
-    touchAction: 'pan-y',
-  },
-  // Behind the row, at its right edge. The left padding is the gap that keeps
-  // Delete a tile of its own beside the slid row.
-  reveal: {
-    position: 'absolute', top: 0, right: 0, bottom: 0,
-    width: REVEAL_WIDTH, paddingLeft: 'var(--s-1)',
-    display: 'flex',
-  },
-  // Opaque, the sheet's own fill: the row's lit and pressed fills are translucent,
-  // and what is behind must not show through them.
-  slide: {
-    position: 'relative',
-    display: 'flex',
-    background: 'var(--surface)',
-  },
-  newDot: {
-    width: 'var(--s-2)', height: 'var(--s-2)', borderRadius: '50%',
-    background: 'var(--amber)',
-  },
-  delete: {
-    flex: 1, height: '100%', gap: 'var(--s-1)',
-    fontSize: 'var(--t-lg)',
-    background: 'var(--amber)', color: 'var(--bg)', opacity: 'var(--o-full)',
-  },
-  deleteLabel: { fontSize: 'var(--t-md)' },
-  historyRow: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-2)', flexShrink: 0,
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
-    opacity: 'var(--o-secondary)',
-  },
-  historyMeta: meta,
-  historyMark: {
-    fontSize: 'var(--t-md)', flexShrink: 0,
-    display: 'flex', alignItems: 'center',
-  },
+  outcome: { width: u(50), display: 'flex', justifyContent: 'flex-end' },  // one width, so that the dates line up
+  tick: { marginRight: u(-4.5) },  // the space around the icon's shape
+  goneTitle: { ...sheet.title, flex: 1, minWidth: 0 },
 }

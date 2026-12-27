@@ -5,6 +5,11 @@ export interface Alarm {
   enabled: boolean
 }
 
+export interface Snooze {
+  alarm: Alarm
+  until: number     // ms: when it rings again
+}
+
 export interface Episode {
   id: string
   title: string
@@ -57,8 +62,6 @@ export interface PodcastSummary {
 // A show as the picker's podcast level lists it.
 export interface PodcastRow extends PodcastSummary {
   unplayed: number        // on-device episodes not finished
-  inProgress: boolean     // any of them started
-  progress: number        // 0..1: its most recently touched in-progress episode's; 0 if none
   lastActivity: number    // ms: newest lastUpdate of its episodes or listenedAt of its history; 0 if none
   hasSelected: boolean    // the selected episode is one of its own
 }

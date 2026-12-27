@@ -4,6 +4,7 @@ import { mkdirSync, renameSync, rmSync } from 'fs'
 import { homedir } from 'os'
 import path from 'path'
 import { VOICE_MODEL, VOICE_PACE, VOICE_PAUSE_S, VOICE_TIMEOUT_MS } from '../../src/config/voice.ts'
+import { errorText } from '../errorText.ts'
 
 const INSTALLED = path.join(homedir(), 'piclock-voice')
 
@@ -31,7 +32,7 @@ export async function makeVoiceClip(text: string, file: string, { voice = INSTAL
     return file
   } catch (e) {
     rmSync(part, { force: true })
-    console.error('no voice this time:', e instanceof Error ? e.message : e)
+    console.error('no voice this time:', errorText(e))
     return null
   }
 }

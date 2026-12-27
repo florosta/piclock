@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { okJson } from '../lib/okJson'
+import { sendJson } from '../lib/sendJson'
 
 /**
  * System volume, with a fallback.
@@ -28,6 +30,8 @@ export interface VolumeState {
   /** False when the server found no volume control — the control is then local. */
   systemVolume: boolean
   set: (value: number) => void
+  /** Reads it again: it can change without this page, as while an alarm rings. */
+  refresh: () => void
 }
 
 export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
@@ -37,18 +41,24 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
   const sent = useRef<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
+  function refresh() {
+    sent.current = null
     fetch('/api/volume')
-      .then(r => r.json())
-      .then(({ value, supported }: { value: number; supported?: boolean }) => {
-        setValue(value)
-        setSystemVolume(supported !== false)
+      .then(okJson)
+      .then(({ value, supported }: { value: number; supported: boolean }) => {
+        if (sent.current !== null) return  // moved meanwhile
+        setSystemVolume(supported)
+        if (supported) setValue(value)  // or it is the podcast's own, which the server does not know
       })
       .catch(() => {})
+  }
+
+  useEffect(() => {
+    refresh()
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [])
 
-  const flush = useCallback(() => {
+  function flush() {
     timer.current = null
     const next = pending.current
     pending.current = null
@@ -56,26 +66,21 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     // repeat the value the leading write already sent.
     if (next === null || next === sent.current) return
     sent.current = next
-    fetch('/api/volume', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: next }),
-    })
-      .then(r => r.json())
-      .then((res: { ok?: boolean }) => { if (res.ok === false) setSystemVolume(false) })
+    sendJson('POST', '/api/volume', { value: next })
+      .then(okJson)
+      .then(({ ok }: { ok: boolean }) => { if (!ok) setSystemVolume(false) })
       .catch(() => {})
-  }, [])
+  }
 
-  const set = useCallback((next: number) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(next)))
-    setValue(clamped)
-    pending.current = clamped
+  function set(next: number) {
+    setValue(next)
+    pending.current = next
     if (timer.current === null) {
       // Send the first move immediately, then at most one write per WRITE_MS.
       flush()
       timer.current = setTimeout(flush, WRITE_MS)
     }
-  }, [flush])
+  }
 
   // One place owns the podcast's gain, so it also corrects itself if the server
   // turns out not to support system volume after the first write.
@@ -83,5 +88,5 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     setPodcastGain(systemVolume ? 1 : value / 100)
   }, [setPodcastGain, systemVolume, value])
 
-  return { value, systemVolume, set }
+  return { value, systemVolume, set, refresh }
 }

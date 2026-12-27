@@ -7,115 +7,42 @@
   font-weight: 300 700; font-style: normal; font-display: block;
 }
 
-/* The clock faces: config/clockFaces.ts sizes them. A face is fetched only once drawn. */
-@font-face {
-  font-family: 'Alien Block';
-  src: url('@fontsource/alien-block/files/alien-block-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Danfo';
-  src: url('@fontsource/danfo/files/danfo-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Modak';
-  src: url('@fontsource/modak/files/modak-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'LavenderWaffles';
-  src: url('@fontsource/lavender-waffles/files/lavender-waffles-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Confu';
-  src: url('@fontsource/confu/files/confu-latin-700-normal.woff2') format('woff2');
-  font-weight: 700; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Qesper Display';
-  src: url('@fontsource/qesper-display/files/qesper-display-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-  /* The file gives two heights that disagree, and macOS and Linux each pick a different
-     one: named here, it sits the same on both. */
-  ascent-override: 106.4%; descent-override: 13.6%; line-gap-override: 0%;
-}
-@font-face {
-  font-family: 'x5y8pxNegaClip';
-  src: url('@fontsource/x5y8px-nega-clip/files/x5y8px-nega-clip-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Kalem Kesik';
-  src: url('@fontsource/kalem-kesik/files/kalem-kesik-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  /* Palette */
-  /* Depth comes from stacked fills, never from strokes. There is deliberately
-     no --border token: if an element needs separating, raise it a step. */
-  --bg: #0a0a0a;         /* the page */
+  /* Black and white: the page, the panels and, unless set to colour, the side bar. The clock and a
+     ringing alarm have the minute's own --ground and --ink, set where they are drawn. These two are
+     also NEAR_BLACK and WARM_WHITE in config/colours.ts. No strokes: a gap keeps two pieces apart. */
+  --ground: #0a0a0a;
+  --ink: #f6eedd;
   --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */
-  --surface: #151515;    /* sheets and panels sitting on the page */
-  --surface-raised: #202020;  /* buttons, tiles, rows sitting on a sheet */
-  --surface-track: #262626;   /* progress tracks, grips — a fill, not a rule */
-  --amber: #e8c97a;
-  --amber-dim: rgba(232, 201, 122, 0.4);
-  --amber-faint: rgba(232, 201, 122, 0.12);
-  --amber-glow: color-mix(in srgb, var(--amber) 20%, transparent);  /* around the time */
+  --press: rgba(128, 128, 128, 0.35);  /* over what is pressed: shows on black and on white */
   --font: 'Space Grotesk', system-ui, sans-serif;
 
-  /* Opacity scale — one ladder for every de-emphasised element. Text is never below
-     --o-secondary, the least that reads clearly (about 5:1 in the default amber), and
-     never dimmed twice: not itself and its row too. Night goes lower on purpose. */
-  --o-full: 1;
-  --o-primary: 0.8;
-  --o-secondary: 0.65;
-  --o-disabled: 0.18;
-  --o-colon: 0.4;        /* the time's colon at rest: the digits read without it */
+  /* Opacity: one step for each reason to be fainter. Text is never dimmed twice, itself and its
+     row too. Night goes lower on purpose. */
+  --o-disabled: 0.35;
+  --o-pressed: 0.35;     /* a symbol or word with no block of its own, while a finger is on it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
-  /* Type scale — every font-size in the app comes from here */
-  --t-display: 28vw;   /* the clock, in Alien Block — measured: fills 1280px edge to edge */
-  --t-jumbo: 20vw;     /* alarm-firing time */
-  --t-xl: 6vw;         /* alarm rows, big numerals */
-  --t-lg: 4vw;         /* sheet values */
-  --t-md: 2.8vw;       /* body text, buttons */
-  --t-sm: 2.2vw;       /* labels */
-  --t-xs: 1.8vw;       /* meta, section headers */
+  /* One unit of the clock's stage (config/clock.ts), which is 1280 by 720: the most that
+     shows all of it, whatever the window's shape. */
+  --u: calc(min(100vw, 177.78vh) / 1280);
+}
 
-  /* Spacing scale. The screen is small, so everything uses the same few gaps:
-     --s-2 at the edges and between sections, --s-1 between rows, tiles and keys,
-     and --s-1 by --s-2 inside a card. */
-  --s-1: 0.8vw;
-  --s-2: 1.6vw;
-  --s-3: 2.4vw;
-  --s-4: 3.2vw;
-  --s-5: 4.8vw;
-
-  --tap: 7vw;  /* the least height of anything pressed: about 1cm on the Pi's screen */
-
-  /* Radii */
-  --r-sm: 0.8vw;
-  --r-md: 1.4vw;
-  --r-lg: 2vw;
-
-  /* Motion — short enough to read as instant on a Pi */
-  --dur: 90ms;
-
-  /* Tracking */
-  --track-wide: 0.2em;
-  --track-label: 0.05em;
+/* The shades between the two, worked out again for a panel in colour, which has an --ink and a
+   --ground of its own (ui/PanelColour). colours.test.ts reads them from here. */
+:root, .shades {
+  --row: color-mix(in srgb, var(--ink) 14%, var(--ground));       /* a panel's pieces */
+  --row-key: color-mix(in srgb, var(--ink) 27%, var(--ground));   /* a key on one of them */
+  --quiet: color-mix(in srgb, var(--ink) 93%, var(--ground));     /* the lesser text on them */
+  --quiet-on: color-mix(in srgb, var(--ink) 15%, var(--ground));  /* and on a piece that is lit */
 }
 
 html, body, #root {
   width: 100%; height: 100%;
-  background: var(--bg);
-  color: var(--amber);
+  background: var(--ground);
+  color: var(--ink);
   font-family: var(--font);
   overflow: hidden;
   user-select: none;
@@ -135,12 +62,11 @@ html, body, #root {
 }
 
 button {
-  font-family: var(--font);
-  color: var(--amber);
+  font: inherit;
+  color: inherit;
   touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
 }
-
-button { -webkit-user-select: none; user-select: none; }
 
 /* Scrollable regions: momentum, contained overscroll, no visible scrollbar.
    pan-y is stated rather than inherited, so a touch drag is never swallowed
@@ -148,17 +74,23 @@ button { -webkit-user-select: none; user-select: none; }
 .scroll {
   overflow-y: auto;
   touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .scroll::-webkit-scrollbar { display: none; }
 
-/* The time's colon (ui/ClockTime). Only its opacity changes, so the digits never move.
-   No glow of its own: it would be drawn over the digits either side, and pulse on them. */
-.colon { opacity: var(--o-colon); text-shadow: none; }
-.colon-pulse { animation: colon-pulse 2s ease-in-out infinite; }
-@keyframes colon-pulse { 50% { opacity: var(--o-secondary); } }
+/* Laid over all of a pressed thing, a cover included (ui/Touchable) */
+.pressed { position: relative; }
+.pressed::after { content: ''; position: absolute; inset: 0; background: var(--press); }
+
+/* The side bar's cog is drawn apart from its touch, and in colour once in each of the two colour
+   layers (views/SideBar): its press reaches the drawings from here, with nothing drawn again. */
+body:has([data-cog-key] > .pressed) [data-cog] { opacity: var(--o-pressed); }
+
+/* The side bar, the panels and a swiped row */
+@media (prefers-reduced-motion: reduce) {
+  .slides { transition: none !important; }
+}
 
 /* Never let a stray drag start a native text selection or image drag */
-img { -webkit-user-drag: none; user-drag: none; }
+img { -webkit-user-drag: none; }

@@ -2,26 +2,29 @@
 
 A bedside clock, podcast radio, alarm and house panel for a Raspberry Pi with a touchscreen.
 
-![The clock face: weather and date, the time, the selected episode and a row of keys](docs/screens/clock.png)
+![The time, 10:08, in huge block numbers that fill the screen, half in pink and half in teal](docs/screens/clock.png)
 
 | | |
 |---|---|
-| ![Episodes of one show](docs/screens/episodes.png) | ![The alarm list](docs/screens/alarms.png) |
-| ![Scenes in the house panel](docs/screens/house.png) | ![The alarm ringing, with Snooze and Dismiss](docs/screens/ringing.png) |
+| ![The side bar beside the time: weather, date, the podcast and its controls, the next alarm, the house](docs/screens/sidebar.png) | ![Episodes of one show](docs/screens/episodes.png) |
+| ![The alarm list](docs/screens/alarms.png) | ![Scenes and lights in the house panel](docs/screens/house.png) |
+| ![The alarm ringing, with Snooze and Dismiss](docs/screens/ringing.png) | ![The clock at night, black numbers on a dim colour](docs/screens/night.png) |
 
 The data in these pictures is made up.
 
 ## What it does
 
+- **A clock** that fills the screen. A new colour rises up it each minute, and then the numbers
+  take a new arrangement
 - **Podcasts** from [Audiobookshelf](https://www.audiobookshelf.org/). Pick a show, then an
   episode. The list holds only what is left to hear; "All" adds what you have heard. Play
   also starts a sleep timer (15 minutes unless changed), and pause cancels it
 - **Alarms**, recurring or one-off, with snooze and a new piece of music each day
 - **House panel** for Home Assistant: scenes, lights and plugs
-- **Night**: the face dims from 21:00 to 07:00, and further when nobody is touching it
+- **Night**: the clock dims from 21:00 to 07:00, and further when nobody is touching it
 - **Speech levelling**, so quiet voices stay audible at a low volume
-- **Settings**, the same on the clock and on your phone: colour, clock face, night hours, sleep
-  timer, and the alarm's volume, voice and snooze
+- **Settings**, the same on the clock and on your phone: night hours, sleep timer, the alarm's
+  volume, voice and snooze, and whether the side bar and the panels take the clock's colours
 
 Home Assistant is optional. Any browser on your network can open the clock too, at
 `http://<pi-ip>:3000`. There is no login, so keep it on a network you trust.
@@ -72,7 +75,7 @@ HA_SCENE=scene.alarm_wake_up
 ```
 
 With Home Assistant, also check the entity names in `src/config/ha.ts` (`CLOCK_ENTITIES`, the
-two readings above the clock) and `src/config/alarmSound.ts` (the weather the alarm uses).
+two readings in the side bar) and `src/config/alarmSound.ts` (the weather the alarm uses).
 
 ### 3. Install
 
@@ -135,9 +138,22 @@ echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/picloc
 
 ## Using it
 
+### The clock
+
+- Tap the numbers, or swipe right on them, for the side bar. It goes away after 6 seconds, but
+  stays while a podcast plays
+- In the side bar, tap the podcast's name for the episodes, the time for the alarms, the house for
+  the house panel, and the cog for Settings
+- To move in an episode, hold the podcast's controls for a moment, then drag. Dragging to the very
+  end finishes the episode
+- In a panel, swipe right to go back
+
 ### Alarms
 
-- Pick days for a recurring alarm, or `1×` for one that rings once and turns itself off
+- Pick days for a recurring alarm, or Once for one that rings once and turns itself off
+- An alarm stops a podcast that is playing, and keeps your place in it
+- While an alarm is snoozed, the side bar shows when it rings again. Turn it off in the list to end
+  the snooze
 - If the Pi was off at the time, the alarm still rings, up to an hour late
 - The music is composed on the Pi from the date, weather, temperature and sunrise. It rises
   over 12 to 18 seconds and repeats until you answer, or for 5 minutes
@@ -146,10 +162,9 @@ echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/picloc
 
 ### Night
 
-![The clock face at night, drawn fainter](docs/screens/night.png)
-
-After 30 seconds without a touch, everything fades to a much lower contrast, with the time still
-showing. The next touch only wakes the screen. By day, the screen dims after 2 minutes. Settings
+After 30 seconds without a touch, everything fades to a much lower contrast. The time still shows, in
+black on one dim colour, and nothing moves until the minute changes. The next touch only wakes the
+screen and opens the side bar. By day, the screen dims after 2 minutes. Settings
 has the hours of the night, and keeps separate day and night brightness; the delays are in
 `src/config/screen.ts`.
 
@@ -172,7 +187,7 @@ Two of the Pi's own settings make the desktop easier to touch. Log out and in af
 
 ### Episodes
 
-Swipe a row left to delete its episode from the Pi.
+Swipe a row left, then tap the bin, to delete its episode from the Pi.
 
 ## Development
 

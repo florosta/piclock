@@ -1,4 +1,3 @@
-import { CLOCK_FACES } from './clockFaces.ts'
 import { MAX_LEVEL, MIN_LEVEL } from './screen.ts'
 
 /** Everything chosen in Settings but the main volume, which belongs to the Pi's sound system. */
@@ -8,15 +7,14 @@ export interface Settings {
   /** On the volume slider's scale. */
   alarmVolume: number
   alarmVoice: boolean
-  /** Night, as hours of the day: from the first, up to the second. The same twice is no night. */
-  nightFrom: number
-  nightTo: number
-  accentColor: string
-  /** An id in CLOCK_FACES. */
-  clockFace: string
-  /** Whether the clock's colon swells and fades. */
-  colonPulse: boolean
+  /** Night, as "HH:MM": from the first, up to the second. The same twice is no night. */
+  nightFrom: string
+  nightTo: string
   speechLevelling: boolean
+  /** The side bar in the minute's colours, not black and white. */
+  sideBarColour: boolean
+  /** The panels, too, apart from the side bar. */
+  panelColour: boolean
   /** Backlight levels. */
   dayBrightness: number
   nightBrightness: number
@@ -31,19 +29,17 @@ export const DEFAULT_SETTINGS: Settings = {
   // 100 is where the Pi's output saturates, so the music stays under it.
   alarmVolume: 85,
   alarmVoice: true,
-  nightFrom: 21,
-  nightTo: 7,
-  accentColor: '#e8c97a',
-  clockFace: CLOCK_FACES[0].id,
-  colonPulse: true,
+  nightFrom: '21:00',
+  nightTo: '07:00',
   speechLevelling: true,
+  sideBarColour: false,
+  panelColour: false,
   dayBrightness: 15,
   nightBrightness: 1,
 }
 
 export interface Limit { min: number; max: number; step: number }
 
-const HOUR: Limit = { min: 0, max: 23, step: 1 }
 const LEVEL: Limit = { min: MIN_LEVEL, max: MAX_LEVEL, step: 1 }
 
 export const LIMITS = {
@@ -52,8 +48,6 @@ export const LIMITS = {
   // Never silent: turning an alarm off is what the Alarm sheet is for. The slider's scale is
   // steep: 60 is about 18 dB under the default, and 20 would be 75 dB under, too quiet to hear.
   alarmVolume: { min: 60, max: 100, step: 1 },
-  nightFrom: HOUR,
-  nightTo: HOUR,
   dayBrightness: LEVEL,
   nightBrightness: LEVEL,
 } satisfies Partial<Record<keyof Settings, Limit>>
@@ -61,5 +55,5 @@ export const LIMITS = {
 /** After the first change, more are saved this long after the last, so a drag is two writes
     to the SD card, not one for every step. */
 export const SAVE_DELAY_MS = 500
-/** A save slower than this has failed. */
+/** A save slower than this has failed: of a setting, or of an alarm. */
 export const SETTINGS_TIMEOUT_MS = 5000

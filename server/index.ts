@@ -7,13 +7,17 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
+import { showInHousePanel, type DiscoveredEntity } from '../src/config/ha.ts'
 import { ALARM_TICK_MS } from '../src/config/alarms.ts'
+import { MAX_LEVEL } from '../src/config/screen.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
 import { parseSettings } from '../src/lib/settings.ts'
 import { readDay } from './alarm/day.ts'
 import { createAlarmSound, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { createSay } from './voice/say.ts'
+import { errorText } from './errorText.ts'
+import { askHA } from './ha.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 import { createSettings } from './settings.ts'
 
@@ -22,8 +26,8 @@ const app = express()
 const PORT = 3000
 const ABS = `http://localhost:13378`
 const TOKEN = process.env.ABS_TOKEN!
-const HA_URL = process.env.HA_URL
-const HA_TOKEN = process.env.HA_TOKEN
+const ha = { url: process.env.HA_URL, token: process.env.HA_TOKEN }
+const haConfigured = Boolean(ha.url && ha.token)
 const HA_SCENE = process.env.HA_SCENE
 
 app.use(express.json())
@@ -56,6 +60,7 @@ app.get('/api/events', (req, res) => {
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })
   else send('alarm-dismissed', {})
+  send('snooze', { snooze: alarmClock.snoozed() })
   req.on('close', () => sseClients.delete(send))
 })
 
@@ -70,7 +75,7 @@ app.patch('/api/settings', (req, res) => {
   try {
     saved = settings.update(change)
   } catch (e) {
-    console.error('settings.json not saved:', e instanceof Error ? e.message : e)
+    console.error('settings.json not saved:', errorText(e))
     return res.status(500).json({ error: 'not saved' })
   }
   broadcast('settings', saved)
@@ -92,14 +97,19 @@ const alarmClock = createAlarmClock({
     void startUnit('piclock-kiosk')
   },
   onQuiet: () => broadcast('alarm-dismissed', {}),
+  onSnooze: snooze => broadcast('snooze', { snooze }),
 })
 
 app.get('/api/alarms', (_req, res) => res.json(alarmClock.list()))
+
+/** Every page shows the next alarm, whichever one changed it. */
+const alarmsChanged = () => broadcast('alarms', {})
 
 app.post('/api/alarms', (req, res) => {
   const input = parseAlarmInput(req.body)
   if (!input?.time) return res.status(400).json({ error: 'time must be HH:MM' })
   res.json(alarmClock.add({ time: input.time, days: input.days ?? [], enabled: input.enabled ?? true }))
+  alarmsChanged()
 })
 
 app.patch('/api/alarms/:id', (req, res) => {
@@ -108,11 +118,13 @@ app.patch('/api/alarms/:id', (req, res) => {
   const alarm = alarmClock.update(req.params.id, input)
   if (!alarm) return res.status(404).json({ error: 'not found' })
   res.json(alarm)
+  alarmsChanged()
 })
 
 app.delete('/api/alarms/:id', (req, res) => {
   alarmClock.remove(req.params.id)
   res.json({ ok: true })
+  alarmsChanged()
 })
 
 // ---------------------------------------------------------------------------
@@ -126,9 +138,9 @@ const alarmSound = createAlarmSound({
   sounds: path.join(__dirname, '../sounds'),
   override: process.env.ALARM_SOUND,
   volume: () => settings.get().alarmVolume,
-  setVolume: setAlarmVolume,
-  readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
-  say: createSay(alarmCache, { url: HA_URL, token: HA_TOKEN }),
+  setVolume,
+  readDay: at => readDay(at, ha),
+  say: createSay(alarmCache, ha),
   voice: () => settings.get().alarmVoice,
 })
 if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
@@ -151,17 +163,21 @@ function readVolume(): string | null {
   return null
 }
 
-/** Percent on the volume slider's scale. */
-function setAlarmVolume(percent: number) {
+/** Percent on the volume slider's scale. False if it could not be set. */
+function setVolume(percent: number): boolean {
   try {
     if (volumeBackend.kind === 'wpctl') {
       run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(percent)}`)
       run('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
     } else if (volumeBackend.kind === 'amixer') {
       const { card, control } = volumeBackend
+      // -M: mapped (perceptual) scale; unmute so a muted control doesn't swallow the change
       run(`amixer -M -c ${card} set "${control}" ${percent}% unmute`)
     }
-  } catch {}
+    return volumeBackend.kind !== 'unsupported'
+  } catch {
+    return false
+  }
 }
 
 function restoreVolume(volume: string) {
@@ -188,52 +204,30 @@ function stopAlarmAudio(volume: string | null) {
 }
 
 function activateScene() {
-  if (!HA_URL || !HA_TOKEN || !HA_SCENE) return
+  if (!haConfigured || !HA_SCENE) return
   const domain = HA_SCENE.split('.')[0]
-  fetch(`${HA_URL}/api/services/${domain}/turn_on`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entity_id: HA_SCENE }),
-  }).catch(e => console.warn('HA scene call failed:', e.message))
+  askHA(ha, `services/${domain}/turn_on`, { body: { entity_id: HA_SCENE } })
+    .catch(e => console.warn('HA scene call failed:', e.message))
 }
 
 // ---------------------------------------------------------------------------
 // Home Assistant proxy
 // ---------------------------------------------------------------------------
 
-function haHeaders() {
-  return { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' }
-}
-
 interface HAState {
   entity_id: string
   state: string
-  attributes: Record<string, unknown>
+  attributes?: Record<string, unknown>
 }
 
-/** Domains a bedside panel can show or act on. Everything else is noise. */
-const KEEP_DOMAINS = new Set([
-  'light', 'switch', 'fan', 'cover', 'lock', 'input_boolean',
-  'climate', 'weather', 'media_player', 'sensor', 'binary_sensor',
-  // Run, not switched: Goodnight turns the house off from the bed.
-  'script', 'scene',
-])
-
-/** Sensor device classes worth a tile. */
-const KEEP_DEVICE_CLASSES = new Set([
-  'temperature', 'humidity', 'power', 'energy', 'battery', 'illuminance',
-  'pressure', 'carbon_dioxide', 'pm25', 'monetary', 'door', 'window',
-  'motion', 'occupancy', 'moisture', 'problem',
-])
-
 app.get('/api/ha/states', async (req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.json([])
+  if (!haConfigured) return res.json([])
   const ids = String(req.query.ids || '').split(',').map(s => s.trim()).filter(Boolean)
   if (ids.length === 0) return res.json([])
   const results = await Promise.all(
     ids.map(id =>
-      fetch(`${HA_URL}/api/states/${id}`, { headers: haHeaders() })
-        .then(r => r.json())
+      askHA(ha, `states/${id}`)
+        .then(r => (r.ok ? r.json() : null))
         .catch(() => null)
     )
   )
@@ -248,28 +242,27 @@ app.get('/api/ha/states', async (req, res) => {
  * dependency for one lookup, we ask HA to tell us itself — the template
  * endpoint has `area_name(entity_id)`, so one POST returns the whole mapping.
  *
- * The client decides how to draw each entity; this only decides what is worth
+ * The client decides how to draw each entity; showInHousePanel, what is worth
  * sending. An HA install has hundreds of entities — automations, update
  * checkers, diagnostics — and a bedside panel wants none of them.
  */
 app.get('/api/ha/house', async (_req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.json({ areas: [], configured: false })
+  if (!haConfigured) return res.json({ areas: [], configured: false })
 
   const template = `{% for s in states %}{{ s.entity_id }}\t{{ area_name(s.entity_id) or '' }}\t{{ s.name }}
 {% endfor %}`
 
   const [states, areaText] = await Promise.all([
-    fetch(`${HA_URL}/api/states`, { headers: haHeaders() })
-      .then(r => r.json() as Promise<HAState[]>)
-      .catch(() => [] as HAState[]),
-    fetch(`${HA_URL}/api/template`, {
-      method: 'POST',
-      headers: haHeaders(),
-      body: JSON.stringify({ template }),
-    })
+    askHA(ha, 'states')
+      .then(r => (r.ok ? r.json() as Promise<HAState[]> : null))
+      .catch(() => null),
+    askHA(ha, 'template', { body: { template } })
       .then(r => (r.ok ? r.text() : ''))
       .catch(() => ''),
   ])
+
+  // Down, or refusing: not a house with nothing in it.
+  if (!states) return res.status(502).json({ ok: false })
 
   // entity_id -> { area, name }. Absent if the template call failed, in which
   // case everything lands in one group rather than the endpoint failing.
@@ -280,28 +273,18 @@ app.get('/api/ha/house', async (_req, res) => {
   }
 
   const entities = states
-    .filter(s => KEEP_DOMAINS.has(s.entity_id.split('.')[0]))
     .filter(s => s.state !== 'unavailable')
-    .filter(s => {
-      const domain = s.entity_id.split('.')[0]
-      if (domain !== 'sensor' && domain !== 'binary_sensor') return true
-      // Sensors are where the noise lives: keep the ones we can render as a
-      // number with a unit, or that carry a device_class we have a mark for.
-      const dc = String(s.attributes?.device_class ?? '')
-      return KEEP_DEVICE_CLASSES.has(dc) || (domain === 'sensor' && !!s.attributes?.unit_of_measurement)
-    })
-    .map(s => ({
+    .map((s): DiscoveredEntity => ({
       entity_id: s.entity_id,
       domain: s.entity_id.split('.')[0],
       name: meta.get(s.entity_id)?.name || String(s.attributes?.friendly_name ?? s.entity_id),
       area: meta.get(s.entity_id)?.area || '',
       device_class: String(s.attributes?.device_class ?? ''),
-      unit: String(s.attributes?.unit_of_measurement ?? ''),
       state: s.state,
-      attributes: s.attributes,
     }))
+    .filter(showInHousePanel)
 
-  const byArea = new Map<string, typeof entities>()
+  const byArea = new Map<string, DiscoveredEntity[]>()
   for (const e of entities) {
     const key = e.area || 'Unassigned'
     if (!byArea.has(key)) byArea.set(key, [])
@@ -315,14 +298,10 @@ app.get('/api/ha/house', async (_req, res) => {
 })
 
 app.post('/api/ha/service', async (req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.status(503).json({ error: 'HA not configured' })
-  const { domain, service, entity_id, data } = req.body
-  const r = await fetch(`${HA_URL}/api/services/${domain}/${service}`, {
-    method: 'POST',
-    headers: haHeaders(),
-    body: JSON.stringify({ entity_id, ...data }),
-  })
-  res.status(r.ok ? 200 : r.status).json({ ok: r.ok })
+  if (!haConfigured) return res.status(503).json({ error: 'HA not configured' })
+  const { domain, service, entity_id } = req.body
+  const r = await askHA(ha, `services/${domain}/${service}`, { body: { entity_id } }).catch(() => null)
+  res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
 
 // Requires passwordless sudo for shutdown:
@@ -369,7 +348,7 @@ app.post('/api/alarm/snooze', (req, res) => {
   const asked = req.body?.minutes
   const minutes = Number.isFinite(asked) && asked > 0 ? asked : settings.get().snoozeMinutes
   alarmClock.snooze(minutes)
-  res.json({ ok: true, snoozeMinutes: minutes })
+  res.json({ ok: true })
 })
 
 // ---------------------------------------------------------------------------
@@ -440,17 +419,17 @@ const volumeBackend: VolumeBackend = (() => {
   // 1. wpctl — correct layer for PipeWire; one control covers both Chromium
   //    and mpv because they share the same default sink.
   try {
-    const out = execSync('wpctl get-volume @DEFAULT_AUDIO_SINK@', { timeout: 2000 }).toString()
+    const out = run('wpctl get-volume @DEFAULT_AUDIO_SINK@')
     if (/^Volume:\s+[\d.]+/.test(out)) return { kind: 'wpctl' }
   } catch {}
 
   // 2. amixer — scan every card; card 0 is often HDMI with no controls.
   try {
-    const cardNums = [...execSync('cat /proc/asound/cards').toString()
+    const cardNums = [...run('cat /proc/asound/cards')
       .matchAll(/^\s*(\d+)\s/gm)].map(m => parseInt(m[1]))
     for (const card of cardNums) {
       try {
-        const names = [...execSync(`amixer -c ${card} scontrols`).toString()
+        const names = [...run(`amixer -c ${card} scontrols`)
           .matchAll(/'([^']+)'/g)].map(m => m[1])
         const control = ALSA_CONTROLS.find(c => names.includes(c)) ?? names[0] ?? null
         if (control) return { kind: 'amixer', card, control }
@@ -467,50 +446,21 @@ console.log(
                                       'volume: no backend found — clients will fall back to player gain'
 )
 
-// wpctl's range for the volume slider. wpctl cubes the number it is given to get the
-// amplitude, and sliderToWpctl squares the percent first, so low percents are very quiet.
-// MAX is where the Pi's output saturates; MIN is 0 (full silence at 0%).
-const WPCTL_MIN = 0
+// wpctl cubes the number it is given to get the amplitude, and the percent is squared first, so low
+// percents are very quiet. WPCTL_MAX is where the Pi's output saturates.
 const WPCTL_MAX = 0.25
-
-const sliderToWpctl = (percent: number) => (WPCTL_MIN + ((percent / 100) ** 2) * (WPCTL_MAX - WPCTL_MIN)).toFixed(4)
+const sliderToWpctl = (percent: number) => ((percent / 100) ** 2 * WPCTL_MAX).toFixed(4)
+const wpctlToSlider = (level: number) => Math.round(Math.min(100, Math.sqrt(level / WPCTL_MAX) * 100))
 
 app.get('/api/volume', (_req, res) => {
-  if (volumeBackend.kind === 'unsupported') return res.json({ value: 50, supported: false })
-  try {
-    if (volumeBackend.kind === 'wpctl') {
-      const out = execSync('wpctl get-volume @DEFAULT_AUDIO_SINK@').toString()
-      const match = out.match(/Volume:\s+([\d.]+)/)
-      const raw = match ? parseFloat(match[1]) : WPCTL_MIN
-      const ui = Math.round(Math.max(0, Math.min(100, Math.sqrt((raw - WPCTL_MIN) / (WPCTL_MAX - WPCTL_MIN)) * 100)))
-      return res.json({ value: ui, supported: true, control: 'wpctl' })
-    }
-    const { card, control } = volumeBackend
-    const out = execSync(`amixer -M -c ${card} get "${control}"`).toString()
-    const match = out.match(/\[(\d+)%\]/)
-    return res.json({ value: match ? parseInt(match[1]) : 50, supported: true, control: `amixer:${control}` })
-  } catch {
-    return res.json({ value: 50, supported: false })
-  }
+  const level = readVolume()
+  if (level === null) return res.json({ value: 50, supported: false })
+  res.json({ value: volumeBackend.kind === 'wpctl' ? wpctlToSlider(Number(level)) : parseInt(level), supported: true })
 })
 
 app.post('/api/volume', (req, res) => {
   const { value } = req.body as { value: number }
-  const clamped = Math.round(Math.max(0, Math.min(100, value)))
-  if (volumeBackend.kind === 'unsupported') return res.json({ ok: false, value: clamped })
-  try {
-    if (volumeBackend.kind === 'wpctl') {
-      execSync(`wpctl set-volume -l ${WPCTL_MAX} @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(clamped)}`)
-      execSync('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
-      return res.json({ ok: true, value: clamped })
-    }
-    const { card, control } = volumeBackend
-    // -M: mapped (perceptual) scale; unmute so a muted control doesn't swallow the change
-    execSync(`amixer -M -c ${card} set "${control}" ${clamped}% unmute`)
-    return res.json({ ok: true, value: clamped })
-  } catch {
-    return res.json({ ok: false, value: clamped })
-  }
+  res.json({ ok: setVolume(Math.round(Math.max(0, Math.min(100, value)))) })
 })
 
 // ---------------------------------------------------------------------------
@@ -521,12 +471,12 @@ const BACKLIGHT = '/sys/class/backlight/panel_backlight@1/brightness'
 const hasBacklight = existsSync(BACKLIGHT)
 
 function setBacklight(value: number) {
-  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(31, value)))))
+  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(MAX_LEVEL, value)))))
 }
 
 app.get('/api/brightness', (_req, res) => {
   const value = hasBacklight ? parseInt(readFileSync(BACKLIGHT, 'utf8').trim()) : 15
-  res.json({ value, max: 31, supported: hasBacklight })
+  res.json({ value, max: MAX_LEVEL, supported: hasBacklight })
 })
 
 app.post('/api/brightness', (req, res) => {
@@ -554,10 +504,9 @@ app.listen(PORT, '0.0.0.0', err => {
   alarmClock.start()
   const tick = () => {
     alarmClock.tick()
-    const alarm = findNextAlarm(alarmClock.list(), new Date())?.at ?? null
-    const snooze = alarmClock.snoozedUntil()
-    const snoozeFirst = snooze !== null && (!alarm || snooze <= alarm)
-    void alarmSound.prepare(snoozeFirst ? snooze : alarm, snoozeFirst)
+    const snooze = alarmClock.snoozed()
+    const at = findNextAlarm(alarmClock.list(), new Date(), snooze)?.at ?? null
+    void alarmSound.prepare(at, at?.getTime() === snooze?.until)
   }
   tick()
   setInterval(tick, ALARM_TICK_MS)

@@ -1,6 +1,6 @@
-import { CLOCK_FACES } from '../config/clockFaces.ts'
 import { LIMITS } from '../config/settings.ts'
 import type { Limit, Settings } from '../config/settings.ts'
+import { isTime } from './alarms.ts'
 
 type Check = (value: unknown) => boolean
 
@@ -13,12 +13,11 @@ const CHECKS: Record<keyof Settings, Check> = {
   snoozeMinutes: within(LIMITS.snoozeMinutes),
   alarmVolume: within(LIMITS.alarmVolume),
   alarmVoice: onOrOff,
-  nightFrom: within(LIMITS.nightFrom),
-  nightTo: within(LIMITS.nightTo),
-  accentColor: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
-  clockFace: value => CLOCK_FACES.some(face => face.id === value),
-  colonPulse: onOrOff,
+  nightFrom: isTime,
+  nightTo: isTime,
   speechLevelling: onOrOff,
+  sideBarColour: onOrOff,
+  panelColour: onOrOff,
   dayBrightness: within(LIMITS.dayBrightness),
   nightBrightness: within(LIMITS.nightBrightness),
 }

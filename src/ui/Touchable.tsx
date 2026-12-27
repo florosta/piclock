@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useStable } from '../hooks/useStable'
+import { listen } from '../lib/listen'
+import { notASwipe } from '../lib/press'
+import { piece } from './styles'
 
 /**
  * Touch behaviour shared by everything pressable.
@@ -6,14 +10,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * The screen is a finger, not a mouse, so three things differ from a plain
  * <button>:
  *
- *  1. Feedback lands on pointerdown, not on release — the control dims and
- *     shrinks the instant it is touched, which is what makes a touchscreen
+ *  1. Feedback lands on pointerdown, not on release — the control greys
+ *     the instant it is touched, which is what makes a touchscreen
  *     feel direct rather than like a remote cursor.
  *  2. A press that travels turns into a scroll, not a tap. Dragging a finger
  *     across a list to scroll it must never fire the row it started on, so any
  *     movement past DRAG_SLOP cancels the activation.
- *  3. Optional press-and-hold repeat, for controls you want to run up (volume,
- *     seek, time steppers) without lifting your finger between steps.
+ *  3. Optional press-and-hold repeat, for the minus and plus keys: a number runs
+ *     on without lifting your finger between steps.
  */
 
 export const DRAG_SLOP = 12  // px of travel before a press is treated as a scroll
@@ -33,10 +37,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
   const cancelled = useRef(false)
   const repeated = useRef(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const activate = useRef(onActivate)
-  // Synced in an effect rather than during render: the handlers below read it
-  // only from pointer events and timers, which always run after commit.
-  useEffect(() => { activate.current = onActivate })
+  const activate = useStable(onActivate)
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout)
@@ -45,7 +46,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
 
   useEffect(() => clearTimers, [clearTimers])
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
+  function onPointerDown(e: React.PointerEvent) {
     if (disabled) return
     origin.current = { x: e.clientX, y: e.clientY }
     cancelled.current = false
@@ -56,12 +57,13 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
       const tick = () => {
         if (cancelled.current) return
         repeated.current = true
-        activate.current()
+        notASwipe(e.nativeEvent)
+        activate()
         timers.current.push(setTimeout(tick, REPEAT_RATE))
       }
       timers.current.push(setTimeout(tick, REPEAT_DELAY))
     }
-  }, [disabled, repeat])
+  }
 
   // Move and release are watched on the window, not on the button. A press that
   // travels off the control — scrolling a list, sliding away from a key you
@@ -87,24 +89,17 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
       origin.current = null
     }
 
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
+    return listen(window, { pointermove: move, pointerup: up, pointercancel: up })
   }, [pressed, clearTimers])
 
   // Activation still runs off click, so keyboard and assistive tech work when
   // the app is opened from a desktop browser on the LAN. The handlers above
   // only decide whether that click is allowed to count.
-  const onClick = useCallback(() => {
+  function onClick() {
     if (disabled || cancelled.current) return
     if (repeated.current) { repeated.current = false; return }
-    activate.current()
-  }, [disabled])
+    activate()
+  }
 
   return { pressed, handlers: { onPointerDown, onClick } }
 }
@@ -117,17 +112,21 @@ interface ButtonProps {
   active?: boolean
   repeat?: boolean
   style?: React.CSSProperties
+  /** In place of the grey usually laid over it. */
+  pressStyle?: React.CSSProperties
   'aria-label'?: string
+  'aria-pressed'?: boolean
 }
 
 export default function Touchable({
-  children, onClick, disabled, active, repeat, style, ...rest
+  children, onClick, disabled, active, repeat, style, pressStyle, ...rest
 }: ButtonProps) {
   const { pressed, handlers } = useTouchable({ onActivate: onClick, disabled, repeat })
 
   return (
     <button
       type="button"
+      className={pressed && !disabled && !pressStyle ? 'pressed' : undefined}
       disabled={disabled}
       {...handlers}
       {...rest}
@@ -136,7 +135,7 @@ export default function Touchable({
         ...style,
         ...(active ? on : {}),
         ...(disabled ? off : {}),
-        ...(pressed && !disabled ? press : {}),
+        ...(pressed && !disabled ? pressStyle : {}),
       }}
     >
       {children}
@@ -145,29 +144,19 @@ export default function Touchable({
 }
 
 const base: React.CSSProperties = {
-  // No stroke anywhere: a control is a raised fill, and pressing it lights up.
-  border: 'none',
-  background: 'var(--surface-raised)',
-  color: 'var(--amber)',
-  borderRadius: 'var(--r-md)',
+  ...piece,
+  border: 'none',  // no stroke anywhere
+  color: 'inherit',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  opacity: 'var(--o-primary)',
-  transition: 'transform var(--dur) ease-out, opacity var(--dur) ease-out, background var(--dur) ease-out',
   padding: 0,
 }
 
-const on: React.CSSProperties = {
-  background: 'var(--amber-faint)',
-  opacity: 1,
-}
+const on = {
+  background: 'var(--ink)',
+  color: 'var(--ground)',
+  '--quiet': 'var(--quiet-on)',
+} as React.CSSProperties
 
 const off: React.CSSProperties = {
   opacity: 'var(--o-disabled)',
-}
-
-/** The press state: shrink and brighten together, so the touch reads as contact. */
-const press: React.CSSProperties = {
-  transform: 'scale(0.94)',
-  background: 'var(--amber-faint)',
-  opacity: 1,
 }

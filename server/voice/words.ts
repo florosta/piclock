@@ -1,11 +1,11 @@
 /** Pure: the time and the forecast → what the alarm's voice says. */
 import { DAY_ENDS, ICY_BELOW, ICY_HUMIDITY, SAME_TEMPERATURE, WINDY_KMH } from '../../src/config/voice.ts'
+import { LONG_DAY_NAMES } from '../../src/lib/alarms.ts'
 
 /** One hour of the forecast. `condition` is Home Assistant's word for it. */
 export interface Hour { at: Date; condition?: string; temperature?: number; humidity?: number; windKmh?: number }
 
 const HOUR_MS = 60 * 60 * 1000
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty']
@@ -146,7 +146,7 @@ export function temperatureSentence(now: number | undefined, ahead: number[]): s
   return `It's ${degrees}, and it'll stay about there.`
 }
 
-export interface Morning { at: Date; temperature?: number; hours?: Hour[] }
+interface Morning { at: Date; temperature?: number; hours?: Hour[] }
 
 /** What she says when the alarm first rings. Whatever is not known is left out. */
 export function morningLine({ at, temperature, hours = [] }: Morning): string {
@@ -164,7 +164,7 @@ export function morningLine({ at, temperature, hours = [] }: Morning): string {
   const windy = ahead.some(h => (h.windKmh ?? 0) >= WINDY_KMH) && !day?.includes('wind')
 
   return [
-    `It's ${clockTime(at)} on ${DAYS[at.getDay()]}.`,
+    `It's ${clockTime(at)} on ${LONG_DAY_NAMES[at.getDay()]}.`,
     day,
     windy && "And it'll be windy.",
     icy && 'It might be icy first thing.',

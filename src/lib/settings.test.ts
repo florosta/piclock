@@ -5,20 +5,39 @@ import { parseSettings, readSaved, stepped } from './settings.ts'
 
 test('parseSettings: takes any of the fields, and leaves out what it does not know', () => {
   assert.deepEqual(parseSettings({ snoozeMinutes: 5, alarmVoice: false, other: 1 }), { snoozeMinutes: 5, alarmVoice: false })
-  assert.deepEqual(parseSettings({ colonPulse: false }), { colonPulse: false })
   assert.deepEqual(parseSettings({}), {})
 })
 
 test('parseSettings: one bad value refuses the whole change', () => {
   const bad = [null, 'x', [], { alarmVolume: 59 }, { alarmVolume: 101 }, { alarmVolume: '85' }, { alarmVolume: NaN },
-    { snoozeMinutes: 0 }, { snoozeMinutes: 2.5 }, { sleepTimerMinutes: 7 }, { nightFrom: 24 }, { dayBrightness: 0 },
-    { alarmVoice: 'off' }, { colonPulse: 1 }, { accentColor: 'red' }, { clockFace: 'gone' }, { snoozeMinutes: 5, nightTo: -1 }]
+    { snoozeMinutes: 0 }, { snoozeMinutes: 2.5 }, { sleepTimerMinutes: 7 }, { nightFrom: 21 }, { nightFrom: '24:00' }, { nightFrom: '7:00' }, { nightTo: '07:60' }, { dayBrightness: 0 },
+    { alarmVoice: 'off' }, { snoozeMinutes: 5, nightTo: 'late' }]
   for (const body of bad) assert.equal(parseSettings(body), null, JSON.stringify(body))
 })
 
 test('readSaved: a bad value is dropped and the rest kept', () => {
-  assert.deepEqual(readSaved({ clockFace: 'gone', snoozeMinutes: 5 }), { snoozeMinutes: 5 })
+  assert.deepEqual(readSaved({ alarmVolume: 20, snoozeMinutes: 5 }), { snoozeMinutes: 5 })
   for (const data of [null, 'x', []]) assert.deepEqual(readSaved(data), {})
+})
+
+test('night is kept to the minute; whole hours from an older version are dropped', () => {
+  assert.deepEqual(parseSettings({ nightFrom: '21:35', nightTo: '00:00' }), { nightFrom: '21:35', nightTo: '00:00' })
+  assert.deepEqual(readSaved({ nightFrom: 22, nightTo: 6, snoozeMinutes: 5 }), { snoozeMinutes: 5 })
+})
+
+test('settings saved by the old clock load, without its face, colour and colon', () => {
+  const old = { clockFace: 'alien-block', accentColor: '#e87272', colonPulse: false, snoozeMinutes: 5 }
+  assert.deepEqual(readSaved(old), { snoozeMinutes: 5 })
+  assert.deepEqual(parseSettings(old), { snoozeMinutes: 5 })
+})
+
+test('the side bar and the panels in colour: off unless asked, and on or off', () => {
+  assert.equal(DEFAULT_SETTINGS.sideBarColour, false)
+  assert.deepEqual(parseSettings({ sideBarColour: true }), { sideBarColour: true })
+  assert.equal(parseSettings({ sideBarColour: 'on' }), null)
+  assert.equal(DEFAULT_SETTINGS.panelColour, false)
+  assert.deepEqual(parseSettings({ panelColour: true }), { panelColour: true })
+  assert.equal(parseSettings({ panelColour: 'on' }), null)
 })
 
 test('every default is allowed', () => assert.deepEqual(parseSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS))

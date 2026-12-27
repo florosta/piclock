@@ -1,5 +1,6 @@
 import { WEATHER_ENTITY, WEATHER_TIMEOUT_MS } from '../../src/config/alarmSound.ts'
-import type { HA } from '../alarm/day.ts'
+import { errorText } from '../errorText.ts'
+import { askHA, type HA } from '../ha.ts'
 import type { Hour } from './words.ts'
 
 // Only the way to the readings: what is found there is checked before it is used.
@@ -10,17 +11,13 @@ const KMH: Record<string, number> = { 'km/h': 1, mph: 1.609, 'm/s': 3.6, kn: 1.8
 const finite = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
 /** The hours ahead, from Home Assistant. Empty if it cannot say: she then leaves the weather out. */
-export async function readForecast({ url, token }: HA, request: typeof fetch = fetch): Promise<Hour[]> {
-  if (!url || !token) return []
+export async function readForecast(ha: HA, request: typeof fetch = fetch): Promise<Hour[]> {
+  if (!ha.url || !ha.token) return []
   const ask = async <T>(path: string, body?: unknown): Promise<T | null> => {
-    const r = await request(`${url}/api/${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
-    })
+    const r = await askHA(ha, path, { body, signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS), request })
     if (!r.ok) throw new Error(`Home Assistant said ${r.status}`)
-    return await r.json() as T | null
+    // The parse error quotes the start of the answer; the status alone goes on.
+    return await r.json().catch(() => { throw new Error(`Home Assistant said ${r.status}, unreadably`) }) as T | null
   }
   try {
     const [answer, state] = await Promise.all([
@@ -44,7 +41,7 @@ export async function readForecast({ url, token }: HA, request: typeof fetch = f
       }]
     })
   } catch (e) {
-    console.error('no forecast for the voice:', e instanceof Error ? e.message : e)
+    console.error('no forecast for the voice:', errorText(e))
     return []
   }
 }

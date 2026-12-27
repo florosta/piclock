@@ -1,111 +1,103 @@
 import { useRef } from 'react'
-import Icon from './Icon'
-import Touchable from './Touchable'
-import { s } from './styles'
+import { STAGE } from '../config/clock'
 import { useIdle } from '../hooks/useIdle'
+import { useNewContentShield } from '../hooks/useNewContentShield'
+import { useSwipe } from '../hooks/useSwipe'
+import Icon from './Icon'
+import { u } from './stage'
+import { cutShort } from './styles'
+import Touchable from './Touchable'
 
 /**
- * The one bottom sheet. Episodes, alarms and the house panel were each
- * redefining their own overlay, header, title and close button with slightly
- * different padding and type sizes; they now all render through this, so they
- * open, sit and dismiss identically.
- *
- * Dismissal is deliberately dumb-finger-proof:
- *  - tapping the dimmed backdrop closes, but only if the finger went down and
- *    came up on the backdrop without travelling — so flicking a list and
- *    lifting off past its edge no longer throws the sheet away;
- *  - a downward swipe on the grab handle or the title bar closes, which is
- *    where a hand reaches first;
- *  - left alone, it closes itself after IDLE_CLOSE_MS, so a sheet opened
- *    at night is not still glowing over the clock in the morning.
+ * The one panel, on the PanelField: a header as high as the side bar's top line, then round pieces
+ * with gaps between them. What is under the header scrolls off the bottom of the screen. It closes by
+ * its cross, by its key in the side bar, or untouched for a minute: one opened at night is not still
+ * glowing in the morning. A swipe right goes back, or closes it if there is nowhere to go back to.
  */
 
-const TAP_SLOP = 12
-const SWIPE_CLOSE = 60
 const IDLE_CLOSE_MS = 60 * 1000  // well inside the backlight's 2 min dim
 
 interface Props {
   title: string
   onClose: () => void
-  /** Extra icon buttons in the header, left of the close button. */
+  /** A HeadToggle, left of the cross. */
   actions?: React.ReactNode
-  /** Shows a back arrow left of the title: up a level within the sheet. */
+  /** Up a level within the panel: the title and an arrow before it are then the key for it. */
   onBack?: () => void
+  /** Names what is in the panel, where a tap can put something else under the finger and the title
+   *  stays the same. */
+  shown?: string
   children: React.ReactNode
 }
 
-export default function Sheet({ title, onClose, actions, onBack, children }: Props) {
-  const down = useRef<{ x: number; y: number; onBackdrop: boolean } | null>(null)
-  const swipe = useRef<number | null>(null)
+export default function Sheet({ title, onClose, actions, onBack, shown, children }: Props) {
   useIdle(IDLE_CLOSE_MS, onClose)
-
-  function backdropDown(e: React.PointerEvent) {
-    down.current = { x: e.clientX, y: e.clientY, onBackdrop: e.target === e.currentTarget }
-  }
-
-  function backdropUp(e: React.PointerEvent) {
-    const start = down.current
-    down.current = null
-    if (!start || !start.onBackdrop) return
-    if (e.target !== e.currentTarget) return
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_SLOP) return
-    onClose()
-  }
+  const panel = useRef<HTMLDivElement>(null)
+  useNewContentShield(panel, `${title} ${shown}`)
+  const swipe = useSwipe(way => { if (way === 'right') (onBack ?? onClose)() })
+  const name = <span style={cutShort}>{title}</span>
 
   return (
-    <div
-      style={s.overlay}
-      onPointerDown={backdropDown}
-      onPointerUp={backdropUp}
-    >
-      <div style={s.sheet} onPointerDown={e => e.stopPropagation()}>
-
-        <div
-          style={s.head}
-          onPointerDown={e => { swipe.current = e.clientY }}
-          onPointerMove={e => {
-            if (swipe.current !== null && e.clientY - swipe.current > SWIPE_CLOSE) {
-              swipe.current = null
-              onClose()
-            }
-          }}
-          onPointerUp={() => { swipe.current = null }}
-        >
-          <div style={s.grip}><div style={s.gripBar} /></div>
-          <div style={s.header}>
-            <div style={s.lead}>
-              {onBack && <IconButton name="back" label="Back" onClick={onBack} />}
-              <span style={s.title}>{title}</span>
-            </div>
-            <div style={s.actions}>
-              {actions}
-              <IconButton name="close" label="Close" onClick={onClose} />
-            </div>
-          </div>
+    <div ref={panel} data-panel onPointerDown={swipe} style={s.panel}>
+      <div style={s.head}>
+        <div style={s.left}>
+          {onBack
+            ? <Touchable aria-label={`Back, ${title}`} onClick={onBack} style={{ ...s.key, ...s.back }} pressStyle={s.pressed}>
+                <Icon name="back" style={s.arrow} />
+                {name}
+              </Touchable>
+            : <div style={s.name}>{name}</div>}
         </div>
-
-        {children}
+        {actions}
+        <Touchable data-cross aria-label="Close" onClick={onClose} style={{ ...s.key, ...s.close }} pressStyle={s.pressed}>
+          <Icon name="close" style={s.cross} />
+        </Touchable>
       </div>
+      {children}
     </div>
   )
 }
 
-/** Bare icon button for sheet headers and rows — no chrome, just the mark. */
-export function IconButton({ name, label, onClick }: {
-  name: React.ComponentProps<typeof Icon>['name']
+/** A word in the header that stays on or off. */
+export function HeadToggle({ label, on, onClick, children }: {
   label: string
+  on: boolean
   onClick: () => void
+  children: React.ReactNode
 }) {
   return (
-    <Touchable
-      aria-label={label}
-      onClick={onClick}
-      style={{
-        ...s.iconBtn,
-        opacity: 'var(--o-secondary)',
-      }}
-    >
-      <Icon name={name} />
+    <Touchable aria-label={label} aria-pressed={on} onClick={onClick} style={{ ...s.key, ...s.toggle }} pressStyle={s.pressed}>
+      <span style={{ ...s.word, ...(on ? s.wordOn : {}) }}>{children}</span>
     </Touchable>
   )
+}
+
+// The header's marks are 36 high, as the side bar's cog is, and stand flush with the rows below. An
+// icon has space of its own around its shape: these are the sizes, and the shifts, that allow for it.
+const s: Record<string, React.CSSProperties> = {
+  // Down to the bottom of the screen, however little is in it: a swipe can begin anywhere.
+  panel: {
+    position: 'absolute', top: 0, left: u(STAGE.gap), right: u(STAGE.edge), height: '100%',
+    display: 'flex', flexDirection: 'column', touchAction: 'pan-y',
+  },
+  head: { flexShrink: 0, display: 'flex', height: u(STAGE.top), marginRight: u(-STAGE.edge), fontSize: u(28) },
+  // Takes what the keys leave, so that a long name is cut short and pushes none of them off.
+  left: { flex: 1, minWidth: 0, display: 'flex' },
+  name: { minWidth: 0, display: 'flex', alignItems: 'center', paddingTop: u(12) },
+  // A touch far bigger than its mark: up to the top of the screen, down to the rows, and wide enough
+  // that a finger never gets its neighbour.
+  key: {
+    width: u(96), height: '100%', paddingTop: u(12),
+    background: 'none', borderRadius: 0, overflow: 'visible',
+  },
+  // No block, so no grey box: what is on the key dims.
+  pressed: { opacity: 'var(--o-pressed)' },
+  back: { width: 'auto', flexShrink: 1, minWidth: 0, gap: u(24), marginLeft: u(-STAGE.gap), padding: `${u(12)} ${u(24)} 0 ${u(STAGE.gap)}` },
+  arrow: { fontSize: u(43.2), margin: `0 ${u(-18)} 0 ${u(-5.4)}` },
+  close: { justifyContent: 'flex-end', paddingRight: u(STAGE.edge) },
+  cross: { fontSize: u(41.2), marginRight: u(-2.6) },
+  // A gap on each side of its touch; the padding keeps its mark 102 from the cross, middle to middle.
+  toggle: { margin: `0 ${u(STAGE.gap)}`, paddingLeft: u(24) },
+  word: { height: u(36), lineHeight: u(36), padding: `0 ${u(16)}`, borderRadius: u(18), color: 'var(--quiet)' },
+  wordOn: { background: 'var(--ink)', color: 'var(--ground)' },
 }

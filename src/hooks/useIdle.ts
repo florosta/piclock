@@ -1,29 +1,20 @@
-import { useEffect, useRef } from 'react'
-
-/** Any of these on the page counts as someone still using it. */
-const ACTIVITY = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const
+import { useEffect } from 'react'
+import { listen } from '../lib/listen'
+import { useStable } from './useStable'
 
 /**
- * Calls `onIdle` once nobody has touched the screen for `ms`.
- * Any touch anywhere restarts the countdown. `onIdle` is read through a ref,
- * so callers can pass an inline arrow without restarting the timer each render.
+ * Calls `onIdle` once nobody has touched the screen for `ms`: any touch anywhere, or a key,
+ * restarts the countdown.
  */
 export function useIdle(ms: number, onIdle: () => void) {
-  const callback = useRef(onIdle)
-  callback.current = onIdle
+  const idle = useStable(onIdle)
 
   useEffect(() => {
-    let timer = setTimeout(() => callback.current(), ms)
-
-    function reset() {
-      clearTimeout(timer)
-      timer = setTimeout(() => callback.current(), ms)
-    }
-
-    ACTIVITY.forEach(type => document.addEventListener(type, reset, { passive: true }))
-    return () => {
-      clearTimeout(timer)
-      ACTIVITY.forEach(type => document.removeEventListener(type, reset))
-    }
-  }, [ms])
+    let timer = setTimeout(idle, ms)
+    const reset = () => { clearTimeout(timer); timer = setTimeout(idle, ms) }
+    // On the way down to the target, so that nothing there can keep it from being seen.
+    const stop = listen(document, { pointerdown: reset, pointermove: reset, wheel: reset, keydown: reset },
+      { passive: true, capture: true })
+    return () => { stop(); clearTimeout(timer) }
+  }, [ms, idle])
 }

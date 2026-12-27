@@ -24,3 +24,10 @@ test('readForecast: nonsense, HA down or not configured is no forecast', async t
   assert.deepEqual(await readForecast(ha, down), [])
   assert.deepEqual(await readForecast({}, down), [])
 })
+
+test('readForecast: an answer that is not JSON is not quoted in the log', async t => {
+  const log = t.mock.method(console, 'error', () => {})
+  const broken = (async () => new Response('private words')) as unknown as typeof fetch
+  assert.deepEqual(await readForecast(ha, broken), [])
+  assert.doesNotMatch(String(log.mock.calls[0].arguments), /private/)
+})

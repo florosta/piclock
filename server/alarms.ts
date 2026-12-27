@@ -2,12 +2,13 @@ import { randomUUID } from 'crypto'
 import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
-import { isDue } from '../src/lib/alarms.ts'
-import type { Alarm } from '../src/types.ts'
+import { isDue, isTime } from '../src/lib/alarms.ts'
+import type { Alarm, Snooze } from '../src/types.ts'
+import { errorText } from './errorText.ts'
 import { writeJson } from './jsonFile.ts'
 
 /** An alarm as alarms.json holds it. */
-export interface StoredAlarm extends Alarm {
+interface StoredAlarm extends Alarm {
   armedAt?: number    // ms: when it was last set, so a time already past is not owed
   lastFired?: number  // ms
 }
@@ -16,20 +17,22 @@ export interface StoredAlarm extends Alarm {
 interface State {
   /** volume: the sound level to go back to once it stops. */
   ringing: { alarm: Alarm; since: number; volume: string | null } | null
-  snooze: { alarm: Alarm; until: number } | null
+  snooze: Snooze | null
 }
 
-export interface AlarmDeps {
+interface AlarmDeps {
   dir: string
   /** Starts the sound. Given the level to go back to if one is already held; returns the one to hold. */
   startSound: (volume: string | null) => string | null
   stopSound: (volume: string | null) => void
   onRing: (alarm: Alarm) => void
   onQuiet: () => void
+  /** The snooze there is now, at each change: null once it rings, or is ended. */
+  onSnooze: (snooze: Snooze | null) => void
   now?: () => Date
 }
 
-export type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
+type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
 
 /** The fields a client may set, checked; null if any is wrong. */
 export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
@@ -37,7 +40,7 @@ export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
   const { time, days, enabled } = body as Record<string, unknown>
   const input: Partial<AlarmInput> = {}
   if (time !== undefined) {
-    if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
+    if (!isTime(time)) return null
     input.time = time
   }
   if (days !== undefined) {
@@ -50,8 +53,6 @@ export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
   }
   return input
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * The alarms, and whether one is ringing or snoozed. Ringing never waits on the
@@ -75,7 +76,7 @@ export function createAlarmClock(deps: AlarmDeps) {
       if (!Array.isArray(alarms)) throw new Error('not a list')
       lastGood = alarms
     } catch (e) {
-      console.error('alarms.json could not be read:', message(e))
+      console.error('alarms.json could not be read:', errorText(e))
     }
     return lastGood
   }
@@ -86,8 +87,10 @@ export function createAlarmClock(deps: AlarmDeps) {
   }
 
   function setState(next: Partial<State>) {
+    const { snooze } = state
     state = { ...state, ...next }
-    try { writeJson(stateFile, state) } catch (e) { console.error('alarm state not saved:', message(e)) }
+    try { writeJson(stateFile, state) } catch (e) { console.error('alarm state not saved:', errorText(e)) }
+    if (state.snooze !== snooze) deps.onSnooze(state.snooze)
   }
 
   function ring(alarm: Alarm) {
@@ -101,6 +104,11 @@ export function createAlarmClock(deps: AlarmDeps) {
     deps.stopSound(state.ringing?.volume ?? null)
   }
 
+  /** Whatever is ringing is another alarm, or this one again: it rings on. */
+  function endSnooze(id: string) {
+    if (state.snooze?.alarm.id === id) setState({ snooze: null })
+  }
+
   return {
     /** Once, at startup: pick up an alarm that was ringing when the server went down. */
     start() {
@@ -108,13 +116,13 @@ export function createAlarmClock(deps: AlarmDeps) {
       try {
         if (existsSync(stateFile)) state = { ...state, ...JSON.parse(readFileSync(stateFile, 'utf8')) }
       } catch (e) {
-        console.error('alarm-state.json could not be read:', message(e))
+        console.error('alarm-state.json could not be read:', errorText(e))
       }
       const alarms = load()
       // Alarms from before armedAt existed: whether they already rang today is unknown.
       if (alarms.some(a => a.armedAt === undefined)) {
         try { save(alarms.map(a => ({ ...a, armedAt: a.armedAt ?? t }))) }
-        catch (e) { console.error('alarms.json not saved:', message(e)) }
+        catch (e) { console.error('alarms.json not saved:', errorText(e)) }
       }
       if (!state.ringing) return
       if (t - state.ringing.since <= ALARM_GRACE_MS) ring(state.ringing.alarm)
@@ -135,8 +143,8 @@ export function createAlarmClock(deps: AlarmDeps) {
 
       const { snooze } = state
       if (snooze && t >= snooze.until) {
-        setState({ snooze: null })
         if (t - snooze.until <= ALARM_GRACE_MS) ring(snooze.alarm)
+        setState({ snooze: null })
       }
 
       const alarms = load()
@@ -152,7 +160,7 @@ export function createAlarmClock(deps: AlarmDeps) {
           ? { ...a, lastFired: t, enabled: a.days.length > 0 }  // a one-off is done
           : a))
       } catch (e) {
-        console.error('alarms.json not saved:', message(e))
+        console.error('alarms.json not saved:', errorText(e))
       }
     },
 
@@ -163,7 +171,8 @@ export function createAlarmClock(deps: AlarmDeps) {
     },
 
     snooze(minutes: number) {
-      const alarm = state.ringing?.alarm ?? { id: 'snooze', time: '', days: [], enabled: true }
+      // Pressed twice, it is not ringing the second time.
+      const alarm = state.ringing?.alarm ?? state.snooze?.alarm ?? { id: 'snooze', time: '', days: [], enabled: true }
       quiet()
       setState({ ringing: null, snooze: { alarm, until: now().getTime() + minutes * 60_000 } })
       deps.onQuiet()
@@ -171,13 +180,18 @@ export function createAlarmClock(deps: AlarmDeps) {
 
     ringing: (): Alarm | null => state.ringing?.alarm ?? null,
 
-    /** When a snooze ends; null if there is none. */
-    snoozedUntil: (): Date | null => (state.snooze ? new Date(state.snooze.until) : null),
+    snoozed: (): Snooze | null => state.snooze,
 
     list: load,
 
-    // These throw if the write fails: the caller must hear that an alarm was not set.
+    // These throw if the write fails: the caller must hear that an alarm was not set. Turning an
+    // alarm off or deleting it ends its snooze, once that is saved. Editing it does not: better one
+    // ring too many than none.
     add(input: AlarmInput): StoredAlarm {
+      // Sent again because the first answer was lost: a second one would ring on after the first is off.
+      const twin = load().find(a =>
+        a.enabled === input.enabled && a.time === input.time && String(a.days) === String(input.days))
+      if (twin) return twin
       const alarm = { ...input, id: randomUUID(), armedAt: now().getTime() }
       save([...load(), alarm])
       return alarm
@@ -189,11 +203,13 @@ export function createAlarmClock(deps: AlarmDeps) {
       if (!current) return null
       const alarm = { ...current, ...input, armedAt: now().getTime() }
       save(alarms.map(a => (a.id === id ? alarm : a)))
+      if (input.enabled === false) endSnooze(id)
       return alarm
     },
 
     remove(id: string) {
       save(load().filter(a => a.id !== id))
+      endSnooze(id)
     },
   }
 }

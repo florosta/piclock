@@ -1,4 +1,4 @@
-// Pure decisions for swipe-to-reveal on a list row. Offsets are in px, negative
+// Pure decisions for swipes: to go back or to show the side bar, and to reveal on a list row. Offsets are in px, negative
 // when the row has slid left; `width` is the width of what the slide reveals.
 
 export type SwipeAxis = 'undecided' | 'horizontal' | 'vertical'
@@ -19,4 +19,15 @@ export function swipeOffset(startOffset: number, dx: number, width: number): num
 // On release the row snaps open once it has slid past half the reveal.
 export function snapsOpen(offset: number, width: number): boolean {
   return offset < -width / 2
+}
+
+export type Way = 'left' | 'right'
+
+/**
+ * Which way a finger that lifts `dx` and `dy` from where it went down has swiped: at least `least`, and
+ * further sideways than up or down.
+ */
+export function swipedWay(dx: number, dy: number, axis: SwipeAxis, least: number): Way | null {
+  if (axis !== 'horizontal' || Math.abs(dx) < least || Math.abs(dx) <= Math.abs(dy)) return null
+  return dx > 0 ? 'right' : 'left'
 }

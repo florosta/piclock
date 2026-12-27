@@ -1,8 +1,21 @@
 import { ALARM_GRACE_MS } from '../config/alarms.ts'
-import type { Alarm } from '../types.ts'
+import type { Alarm, Snooze } from '../types.ts'
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const LONG_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const DAY_NAMES = LONG_DAY_NAMES.map(name => name.slice(0, 3))
+/** The days of the week from Monday, as Date numbers them. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A time of day as "HH:MM", in 24 hours. */
+export const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
+export const twoDigits = (n: number) => String(n).padStart(2, '0')
+/** An hour and a minute as "HH:MM". */
+export const timeText = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
+
+export const timeOf = (at: Date) => timeText(at.getHours(), at.getMinutes())
 
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
@@ -44,13 +57,14 @@ export function isDue(alarm: Alarm, now: Date, since: number): boolean {
   return at !== undefined && at > since && now.getTime() - at <= ALARM_GRACE_MS
 }
 
-export interface NextAlarm {
+interface NextAlarm {
   alarm: Alarm
   at: Date
 }
 
-export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
-  let next: NextAlarm | null = null
+/** What rings next, and when: one of the alarms, or the snooze if that ends no later. */
+export function findNextAlarm(alarms: Alarm[], now: Date, snooze: Snooze | null = null): NextAlarm | null {
+  let next: NextAlarm | null = snooze && { alarm: snooze.alarm, at: new Date(snooze.until) }
   for (const alarm of alarms) {
     if (!alarm.enabled) continue
     const at = nextOccurrence(alarm, now)
@@ -59,7 +73,35 @@ export function findNextAlarm(alarms: Alarm[], now: Date): NextAlarm | null {
   return next
 }
 
-/** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
-export function nextAlarmLabel({ alarm, at }: NextAlarm, now: Date): string {
-  return at.getTime() - now.getTime() < DAY_MS ? alarm.time : `${DAY_NAMES[at.getDay()]} ${alarm.time}`
+export interface AlarmTime {
+  time: string
+  /** As Date numbers it; null inside the next 24 hours. Beyond, the bare time would mislead. */
+  day: number | null
+}
+
+export function nextAlarmTime({ at }: NextAlarm, now: Date): AlarmTime {
+  return {
+    time: timeOf(at),
+    day: at.getTime() - now.getTime() < DAY_MS ? null : at.getDay(),
+  }
+}
+
+/** The alarms as they are listed: the snoozed one is on, though a one-off has turned itself off. */
+export const snoozedOn = (alarms: Alarm[], snooze: Snooze | null): Alarm[] =>
+  alarms.map(a => (a.id === snooze?.alarm.id ? { ...a, enabled: true } : a))
+
+const USUAL_DAYS: Record<string, string> = {
+  '': 'Once', '12345': 'Weekdays', '60': 'Weekends', '1234560': 'Every day',
+}
+
+/** The days an alarm runs on, in words. */
+export function daysText(days: number[]): string {
+  const chosen = WEEK.filter(day => days.includes(day))
+  return USUAL_DAYS[chosen.join('')] ?? chosen.map(day => DAY_NAMES[day]).join(' ')
+}
+
+/** The next five that way, round the hour. */
+export function minuteStepped(minute: number, by: 1 | -1): number {
+  const five = by > 0 ? Math.floor(minute / 5) + 1 : Math.ceil(minute / 5) - 1
+  return (five * 5 + 60) % 60
 }
