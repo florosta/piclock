@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from 'react'
 import { BAR_CLOSE_MS } from '../config/clock'
 import { barAfter, barCloses, barOpen } from '../lib/sideBar'
+import type { Way } from '../lib/swipe'
 
 const SHUT = { opened: false, playing: false, panel: false, fingers: 0 }
 
@@ -43,5 +44,9 @@ export function useSideBar({ playing, panel, still, asleep }: {
     return () => clearTimeout(timer)
   }, [closes])
 
-  return { open: barOpen(bar, still), tapNumbers: () => send('tap') }
+  return {
+    open: barOpen(bar, still),
+    tapNumbers: () => send('tap'),
+    swipeNumbers: (way: Way) => send(way === 'right' ? 'show' : 'hide'),
+  }
 }

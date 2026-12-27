@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { STAGE } from '../config/clock'
 import { useIdle } from '../hooks/useIdle'
 import { useNewContentShield } from '../hooks/useNewContentShield'
+import { useSwipe } from '../hooks/useSwipe'
 import { CORNER } from '../lib/slab'
 import Icon from './Icon'
 import { u } from './stage'
@@ -11,7 +12,7 @@ import Touchable from './Touchable'
  * The one panel, on the PanelField: a header as high as the side bar's top line, then round pieces
  * with gaps between them. What is under the header scrolls off the bottom of the screen. It closes by
  * its cross, by its key in the side bar, or untouched for a minute: one opened at night is not still
- * glowing in the morning.
+ * glowing in the morning. A swipe right goes back, or closes it if there is nowhere to go back to.
  */
 
 const IDLE_CLOSE_MS = 60 * 1000  // well inside the backlight's 2 min dim
@@ -35,10 +36,11 @@ export default function Sheet({ title, onClose, actions, onBack, shown, children
   useIdle(IDLE_CLOSE_MS, onClose)
   const panel = useRef<HTMLDivElement>(null)
   useNewContentShield(panel, `${title} ${shown}`)
+  const swipe = useSwipe(way => { if (way === 'right') (onBack ?? onClose)() })
   const name = <span style={s.nameText}>{title}</span>
 
   return (
-    <div ref={panel} data-panel style={s.panel}>
+    <div ref={panel} data-panel onPointerDown={swipe} style={s.panel}>
       <div style={s.head}>
         <div style={s.left}>
           {onBack
@@ -84,9 +86,10 @@ export function HeadPlus({ label, onClick }: { label: string; onClick: () => voi
 // The header's marks are 36 high, as the side bar's cog is, and stand flush with the rows below. An
 // icon has space of its own around its shape: these are the sizes, and the shifts, that allow for it.
 const s: Record<string, React.CSSProperties> = {
+  // Down to the bottom of the screen, however little is in it: a swipe can begin anywhere.
   panel: {
-    position: 'absolute', top: 0, left: u(STAGE.gap), right: u(STAGE.edge), maxHeight: '100%',
-    display: 'flex', flexDirection: 'column',
+    position: 'absolute', top: 0, left: u(STAGE.gap), right: u(STAGE.edge), height: '100%',
+    display: 'flex', flexDirection: 'column', touchAction: 'pan-y',
   },
   head: { flexShrink: 0, display: 'flex', height: u(HEAD), marginRight: u(-STAGE.edge), fontSize: u(28) },
   // Takes what the keys leave, so that a long name is cut short and pushes none of them off.

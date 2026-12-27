@@ -30,7 +30,7 @@ export default function Slider({ icon, label, spoken = label, note, value, shown
   const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; axis: SwipeAxis } | null>(null)
 
   function onPointerDown(e: React.PointerEvent) {
-    e.stopPropagation()  // nothing around it may take the drag for its own
+    e.stopPropagation()  // nothing around it may take the drag for its own: not a scroll, nor a swipe back
     if (!e.isPrimary || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)  // the finger may leave the row
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: value, at: value, axis: 'undecided' }

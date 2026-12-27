@@ -1,5 +1,5 @@
-// When the side bar is open: tapped or woken open until left alone, and always while playing or
-// beside a panel.
+// When the side bar is open: tapped, swiped or woken open until left alone, and always while playing
+// or beside a panel.
 
 export type Panel = 'episodes' | 'alarms' | 'house' | 'settings'
 
@@ -9,18 +9,20 @@ export function panelAfter(open: Panel | null, key: Panel): Panel | null {
 }
 
 export interface Bar {
-  opened: boolean   // by a tap, waking, or playing having stopped or a panel closed
+  opened: boolean   // by a tap, a swipe, waking, or playing having stopped or a panel closed
   playing: boolean
   panel: boolean    // one is open beside it
   fingers: number   // on the screen
 }
 
-/** `down` is a first finger, and `join` each one more: a lift that was missed counts no longer. */
-export type BarEvent = 'tap' | 'wake' | 'down' | 'join' | 'up' | 'play' | 'stop' | 'panel' | 'panelGone' | 'idle'
+/** `show` and `hide` are swipes. `down` is a first finger, and `join` each one more: a lift that was missed counts no longer. */
+export type BarEvent = 'tap' | 'show' | 'hide' | 'wake' | 'down' | 'join' | 'up' | 'play' | 'stop' | 'panel' | 'panelGone' | 'idle'
 
 export function barAfter(bar: Bar, event: BarEvent): Bar {
   switch (event) {
-    case 'tap': return bar.playing || bar.panel ? bar : { ...bar, opened: !bar.opened }
+    case 'tap': return barAfter(bar, bar.opened ? 'hide' : 'show')
+    case 'show':
+    case 'hide': return bar.playing || bar.panel ? bar : { ...bar, opened: event === 'show' }
     case 'wake': return { ...bar, opened: true }
     case 'down': return { ...bar, fingers: 1 }
     case 'join': return { ...bar, fingers: bar.fingers + 1 }

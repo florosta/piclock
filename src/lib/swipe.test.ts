@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { snapsOpen, swipeAxis, swipeOffset } from './swipe.ts'
+import { snapsOpen, swipeAxis, swipedWay, swipeOffset } from './swipe.ts'
 
 test('swipeAxis: within the slop it is still a tap', () => {
   assert.equal(swipeAxis(0, 0, 12), 'undecided')
@@ -53,4 +53,16 @@ test('pointer-up: an open row snaps closed once dragged back past half the revea
   assert.equal(releasedOpen(-200, 100, 200), false)
   assert.equal(releasedOpen(-200, 900, 200), false)
   assert.equal(releasedOpen(-200, -50, 200), true) // pushed further left, it stays open
+})
+
+test('swipedWay: the way it went, once it has gone far enough', () => {
+  assert.equal(swipedWay(96, 'horizontal', 96), 'right')
+  assert.equal(swipedWay(-96, 'horizontal', 96), 'left')
+  assert.equal(swipedWay(95, 'horizontal', 96), null)
+  assert.equal(swipedWay(-95, 'horizontal', 96), null)
+})
+
+test('swipedWay: a tap or a scroll is not a swipe, however far it ends', () => {
+  assert.equal(swipedWay(0, 'undecided', 96), null)
+  assert.equal(swipedWay(300, 'vertical', 96), null)
 })
