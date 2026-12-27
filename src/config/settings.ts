@@ -11,6 +11,8 @@ export interface Settings {
   nightFrom: number
   nightTo: number
   speechLevelling: boolean
+  /** The side bar in the minute's colours, not black and white. */
+  sideBarColour: boolean
   /** Backlight levels. */
   dayBrightness: number
   nightBrightness: number
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nightFrom: 21,
   nightTo: 7,
   speechLevelling: true,
+  sideBarColour: false,
   dayBrightness: 15,
   nightBrightness: 1,
 }

@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GLIDE_MS, STAGE, SWAP_MS } from '../config/clock.ts'
+import { BLACK_ROOM, GLIDE_MS, STAGE, SWAP_MS } from '../config/clock.ts'
 import { flatness, leastSize, slabPath, type Box } from './slab.ts'
 import { STACK_COUNT, boxesAt, digitsAt, glideAt, sameBoxes, stackAt, twoByTwo } from './stacks.ts'
 
 const WIDTHS = [STAGE.width, STAGE.width - STAGE.bar]
+// And with the side bar open in black and white, which no stack is chosen for: they must read all the same.
+const DRAWN = [...WIDTHS, STAGE.width - STAGE.bar - BLACK_ROOM]
 const everyMinute = Array.from({ length: 1440 }, (_, n) => n)
 const TWO_COLUMNS = 2  // the plain two by two whose columns break at different heights
 
@@ -22,7 +24,7 @@ test('open, the side bar takes 396 of the width', () => {
 })
 
 test('no line across the screen meets more than two digits', () => {
-  for (const n of everyMinute) for (const w of WIDTHS) {
+  for (const n of everyMinute) for (const w of DRAWN) {
     const boxes = boxesAt(n, w)
     for (let y = STAGE.row / 2; y < STAGE.height; y += STAGE.row)
       assert.ok(boxes.filter(b => b.y < y && b.y + b.h > y).length <= 2, `${n} at ${w}, y ${y}`)
@@ -30,7 +32,7 @@ test('no line across the screen meets more than two digits', () => {
 })
 
 test('boxes are on the rows, on the screen, apart, and big enough to read', () => {
-  for (const n of everyMinute) for (const width of WIDTHS) {
+  for (const n of everyMinute) for (const width of DRAWN) {
     const boxes = boxesAt(n, width)
     const digits = digitsAt(n)
     assert.equal(boxes.length, 4)
@@ -58,7 +60,7 @@ test('every stack but the four high gets its turn', () => {
 })
 
 test('read across in rows, the digits are in order', () => {
-  for (const n of everyMinute) for (const w of WIDTHS) {
+  for (const n of everyMinute) for (const w of DRAWN) {
     const boxes = boxesAt(n, w)
     if (stackAt(n) === TWO_COLUMNS) {
       const [a, b, c, d] = boxes

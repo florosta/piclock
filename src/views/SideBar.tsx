@@ -40,6 +40,8 @@ const LOW_SHAPE = halfRound(LOW, 'bottom')
 
 interface FaceProps {
   open: boolean
+  /** In the --ink and --ground around it, the minute's. If not, those are black and white. */
+  inColour: boolean
   /** The one beside it, whose key is pale. */
   panel: Panel | null
   /** The weather, "Cloudy 8°", or as much of it as is known; the time while a panel hides the numbers. */
@@ -61,27 +63,36 @@ interface FaceProps {
   alarmDay: string | null
 }
 
-/** The side bar as it looks, in the --ink and --ground around it. SideBar takes its touches. */
+/**
+ * The side bar as it looks. In colour it is the --ink and --ground around it. In black and white it
+ * brings its own black, and its blocks are a panel's grey with the open panel's lit. SideBar takes
+ * its touches.
+ */
 export const SideBarFace = memo(function SideBarFace({
-  open, panel, corner, date, show, title, duration, playing, fill, paleTo, place, alarmTime, alarmDay,
+  open, inColour, panel, corner, date, show, title, duration, playing, fill, paleTo, place, alarmTime, alarmDay,
 }: FaceProps) {
   const alarm = middle(ALARM), house = middle(HOUSE), low = middle(LOW)
   const full = WIDE * fill, paleEnd = WIDE * paleTo
-  const block = (key: Panel) => key === panel ? PALE : 1
-  const onBlock = (key: Panel) => key === panel ? 'var(--ink)' : 'var(--ground)'
+  // In colour the open panel's key goes pale; in black and white it is the one that lights.
+  const block = (key: Panel): { opacity?: number; fill?: string } => inColour
+    ? { opacity: key === panel ? PALE : 1 }
+    : { fill: key === panel ? 'var(--ink)' : 'var(--row)' }
+  const onBlock = (key: Panel) => (key === panel) === inColour ? 'var(--ink)' : 'var(--ground)'
   const controls = place === null && <>
     <Mark name="rewind" cx={LEFT + HALF / 2} cy={low.cy} />
     <Mark name={playing ? 'pause' : 'play'} cx={LEFT + WIDE - HALF / 2} cy={low.cy} />
   </>
 
   return (
-    <div className="slides" style={{ ...s.bar, ...slideIn(open), color: onBlock('episodes') }}>
+    <div className="slides" style={{ ...s.bar, ...slideIn(open), ...(open || inColour ? {} : s.blackGone), color: onBlock('episodes') }}>
+      {/* Part of the bar, so that the two slide as one. */}
+      {!inColour && <div style={s.black} />}
       <svg viewBox={`${LEFT} 0 ${STAGE.bar} ${STAGE.height}`} style={s.drawing}>
         <text x={LEFT} y={52} fontSize={28}>{corner}</text>
         <text x={COLUMN} y={52} fontSize={28}>{date}</text>
         <g data-cog><Mark name="settings" cx={1238} cy={42} /></g>
 
-        <path d={NAME_SHAPE} opacity={block('episodes')} />
+        <path d={NAME_SHAPE} {...block('episodes')} />
         {place !== null && (
           <g fill="currentColor">
             <text x={LEFT + INSET} y={168} fontSize={88}>{placeText(place)}</text>
@@ -104,8 +115,8 @@ export const SideBarFace = memo(function SideBarFace({
           <g opacity={show === null ? 0.35 : 1}>{controls}</g>
         </Slice>
 
-        <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} opacity={block('alarms')} />
-        <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} rx={CORNER} opacity={block('house')} />
+        <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} {...block('alarms')} />
+        <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} rx={CORNER} {...block('house')} />
         <g fill={onBlock('alarms')}>
           {alarmDay && <text x={alarm.cx} y={584} fontSize={26} textAnchor="middle">{alarmDay}</text>}
           <text x={alarm.cx} y={636} fontSize={51} textAnchor="middle">{alarmTime}</text>
@@ -231,7 +242,11 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', top: 0, left: u(LEFT), width: u(STAGE.bar), height: '100%',
     fontWeight: 500,
   },
-  drawing: { display: 'block', width: '100%', height: '100%', fill: 'var(--ink)' },
+  // Positioned, to be drawn over the black, which is.
+  drawing: { position: 'relative', display: 'block', width: '100%', height: '100%', fill: 'var(--ink)' },
+  black: { position: 'absolute', inset: `0 0 0 ${u(-EDGE)}`, background: 'var(--ground)' },
+  // The black reaches further left than the bar does, so it has that much further to go to be gone.
+  blackGone: { transform: `translateX(${u(STAGE.bar + EDGE)})` },
   opens: {
     position: 'absolute', left: u(INSET), maxWidth: u(WIDE - 2 * INSET),
     display: 'flex', alignItems: 'baseline',

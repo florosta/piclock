@@ -15,6 +15,7 @@ const CHECKS: Record<keyof Settings, Check> = {
   nightFrom: within(LIMITS.nightFrom),
   nightTo: within(LIMITS.nightTo),
   speechLevelling: onOrOff,
+  sideBarColour: onOrOff,
   dayBrightness: within(LIMITS.dayBrightness),
   nightBrightness: within(LIMITS.nightBrightness),
 }

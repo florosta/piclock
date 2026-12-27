@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GLIDE_MS, SLIDE_MS, STAGE, SWAP_MS } from '../config/clock'
+import { BLACK_ROOM, GLIDE_MS, SLIDE_MS, STAGE, SWAP_MS } from '../config/clock'
 import type { Pair } from '../config/colours'
 import { shortValueFor } from '../config/ha'
 import type { EntityConfig } from '../config/ha'
@@ -42,6 +42,8 @@ interface Props {
   player: PlayerState
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
   nextAlarm: string | null
+  /** The side bar in the minute's colours; black and white if not. */
+  sideBarColour: boolean
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
   clockEntities: ClockEntity[]
   /** Plays, and arms the sleep timer. */
@@ -51,7 +53,7 @@ interface Props {
 }
 
 export default function ClockView({
-  night, still, asleep, panel, player, nextAlarm, clockEntities,
+  night, still, asleep, panel, player, nextAlarm, sideBarColour, clockEntities,
   onPlay, onPanel,
 }: Props) {
   const { currentEpisode, playing, elapsed, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
@@ -91,9 +93,10 @@ export default function ClockView({
           <Touchable style={s.tapArea} onClick={tapNumbers} aria-label="Controls">
             {null}
           </Touchable>
-          <Face now={now} still={still} open={open}>
+          <Face now={now} still={still} open={open} inColour={sideBarColour}>
             <SideBarFace
               open={open}
+              inColour={sideBarColour}
               panel={panel}
               corner={panel ? `${h1}${h2}:${m1}${m2}` : weather}
               date={`${DAYS[now.getDay()]} ${now.getDate()}`}
@@ -124,13 +127,16 @@ export default function ClockView({
 }
 
 /**
- * The time and the side bar over the whole stage, the next minute's colours rising up both. Drawn
- * again on every frame of a glide, so what it is given to draw must be memo'd.
+ * The time over the whole stage, the next minute's colours rising up it, and the side bar: in the
+ * same colours, or over them in black and white. Drawn again on every frame of a glide, so what it
+ * is given to draw must be memo'd.
  */
-function Face({ now, still, open, children }: {
+function Face({ now, still, open, inColour, children }: {
   now: Date
   still: boolean
   open: boolean
+  /** The side bar is, too: drawn in both colour layers. */
+  inColour: boolean
   children: React.ReactNode
 }) {
   const minute = minuteOf(now)
@@ -138,7 +144,7 @@ function Face({ now, still, open, children }: {
   const [last, setLast] = useState({ minute, open, ms: GLIDE_MS })
   if (last.minute !== minute || last.open !== open)
     setLast({ minute, open, ms: last.open !== open ? SLIDE_MS : GLIDE_MS })
-  const width = STAGE.width - (open ? STAGE.bar : 0)
+  const width = STAGE.width - (open ? STAGE.bar + (inColour ? 0 : BLACK_ROOM) : 0)
   const boxes = useGlide(useMemo(() => boxesAt(minute, width), [minute, width]), last.ms)
   const digitsMinute = useLate(minute, SWAP_MS)
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
@@ -149,10 +155,11 @@ function Face({ now, still, open, children }: {
   return (
     <div style={s.face} role="img" aria-label={`${h1}${h2}:${m1}${m2}`}>
       {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
-      <Layer pair={above}>{time}{children}</Layer>
-      {/* With nothing filled it has only the side bar, which has to be there to join in a slide: the
-          numbers are then drawn once, as they glide on the minute. */}
-      <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{rows > 0 && time}{children}</Layer>
+      <Layer pair={above}>{time}{inColour && children}</Layer>
+      {/* With nothing filled it has only a side bar in colour, which has to be there to join in a
+          slide: the numbers are then drawn once, as they glide on the minute. */}
+      <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{rows > 0 && time}{inColour && children}</Layer>
+      {!inColour && children}
     </div>
   )
 }

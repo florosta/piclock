@@ -8,6 +8,10 @@ export const STAGE = {
   bar: 396,  // the side bar's share of the width
 }
 
+// With the side bar in black and white, the numbers give up this much more when it is open, to the
+// black behind it, which starts an edge to the left of its blocks.
+export const BLACK_ROOM = 36
+
 export const GLIDE_MS = 380          // the numbers move to their new places
 export const SWAP_MS = 50            // into a glide, when the digits change: 0.35 of the way there
 export const SLIDE_MS = 300          // the side bar opens and closes
