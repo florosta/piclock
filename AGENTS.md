@@ -13,7 +13,8 @@ src/
     library.ts         — library constants: PLAYED_THRESHOLD (0.975), LIVE_SESSION_MS,
                          HISTORY_LIMIT, RECENT_MS, SWEEP_MS, CONFIRM_TIMEOUT_MS
                          (closes a swiped-open row), TRACKER_TIMEOUT_MS,
-                         SAVE_TIMEOUT_MS, EPISODES_RETRY_MS (asking again when the first
+                         SAVE_TIMEOUT_MS, MOVE_SAVE_DELAY_MS (a place moved while paused
+                         is saved this long after), EPISODES_RETRY_MS (asking again when the first
                          list fails: ABS starts after the page); shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
                          ALARM_RING_MS (when an unanswered one gives up: 5 min),
@@ -36,6 +37,8 @@ src/
     library.ts         — pure decisions: played?, unplayed list, default episode,
                          history from sessions, sweep candidates, the podcast
                          list's rows (buildPodcastRows) (+ library.test.ts)
+    place.ts           — pure: where an episode starts (the clock's own last place or the
+                         list's, whichever is newer), and which place to send (+ test)
     alarms.ts          — pure schedule: next/last occurrence, isDue, the next alarm
                          and its label ("Mon 07:30" past 24 h) (+ test)
     screen.ts          — pure: isNight, screenLevel (+ test)
@@ -54,7 +57,9 @@ src/
   hooks/
     usePlayer.ts       — all audio state: select/play/stop/skip/seek/sleep timer,
                          listening sessions; settle() on every stop finishes the
-                         episode at or past 97.5%, and the 30s PATCH only saves position
+                         episode at or past 97.5%, and the 30s PATCH only saves position.
+                         A place moved while paused is saved too, but never finishes. A stream
+                         that dies stops and saves, and the next play loads it again
                          currentEpisodeRef mirrors state to avoid stale closure in play() — do not remove
     useSpeechChain.ts  — the podcast's Web Audio path, called by usePlayer: built on
                          the first play, the element wrapped only once the context
