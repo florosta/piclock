@@ -24,6 +24,7 @@ const NEW_ALARM: AlarmTimes = { time: '07:30', days: [1, 2, 3, 4, 5] }
 interface Props {
   alarms: Alarm[]
   loading: boolean
+  error: string | null
   // These three answer whether the server saved it, and never reject.
   onAdd: (data: AlarmData) => Promise<boolean>
   onEdit: (id: string, data: AlarmData) => Promise<boolean>
@@ -33,17 +34,29 @@ interface Props {
 }
 
 /** Two levels in one panel, as the episodes are: the alarms, and the one being set. */
-export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle, onDelete, onClose }: Props) {
+export default function AlarmManager({ alarms, loading, error, onAdd, onEdit, onToggle, onDelete, onClose }: Props) {
   const [form, setForm] = useState<'new' | Alarm | null>(null)
   const back = () => setForm(null)
   // Its row stays until the server has answered, but slides shut at once: that is new under a finger too.
   const [deletedId, setDeletedId] = useState<string | null>(null)
-  const remove = (id: string) => { setDeletedId(id); void onDelete(id) }
+  const [deleteFailed, setDeleteFailed] = useState(false)
+  async function remove(id: string) {
+    setDeletedId(id)
+    setDeleteFailed(!await onDelete(id))
+  }
 
   if (form === null) {
     return (
       <Sheet title="Alarms" shown={`${alarms.map(a => a.id)} ${deletedId}`} onClose={onClose}>
-        <AlarmList alarms={alarms} loading={loading} onNew={() => setForm('new')} onOpen={setForm} onToggle={onToggle} onDelete={remove} />
+        <AlarmList
+          alarms={alarms}
+          loading={loading}
+          error={deleteFailed ? 'Not deleted' : error}
+          onNew={() => setForm('new')}
+          onOpen={setForm}
+          onToggle={onToggle}
+          onDelete={remove}
+        />
       </Sheet>
     )
   }
@@ -66,9 +79,10 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
   )
 }
 
-function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
+function AlarmList({ alarms, loading, error, onNew, onOpen, onToggle, onDelete }: {
   alarms: Alarm[]
   loading: boolean
+  error: string | null
   onNew: () => void
   onOpen: (alarm: Alarm) => void
   onToggle: (id: string) => void
@@ -103,14 +117,13 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
         </SwipeRow>
       ))}
 
-      {loading
-        ? <ListStatus loading error={null} empty="" />
-        : (
-          <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
-            <Icon name="plus" size={u(48)} style={s.plus} />
-            New alarm
-          </Touchable>
-        )}
+      {!loading && (
+        <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
+          <Icon name="plus" size={u(48)} style={s.plus} />
+          New alarm
+        </Touchable>
+      )}
+      <ListStatus loading={loading} error={error} empty={loading ? '' : null} />
     </Scroller>
   )
 }
@@ -161,13 +174,12 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
         {WEEK.map(day => (
           <Touchable
             key={day}
-            aria-label={DAY_NAMES[day]}
             aria-pressed={days.includes(day)}
             onClick={() => change({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] })}
             active={days.includes(day)}
             style={s.day}
           >
-            {DAY_NAMES[day].slice(0, 2)}
+            {DAY_NAMES[day]}
           </Touchable>
         ))}
         <Touchable

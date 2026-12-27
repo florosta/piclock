@@ -47,7 +47,7 @@ function least(stack: Stack, digits: number[], across: boolean): number {
 /** The four boxes, in the digits' order: the stack laid out with its room shared one way. */
 function place(minute: number, stack: Stack, width: number, way: number): Box[] {
   const digits = digitsAt(minute)
-  const next = random((minute + 7 + way * 1440) * 2654435761)
+  const next = random((minute + 7 + way * DAY) * 2654435761)
   const boxes: Box[] = []
   const lay = (part: Stack, { x, y, w, h }: Box) => {
     if (typeof part === 'number') { boxes[part] = { x, y, w, h }; return }

@@ -97,6 +97,6 @@ export function useEpisodes(): EpisodesState {
     fetchEpisodes()
   }
 
-  const error = deleteFailed ? 'Delete failed' : failed ? NO_ANSWER : null
+  const error = deleteFailed ? 'Not deleted' : failed ? NO_ANSWER : null
   return { episodes, history, podcasts, loading, error, refresh, remove, hide, unhide, settle }
 }

@@ -143,8 +143,8 @@ const EpisodeList = memo(function EpisodeList({
           <span style={s.goneTitle}>{h.title}</span>
           <span>{formatDate(h.listenedAt)}</span>
           {h.outcome === 'played'
-            ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} style={s.tick} /></span>
-            : <span>{Math.round(h.fraction * 100)}%</span>}
+            ? <span role="img" aria-label="Played" style={s.outcome}><Icon name="check" size={u(30)} style={s.tick} /></span>
+            : <span style={s.outcome}>{Math.round(h.fraction * 100)}%</span>}
         </div>
       ))}
       <ListStatus
@@ -167,6 +167,7 @@ const s: Record<string, React.CSSProperties> = {
     padding: `0 ${u(STAGE.inset)}`,
     fontSize: u(24), color: 'var(--quiet)',
   },
+  outcome: { width: u(50), display: 'flex', justifyContent: 'flex-end' },  // one width, so that the dates line up
   tick: { marginRight: u(-4.5) },  // the space around the icon's shape
   goneTitle: { ...sheet.title, flex: 1, minWidth: 0 },
 }

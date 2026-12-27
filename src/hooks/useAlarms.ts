@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SETTINGS_TIMEOUT_MS } from '../config/settings'
 import { findNextAlarm, nextAlarmTime, snoozedOn } from '../lib/alarms'
-import { accepted, okJson } from '../lib/okJson'
+import { accepted, NO_ANSWER, okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import type { Alarm, Snooze } from '../types'
@@ -14,6 +14,7 @@ const NO_ALARMS: Alarm[] = []
 
 export function useAlarms() {
   const [saved, setSaved] = useState<Alarm[] | null>(null)  // null until the server has answered
+  const [failed, setFailed] = useState(false)
   const [snoozed, setSnoozed] = useState<Snooze | null>(null)
   // The same list until one of them changes: a new one shuts a row that is swiped open.
   const alarms = useMemo(() => snoozedOn(saved ?? NO_ALARMS, snoozed), [saved, snoozed])
@@ -22,7 +23,9 @@ export function useAlarms() {
   const now = useNowEvery(NEXT_ALARM_MS)
 
   function fetchAlarms() {
-    fetch('/api/alarms').then(okJson).then(setSaved).catch(() => {})
+    fetch('/api/alarms').then(okJson)
+      .then(alarms => { setSaved(alarms); setFailed(false) })
+      .catch(() => setFailed(true))
   }
 
   useEffect(() => {
@@ -69,5 +72,8 @@ export function useAlarms() {
   const next = findNextAlarm(alarms, now, snoozed)
   const nextAlarm = saved === null ? undefined : next && nextAlarmTime(next, now)
 
-  return { alarms, loading: saved === null, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, answer }
+  return {
+    alarms, loading: saved === null, error: failed ? NO_ANSWER : null, refresh: fetchAlarms,
+    firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, answer,
+  }
 }

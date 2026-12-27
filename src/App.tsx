@@ -52,6 +52,7 @@ export default function App() {
 
   const panel = usePanel(opened => {
     if (opened === 'episodes') episodes.refresh()
+    if (opened === 'alarms') alarms.refresh()
     if (opened === 'house') house.refresh()
   })
 
@@ -133,6 +134,7 @@ export default function App() {
             <AlarmManager
               alarms={alarms.alarms}
               loading={alarms.loading}
+              error={alarms.error}
               onAdd={alarms.addAlarm}
               onEdit={alarms.editAlarm}
               onToggle={alarms.toggleAlarm}
