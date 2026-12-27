@@ -13,6 +13,7 @@ export const SWAP_MS = 50            // into a glide, when the digits change: 0.
 export const SLIDE_MS = 300          // the side bar opens and closes
 export const BAR_CLOSE_MS = 6000     // untouched, with nothing playing
 
-// The part of the podcast's controls still to fill: the ink's opacity. No more, or the ink
-// on it loses its contrast of 4.5 on some colours.
+// The part of the podcast's controls still to hear: the ink's opacity, fainter past where the sleep
+// timer stops. No more than PALE, or the ink on it loses its contrast of 4.5 on some colours.
 export const PALE = 0.2
+export const FAINT = 0.07
