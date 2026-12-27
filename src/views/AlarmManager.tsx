@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { DAY_NAMES, daysText, minuteStepped, timeText, twoDigits, WEEK } from '../lib/alarms'
+import { notASwipe } from '../lib/press'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
@@ -122,6 +123,11 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   )
 }
 
+/** Fingers rest on the keys, hold them and slide over them: only from around them is it a swipe back. */
+function keysDoNotSwipe(e: React.PointerEvent) {
+  if ((e.target as Element).closest('button')) notASwipe(e.nativeEvent)
+}
+
 interface Fields { hour: number; minute: number; days: number[] }
 
 function AlarmForm({ alarm, onSave, onDelete, onDone }: {
@@ -159,7 +165,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
 
   return (
     // Nothing in it can be pressed until the answer comes, so what is saved is what it shows.
-    <div ref={form} inert={sending} style={sheet.rows}>
+    <div ref={form} inert={sending} onPointerDown={keysDoNotSwipe} style={sheet.rows}>
       <div style={s.columns}>
         <NumberColumn
           label="Hours"

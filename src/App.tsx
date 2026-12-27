@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePlayer } from './hooks/usePlayer'
 import { useEpisodes } from './hooks/useEpisodes'
 import { ON_PANEL, useBacklight } from './hooks/useBacklight'
 import { useAlarms } from './hooks/useAlarms'
 import { useHA } from './hooks/useHA'
 import { useHouse } from './hooks/useHouse'
+import { useNewContentShield } from './hooks/useNewContentShield'
 import { useVolume } from './hooks/useVolume'
 import { useSettings } from './hooks/useSettings'
 import { usePanel } from './hooks/usePanel'
@@ -28,12 +29,17 @@ export default function App() {
   const volume = useVolume(player.speech.setGain)
   const settings = useSettings()
   const { speechLevelling, sleepTimerMinutes, snoozeMinutes, sideBarColour } = settings.values
-  const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
+  const ringing = alarms.firingAlarm !== null
+  const backlight = useBacklight(ringing, settings.values)
   // Asleep at night: the face holds still.
   const still = backlight.night && backlight.asleep
   useEffect(() => {
     player.speech.setLevelling(speechLevelling)
   }, [player.speech, speechLevelling])
+
+  // What was beneath an alarm is new under a finger too, once the alarm has gone.
+  const beneathAlarm = useRef<HTMLDivElement>(null)
+  useNewContentShield(beneathAlarm, String(ringing))
 
   const panel = usePanel(opened => {
     if (opened === 'episodes') episodes.refresh()
@@ -67,86 +73,88 @@ export default function App() {
     <>
       <audio ref={player.audioRef} style={{ display: 'none' }} />
 
-      <ClockView
-        player={player}
-        night={backlight.night}
-        still={still}
-        asleep={backlight.asleep}
-        panel={panel.open}
-        nextAlarm={alarms.nextAlarm}
-        sideBarColour={sideBarColour}
-        clockEntities={CLOCK_ENTITIES.map(config => ({
-          config,
-          state: ha.states.find(s => s.entity_id === config.id) ?? null,
-        }))}
-        onPlay={playToSleep}
-        onPanel={panel.press}
-      />
+      <div ref={beneathAlarm} style={{ display: 'contents' }}>
+        <ClockView
+          player={player}
+          night={backlight.night}
+          still={still}
+          asleep={backlight.asleep}
+          panel={panel.open}
+          nextAlarm={alarms.nextAlarm}
+          sideBarColour={sideBarColour}
+          clockEntities={CLOCK_ENTITIES.map(config => ({
+            config,
+            state: ha.states.find(s => s.entity_id === config.id) ?? null,
+          }))}
+          onPlay={playToSleep}
+          onPanel={panel.press}
+        />
 
-      <PanelField open={panel.open !== null} visit={panel.visit}>
-        {panel.drawn === 'episodes' && (
-          <EpisodePicker
-            episodes={episodes}
-            currentEpisode={player.currentEpisode}
-            elapsed={player.elapsed}
-            onSelect={ep => { player.select(ep); playToSleep(); panel.close() }}
-            onDelete={async ep => {
-              // Hidden before unload clears the player, so a list landing while the
-              // session closes cannot re-select it. remove() releases it if the delete fails.
-              // Every delete then waits for any close and save still in flight (a stop or
-              // switch away from this episode a moment ago), so the delete cannot overtake them.
-              // Caught, so the picker's promise never rejects: it re-enables the row either way.
-              // remove() never rejects, so a throw here means the delete was never sent:
-              // the row comes back rather than staying hidden over a file still there.
-              try {
-                episodes.hide(ep)
-                if (ep.id === player.currentEpisode?.id) await player.unload()
-                await player.settled()
-                await episodes.remove(ep)
-              } catch (e) {
-                console.error('Delete failed', e)
-                // pending is a set, so this can also release an id the player's own
-                // finish hid. Reachable only if unload() or settled() rejects.
-                episodes.unhide(ep)
-              }
-            }}
-            onClose={panel.close}
-          />
-        )}
+        <PanelField open={panel.open !== null} visit={panel.visit}>
+          {panel.drawn === 'episodes' && (
+            <EpisodePicker
+              episodes={episodes}
+              currentEpisode={player.currentEpisode}
+              elapsed={player.elapsed}
+              onSelect={ep => { player.select(ep); playToSleep(); panel.close() }}
+              onDelete={async ep => {
+                // Hidden before unload clears the player, so a list landing while the
+                // session closes cannot re-select it. remove() releases it if the delete fails.
+                // Every delete then waits for any close and save still in flight (a stop or
+                // switch away from this episode a moment ago), so the delete cannot overtake them.
+                // Caught, so the picker's promise never rejects: it re-enables the row either way.
+                // remove() never rejects, so a throw here means the delete was never sent:
+                // the row comes back rather than staying hidden over a file still there.
+                try {
+                  episodes.hide(ep)
+                  if (ep.id === player.currentEpisode?.id) await player.unload()
+                  await player.settled()
+                  await episodes.remove(ep)
+                } catch (e) {
+                  console.error('Delete failed', e)
+                  // pending is a set, so this can also release an id the player's own
+                  // finish hid. Reachable only if unload() or settled() rejects.
+                  episodes.unhide(ep)
+                }
+              }}
+              onClose={panel.close}
+            />
+          )}
 
-        {panel.drawn === 'alarms' && (
-          <AlarmManager
-            alarms={alarms.alarms}
-            loading={alarms.loading}
-            onAdd={alarms.addAlarm}
-            onEdit={alarms.editAlarm}
-            onToggle={alarms.toggleAlarm}
-            onDelete={alarms.deleteAlarm}
-            onClose={panel.close}
-          />
-        )}
+          {panel.drawn === 'alarms' && (
+            <AlarmManager
+              alarms={alarms.alarms}
+              loading={alarms.loading}
+              onAdd={alarms.addAlarm}
+              onEdit={alarms.editAlarm}
+              onToggle={alarms.toggleAlarm}
+              onDelete={alarms.deleteAlarm}
+              onClose={panel.close}
+            />
+          )}
 
-        {panel.drawn === 'house' && (
-          <HADashboard
-            house={house}
-            onClose={panel.close}
-          />
-        )}
+          {panel.drawn === 'house' && (
+            <HADashboard
+              house={house}
+              onClose={panel.close}
+            />
+          )}
 
-        {panel.drawn === 'settings' && (
-          <SettingsSheet
-            settings={settings}
-            night={backlight.night}
-            volume={volume}
-            onOpenDesktop={ON_PANEL ? openDesktop : undefined}
-            onClose={panel.close}
-          />
-        )}
-      </PanelField>
+          {panel.drawn === 'settings' && (
+            <SettingsSheet
+              settings={settings}
+              night={backlight.night}
+              volume={volume}
+              onOpenDesktop={ON_PANEL ? openDesktop : undefined}
+              onClose={panel.close}
+            />
+          )}
+        </PanelField>
+      </div>
 
       {backlight.shielded && <NightFace dark={still} />}
 
-      {alarms.firingAlarm && (
+      {ringing && (
         <AlarmFiring
           snoozeMinutes={snoozeMinutes}
           onDismiss={alarms.dismiss}

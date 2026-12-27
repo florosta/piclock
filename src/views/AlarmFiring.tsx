@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { STAGE } from '../config/clock'
 import { KEY_STEP } from '../config/colours'
+import { useNewContentShield } from '../hooks/useNewContentShield'
 import { useNow } from '../hooks/useNow'
 import { timeText } from '../lib/alarms'
 import { darkBehind, pairAt } from '../lib/colours'
@@ -35,8 +37,12 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
   const { ground, ink } = darkBehind(pairAt(minute + 1))
   const colours = { '--ink': ink, '--ground': ground } as React.CSSProperties
 
+  // App does the same for what is beneath, as this goes.
+  const screen = useRef<HTMLDivElement>(null)
+  useNewContentShield(screen)
+
   return (
-    <div style={{ ...s.root, ...colours }}>
+    <div ref={screen} style={{ ...s.root, ...colours }}>
       <div style={s.stage}>
         <div role="img" aria-label={timeText(Math.floor(minute / 60), minute % 60)} style={s.time}>
           <SlabTime digits={digits} boxes={BOXES} />

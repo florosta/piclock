@@ -32,7 +32,11 @@ export default function HADashboard({ house, onClose }: Props) {
   }).filter(({ things }) => things.length > 0)
 
   return (
-    <Sheet title="House" onClose={onClose}>
+    <Sheet
+      title="House"
+      shown={String([...scenes, ...rooms.flatMap(({ things }) => things.map(({ entity }) => entity))].map(e => e.entity_id))}
+      onClose={onClose}
+    >
       <Scroller style={sheet.list}>
         <div style={sheet.rows}>
           <ListStatus
