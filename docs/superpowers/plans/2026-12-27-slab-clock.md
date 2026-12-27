@@ -179,6 +179,8 @@ export default function SlabTime(props: { digits: number[]; boxes: Box[] })  // 
 
 ### Task 5: The side bar
 
+> Split on 27 December: steps 1 to 3 (when it opens and closes) are built first, on Task 3's strip. The drawing, steps 4 to 8, waits for the side bar Flo is settling in the mockup, which may replace the layout below.
+
 **Files:** Create `src/lib/sideBar.ts`, `src/lib/sideBar.test.ts`, `src/hooks/useSideBar.ts`, `src/views/SideBar.tsx`. Modify `src/views/ClockView.tsx`, `src/App.tsx`, `src/ui/Touchable.tsx`, `src/index.css`
 
 **Produces:**
