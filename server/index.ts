@@ -7,11 +7,11 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
-import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
+import { ALARM_TICK_MS } from '../src/config/alarms.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
 import { parseSettings } from '../src/lib/settings.ts'
 import { readDay } from './alarm/day.ts'
-import { createAlarmSound, parseVolume, stopStrayPlayers } from './alarm/sound.ts'
+import { createAlarmSound, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { createSay } from './voice/say.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
@@ -125,10 +125,11 @@ const alarmSound = createAlarmSound({
   cache: alarmCache,
   sounds: path.join(__dirname, '../sounds'),
   override: process.env.ALARM_SOUND,
-  volume: parseVolume(process.env.ALARM_VOLUME),
+  volume: () => settings.get().alarmVolume,
   setVolume: setAlarmVolume,
   readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
   say: createSay(alarmCache, { url: HA_URL, token: HA_TOKEN }),
+  voice: () => settings.get().alarmVoice,
 })
 if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
 
@@ -366,7 +367,7 @@ app.post('/api/alarm/dismiss', (_req, res) => {
 
 app.post('/api/alarm/snooze', (req, res) => {
   const asked = req.body?.minutes
-  const minutes = Number.isFinite(asked) && asked > 0 ? asked : SNOOZE_MINUTES
+  const minutes = Number.isFinite(asked) && asked > 0 ? asked : settings.get().snoozeMinutes
   alarmClock.snooze(minutes)
   res.json({ ok: true, snoozeMinutes: minutes })
 })

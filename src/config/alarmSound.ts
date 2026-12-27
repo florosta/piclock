@@ -6,12 +6,6 @@ export const RISE_DARK_S = 18
 /** How far below full the rise begins. */
 export const RISE_FROM_DB = -18
 
-/**
- * Slider percent the alarm plays at. 100 is where the Pi's output saturates, so
- * the music stays under it. ALARM_VOLUME in .env overrides it.
- */
-export const ALARM_VOLUME = 85
-
 /** The day's piece is composed once an alarm is this close. */
 export const COMPOSE_LEAD_MS = 10 * 60_000
 /** A render slower than this is abandoned, and the bundled piece plays instead. */

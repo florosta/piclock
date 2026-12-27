@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import path from 'path'
 import { fileURLToPath } from 'url'
 import {
-  ALARM_VOLUME, COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS, RISE_DARK_S, RISE_S,
+  COMPOSE_ATTEMPTS, COMPOSE_LEAD_MS, COMPOSE_TIMEOUT_MS, RISE_DARK_S, RISE_S,
 } from '../../src/config/alarmSound.ts'
 import { VOICE_ATTEMPTS, VOICE_FRESH_MS } from '../../src/config/voice.ts'
 import { mixOpening, readWav } from '../voice/opening.ts'
@@ -33,20 +33,17 @@ export interface AlarmSoundDeps {
   sounds: string
   /** ALARM_SOUND: a file to play instead of composing. */
   override?: string
-  volume?: number
+  /** The volume to ring at, as a percent. Asked once per ring, so it must not wait on anything. */
+  volume: () => number
   setVolume: (percent: number) => void
   readDay: (at: Date) => Promise<Day>
   compose?: (folder: string, day: Day) => Promise<void>
   /** Makes the clip of the voice. Without it the alarm is music alone. */
   say?: Say
+  /** Whether the voice is wanted. Missing, it is. */
+  voice?: () => boolean
   play?: (args: string[]) => ChildProcess
   now?: () => Date
-}
-
-/** ALARM_VOLUME as a percent; the default if it is missing or makes no sense. */
-export function parseVolume(text: string | undefined): number {
-  const n = Number(text)
-  return text?.trim() && n > 0 && n <= 100 ? n : ALARM_VOLUME
 }
 
 /** In its own low-priority process: the maths takes a while and must not hold up the server. */
@@ -67,8 +64,7 @@ export function stopStrayPlayers() {
 }
 
 export function createAlarmSound(deps: AlarmSoundDeps) {
-  const { compose = composeApart, play = playWithMpv, now = () => new Date() } = deps
-  const volume = deps.volume ?? ALARM_VOLUME
+  const { compose = composeApart, play = playWithMpv, voice = () => true, now = () => new Date() } = deps
   const pair = (folder: string, name: string, ext: string): Sound => ({
     start: path.join(folder, `${name}-start.${ext}`), loop: path.join(folder, `${name}-loop.${ext}`),
   })
@@ -93,7 +89,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
   }
 
   /** Plays the first sound; if its player stops by itself, moves on to the next. The last repeats. */
-  function playFrom(queue: Sound[]) {
+  function playFrom(queue: Sound[], volume: number) {
     silence()
     const [sound, ...rest] = queue
     deps.setVolume(volume)
@@ -104,7 +100,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
     const next = () => {
       if (over || player !== proc) return
       over = true
-      retry = setTimeout(playFrom, RETRY_MS, rest.length ? rest : queue)
+      retry = setTimeout(playFrom, RETRY_MS, rest.length ? rest : queue, volume)
     }
     for (const out of [proc.stdout, proc.stderr]) out?.on('data', (d: Buffer) => console.error('mpv:', d.toString().trim()))
     proc.on('error', e => { console.error('mpv failed to start:', e.message); next() })
@@ -131,7 +127,7 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
 
   async function prepareVoice(next: Date, snoozed: boolean) {
     const at = next.getTime(), date = localDate(next)
-    if (!deps.say || voicedFor === at || !present(pair(deps.cache, date, 'wav'))) return
+    if (!deps.say || !voice() || voicedFor === at || !present(pair(deps.cache, date, 'wav'))) return
     if (voiceTries.at !== at) voiceTries = { at, count: 0 }
     if (voiceTries.count >= VOICE_ATTEMPTS) return
     voiceTries.count++
@@ -161,11 +157,11 @@ export function createAlarmSound(deps: AlarmSoundDeps) {
         if (present(today)) {
           const late = voicedFor === null ? Infinity : now().getTime() - voicedFor
           const voiced = voicedStart(localDate(now()))
-          if (late >= 0 && late <= VOICE_FRESH_MS && existsSync(voiced)) queue.push({ start: voiced, loop: today.loop })
+          if (voice() && late >= 0 && late <= VOICE_FRESH_MS && existsSync(voiced)) queue.push({ start: voiced, loop: today.loop })
           queue.push(today)
         }
       }
-      playFrom([...queue, bundled])
+      playFrom([...queue, bundled], deps.volume())
     },
 
     stop: silence,
