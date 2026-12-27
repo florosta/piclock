@@ -189,6 +189,10 @@ export function createAlarmClock(deps: AlarmDeps) {
     // alarm off or deleting it ends its snooze, once that is saved. Editing it does not: better one
     // ring too many than none.
     add(input: AlarmInput): StoredAlarm {
+      // Sent again because the first answer was lost: a second one would ring on after the first is off.
+      const twin = load().find(a =>
+        a.enabled === input.enabled && a.time === input.time && String(a.days) === String(input.days))
+      if (twin) return twin
       const alarm = { ...input, id: randomUUID(), armedAt: now().getTime() }
       save([...load(), alarm])
       return alarm

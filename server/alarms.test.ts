@@ -141,7 +141,7 @@ test('a disk that refuses writes: still rings, once, and a new alarm reports fai
   mkdirSync(path.join(dir, 'alarms.json.tmp')); mkdirSync(path.join(dir, 'alarm-state.json.tmp'))
   clock.tickAt(at(7, 30)); clock.dismiss(); clock.tickAt(at(7, 31))
   assert.deepEqual(log, ['ring null', 'quiet 40%'])
-  assert.throws(() => clock.add(weekday))
+  assert.throws(() => clock.add({ ...weekday, time: '06:00' }))
 })
 
 test('a snoozed alarm turned off or deleted stays silent, and the page is told', t => {
@@ -202,6 +202,18 @@ test('the page is told of a snooze only as it changes, and hears it is over once
   snoozes.push = () => { log.push('told'); return 0 }
   clock.tickAt(at(7, 39, 0, 4))
   assert.deepEqual(log.slice(-2), ['ring null', 'told'])
+})
+
+test('the same alarm saved twice, as after an answer that was lost, is one alarm', t => {
+  const { boot } = setup(t)
+  const clock = boot(at(0, 0))
+  const { id } = clock.add(weekday)
+  assert.equal(clock.add({ ...weekday }).id, id)
+  assert.equal(clock.list().length, 1)
+  clock.add({ ...weekday, days: [6] }); clock.add({ ...weekday, time: '07:31' })
+  assert.equal(clock.list().length, 3)
+  clock.update(id, { enabled: false })
+  assert.notEqual(clock.add(weekday).id, id)  // one that is off is no reason not to ring
 })
 
 test('parseAlarmInput: keeps only checked fields', () => {
