@@ -75,6 +75,7 @@
   --o-primary: 0.8;
   --o-secondary: 0.65;
   --o-disabled: 0.18;
+  --o-colon: 0.4;        /* the time's colon at rest: the digits read without it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
   /* Type scale — every font-size in the app comes from here */
@@ -151,6 +152,12 @@ button { -webkit-user-select: none; user-select: none; }
   scrollbar-width: none;
 }
 .scroll::-webkit-scrollbar { display: none; }
+
+/* The time's colon (ui/ClockTime). Only its opacity changes, so the digits never move.
+   No glow of its own: it would be drawn over the digits either side, and pulse on them. */
+.colon { opacity: var(--o-colon); text-shadow: none; }
+.colon-pulse { animation: colon-pulse 2s ease-in-out infinite; }
+@keyframes colon-pulse { 50% { opacity: var(--o-secondary); } }
 
 /* Never let a stray drag start a native text selection or image drag */
 img { -webkit-user-drag: none; user-drag: none; }
