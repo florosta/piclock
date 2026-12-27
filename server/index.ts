@@ -6,7 +6,7 @@ import { pipeline } from 'stream/promises'
 import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { spawn, execSync } from 'child_process'
+import { execFile, spawn, execSync } from 'child_process'
 import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
 import { readDay } from './alarm/day.ts'
@@ -62,7 +62,12 @@ const alarmClock = createAlarmClock({
   dir: path.join(__dirname, '..'),
   startSound: startAlarmAudio,
   stopSound: stopAlarmAudio,
-  onRing: alarm => { broadcast('alarm', { alarm }); activateScene() },
+  onRing: alarm => {
+    broadcast('alarm', { alarm })
+    activateScene()
+    // Dismiss and Snooze are on the clock, which may have been left for the desktop.
+    void startUnit('piclock-kiosk')
+  },
   onQuiet: () => broadcast('alarm-dismissed', {}),
 })
 
@@ -305,6 +310,27 @@ app.post('/api/system/shutdown', (_req, res) => {
   }, 500)
 })
 
+/** Starts one of the user services in systemd/. True once it is up; never rejects. */
+function startUnit(name: string): Promise<boolean> {
+  return new Promise(resolve => {
+    // Longer than the kiosk's TimeoutStopSec: opening the desktop waits for it to stop.
+    execFile('systemctl', ['--user', 'start', name], { timeout: 15_000 }, err => {
+      if (err) console.error(`${name} did not start:`, err.message)
+      resolve(!err)
+    })
+  })
+}
+
+// Leaves the clock for the Pi's desktop. systemd/piclock-desktop.service brings it back.
+app.post('/api/system/desktop', async (req, res) => {
+  if (alarmClock.ringing()) return res.status(409).json({ error: 'an alarm is ringing' })
+  if (!await startUnit('piclock-desktop')) return res.status(500).json({ error: 'the desktop did not open' })
+  // Only now: the clock's page has closed, so it cannot dim the screen again.
+  const { brightness } = req.body as { brightness: number }
+  if (Number.isFinite(brightness)) setBacklight(brightness)
+  res.json({ ok: true })
+})
+
 app.post('/api/alarm/dismiss', (_req, res) => {
   alarmClock.dismiss()
   res.json({ ok: true })
@@ -464,6 +490,10 @@ app.post('/api/volume', (req, res) => {
 const BACKLIGHT = '/sys/class/backlight/panel_backlight@1/brightness'
 const hasBacklight = existsSync(BACKLIGHT)
 
+function setBacklight(value: number) {
+  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(31, value)))))
+}
+
 app.get('/api/brightness', (_req, res) => {
   const value = hasBacklight ? parseInt(readFileSync(BACKLIGHT, 'utf8').trim()) : 15
   res.json({ value, max: 31, supported: hasBacklight })
@@ -471,7 +501,7 @@ app.get('/api/brightness', (_req, res) => {
 
 app.post('/api/brightness', (req, res) => {
   const { value } = req.body as { value: number }
-  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(31, value)))))
+  setBacklight(value)
   res.json({ ok: true })
 })
 
