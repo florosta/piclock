@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SETTINGS_TIMEOUT_MS } from '../config/settings'
 import { findNextAlarm, nextAlarmLabel, snoozedOn } from '../lib/alarms'
+import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import type { Alarm, Snooze } from '../types'
@@ -11,7 +12,7 @@ const NEXT_ALARM_MS = 30_000
 
 const NO_ALARMS: Alarm[] = []
 
-const fetchList = () => fetch('/api/alarms').then(r => r.json() as Promise<Alarm[]>)
+const fetchList = () => fetch('/api/alarms').then(okJson) as Promise<Alarm[]>
 
 export function useAlarms() {
   const [saved, setSaved] = useState<Alarm[] | null>(null)  // null until the server has answered

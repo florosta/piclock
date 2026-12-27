@@ -15,7 +15,8 @@ export interface PlayerState {
   sleepTimer: number | null  // seconds remaining, null = off
   select: (episode: Episode) => void   // load without playing; the one already playing plays on
   play: () => void                     // play current episode
-  stop: () => void                     // pause
+  stop: (mayFinish?: boolean) => void  // pause; past the played threshold that finishes the
+                                       // episode, unless told it may not
   unload: () => Promise<void>          // stop without finishing, then select nothing;
                                        // resolves once the session close and save were tried,
                                        // including an earlier stop's still in flight
@@ -297,10 +298,10 @@ export function usePlayer(
     el.play().then(() => setPlaying(true)).catch(console.error)
   }, [tracker, speech, saveMoved])
 
-  const stop = useCallback(() => {
+  const stop = useCallback((mayFinish = true) => {
     audioRef.current?.pause()
     setPlaying(false)
-    settleCurrent()
+    settleCurrent(mayFinish)
   }, [settleCurrent])
 
   // Stop and select nothing, saving the position but never finishing the episode

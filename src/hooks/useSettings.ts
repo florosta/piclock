@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
 import type { SavedSettings, Settings } from '../config/settings'
+import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import { readSaved } from '../lib/settings'
@@ -26,8 +27,7 @@ async function send(change: Partial<Settings>): Promise<SavedSettings> {
     keepalive: true,  // may still arrive if the page closes meanwhile
     signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(String(res.status))
-  return res.json()
+  return okJson(res)
 }
 
 export interface SettingsState {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sceneCall } from '../config/ha'
 import type { DiscoveredEntity } from '../config/ha'
+import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 
 /**
@@ -21,6 +22,8 @@ export interface HouseState {
   areas: HouseArea[]
   loading: boolean
   configured: boolean
+  /** The last try to fetch it failed: the tiles are from before, if there are any. */
+  failed: boolean
   refresh: () => void
   toggle: (entity: DiscoveredEntity) => void
   /** Run a script or scene. Only ever on a tap: nothing here runs one by itself.
@@ -66,17 +69,19 @@ export function useHouse(): HouseState {
   const [areas, setAreas] = useState<HouseArea[]>([])
   const [loading, setLoading] = useState(true)
   const [configured, setConfigured] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   // No loading flag on refresh: blanking a panel you are looking at to say
   // "Loading…" is worse than letting the tiles update under you.
   const refresh = useCallback(() => {
     fetch('/api/ha/house')
-      .then(r => r.json())
+      .then(okJson)
       .then((data: { areas?: HouseArea[]; configured?: boolean }) => {
         setAreas(data.areas ?? [])
         setConfigured(data.configured !== false)
+        setFailed(false)
       })
-      .catch(() => setAreas([]))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false))
   }, [])
 
@@ -85,13 +90,20 @@ export function useHouse(): HouseState {
   const toggle = useCallback((entity: DiscoveredEntity) => {
     const call = serviceFor(entity.domain, entity.state)
     if (!call) return
-    const next = optimisticState(entity.domain, entity.state)
-    setAreas(prev => prev.map(a => ({
+    const show = (state: string) => setAreas(prev => prev.map(a => ({
       ...a,
-      entities: a.entities.map(e => e.entity_id === entity.entity_id ? { ...e, state: next } : e),
+      entities: a.entities.map(e => e.entity_id === entity.entity_id ? { ...e, state } : e),
     })))
-    sendJson('POST', '/api/ha/service', { ...call, entity_id: entity.entity_id }).catch(() => {})
-  }, [])
+    show(optimisticState(entity.domain, entity.state))
+    sendJson('POST', '/api/ha/service', { ...call, entity_id: entity.entity_id })
+      .then(r => r.ok, () => false)
+      .then(ok => {
+        if (ok) return
+        // Back to what it was, then to what it is, if that can be had.
+        show(entity.state)
+        refresh()
+      })
+  }, [refresh])
 
   const [activated, setActivated] = useState<string | null>(null)
   // The scene in flight or lit: a ref, so a second tap in the same frame sees it.
@@ -126,5 +138,5 @@ export function useHouse(): HouseState {
       })
   }, [refresh, after])
 
-  return { areas, loading, configured, refresh, toggle, activate, activated }
+  return { areas, loading, configured, failed, refresh, toggle, activate, activated }
 }

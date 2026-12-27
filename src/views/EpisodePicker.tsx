@@ -124,12 +124,6 @@ const EpisodeList = memo(function EpisodeList({
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
-        <ListStatus
-          loading={loading}
-          error={error}
-          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
-        />
-
         {list.map((ep: Episode) => {
           const current = currentId === ep.id
           const inFlight = deleting.has(ep.id)
@@ -169,6 +163,11 @@ const EpisodeList = memo(function EpisodeList({
               : <span>{Math.round(h.fraction * 100)}%</span>}
           </div>
         ))}
+        <ListStatus
+          loading={loading}
+          error={error}
+          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
+        />
       </div>
     </Scroller>
   )

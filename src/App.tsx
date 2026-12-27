@@ -37,6 +37,15 @@ export default function App() {
     player.speech.setLevelling(speechLevelling)
   }, [player.speech, speechLevelling])
 
+  // An alarm is heard alone. Whether or not anything is playing, as a slow stream may be about to.
+  // Nobody chose this stop, so it never finishes the episode, and nothing starts it again.
+  const { stop, cancelSleepTimer } = player
+  useEffect(() => {
+    if (!ringing) return
+    stop(false)
+    cancelSleepTimer()
+  }, [ringing, stop, cancelSleepTimer])
+
   // What was beneath an alarm is new under a finger too, once the alarm has gone.
   const beneathAlarm = useRef<HTMLDivElement>(null)
   useNewContentShield(beneathAlarm, String(ringing))

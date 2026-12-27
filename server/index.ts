@@ -263,8 +263,8 @@ app.get('/api/ha/house', async (_req, res) => {
 
   const [states, areaText] = await Promise.all([
     fetch(`${HA_URL}/api/states`, { headers: haHeaders() })
-      .then(r => r.json() as Promise<HAState[]>)
-      .catch(() => [] as HAState[]),
+      .then(r => (r.ok ? r.json() as Promise<HAState[]> : null))
+      .catch(() => null),
     fetch(`${HA_URL}/api/template`, {
       method: 'POST',
       headers: haHeaders(),
@@ -273,6 +273,9 @@ app.get('/api/ha/house', async (_req, res) => {
       .then(r => (r.ok ? r.text() : ''))
       .catch(() => ''),
   ])
+
+  // Down, or refusing: not a house with nothing in it.
+  if (!states) return res.status(502).json({ ok: false })
 
   // entity_id -> { area, name }. Absent if the template call failed, in which
   // case everything lands in one group rather than the endpoint failing.
@@ -324,8 +327,8 @@ app.post('/api/ha/service', async (req, res) => {
     method: 'POST',
     headers: haHeaders(),
     body: JSON.stringify({ entity_id, ...data }),
-  })
-  res.status(r.ok ? 200 : r.status).json({ ok: r.ok })
+  }).catch(() => null)
+  res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
 
 // Requires passwordless sudo for shutdown:

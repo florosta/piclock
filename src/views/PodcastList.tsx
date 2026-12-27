@@ -24,8 +24,6 @@ export default memo(function PodcastList({ rows, loading, error, onOpen }: Props
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
-        <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts' : null} />
-
         {rows.map(({ itemId, title, coverUrl, unplayed, hasSelected }) => (
           <Touchable
             key={itemId}
@@ -41,6 +39,7 @@ export default memo(function PodcastList({ rows, loading, error, onOpen }: Props
             {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
           </Touchable>
         ))}
+        <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts' : null} />
       </div>
     </Scroller>
   )
