@@ -3,17 +3,19 @@
 export interface Bar {
   opened: boolean   // by a tap, waking, or playing having stopped
   playing: boolean
-  held: boolean     // a finger is on the screen
+  fingers: number   // on the screen
 }
 
-export type BarEvent = 'tap' | 'wake' | 'down' | 'up' | 'play' | 'stop' | 'idle'
+/** `down` is a first finger, and `join` each one more: a lift that was missed counts no longer. */
+export type BarEvent = 'tap' | 'wake' | 'down' | 'join' | 'up' | 'play' | 'stop' | 'idle'
 
 export function barAfter(bar: Bar, event: BarEvent): Bar {
   switch (event) {
     case 'tap': return bar.playing ? bar : { ...bar, opened: !bar.opened }
     case 'wake': return { ...bar, opened: true }
-    case 'down': return { ...bar, held: true }
-    case 'up': return { ...bar, held: false }
+    case 'down': return { ...bar, fingers: 1 }
+    case 'join': return { ...bar, fingers: bar.fingers + 1 }
+    case 'up': return { ...bar, fingers: Math.max(0, bar.fingers - 1) }
     case 'play': return { ...bar, playing: true }
     case 'stop': return { ...bar, playing: false, opened: bar.opened || bar.playing }
     case 'idle': return barCloses(bar) ? { ...bar, opened: false } : bar
@@ -27,7 +29,7 @@ export function barOpen(bar: Bar, still: boolean): boolean {
 
 /** Whether the time to close should be running. */
 export function barCloses(bar: Bar): boolean {
-  return bar.opened && !bar.playing && !bar.held
+  return bar.opened && !bar.playing && bar.fingers === 0
 }
 
 /** How full the podcast's controls are, 0 to 1. Playing stops when they are full; paused, they are. */

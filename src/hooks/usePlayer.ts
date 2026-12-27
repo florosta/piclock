@@ -283,22 +283,21 @@ export function usePlayer(
     reloadUnprocessedRef.current = () => { unload().finally(() => location.reload()) }
   }, [unload])
 
-  const skip = useCallback((seconds: number) => {
-    const el = audioRef.current
-    if (el) el.currentTime = Math.max(0, el.currentTime + seconds)
-  }, [])
-
-  const seekTo = useCallback((ratio: number) => {
+  // Move to a place worked out from the one it is at and the length, all in seconds.
+  const move = useCallback((placeFrom: (at: number, length: number) => number) => {
     const el = audioRef.current
     const ep = currentEpisodeRef.current
-    if (el && el.duration) el.currentTime = ratio * el.duration
+    if (el && el.duration) el.currentTime = placeFrom(el.currentTime, el.duration)
     else if (ep) {
       // Nothing loaded yet, as before the first play: start from there once it is.
-      startTimeRef.current = ratio * ep.duration
-      setProgress(ratio)
+      startTimeRef.current = placeFrom(startTimeRef.current, ep.duration)
+      setProgress(ep.duration > 0 ? startTimeRef.current / ep.duration : 0)
       setElapsed(startTimeRef.current)
     }
   }, [])
+
+  const skip = useCallback((seconds: number) => move(at => Math.max(0, at + seconds)), [move])
+  const seekTo = useCallback((ratio: number) => move((_, length) => ratio * length), [move])
 
   const setSleepTimer = useCallback((minutes: number) => {
     setSleepTimerEnds(Date.now() + minutes * 60 * 1000)

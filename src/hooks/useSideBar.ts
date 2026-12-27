@@ -2,7 +2,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { BAR_CLOSE_MS } from '../config/clock'
 import { barAfter, barCloses, barOpen } from '../lib/sideBar'
 
-const SHUT = { opened: false, playing: false, held: false }
+const SHUT = { opened: false, playing: false, fingers: 0 }
 
 export function useSideBar({ playing, still, asleep }: { playing: boolean; still: boolean; asleep: boolean }) {
   const [bar, send] = useReducer(barAfter, SHUT)
@@ -17,7 +17,7 @@ export function useSideBar({ playing, still, asleep }: { playing: boolean; still
 
   // On the way down to the target: a sheet stops its touches going any further up.
   useEffect(() => {
-    const down = () => send('down')
+    const down = (e: PointerEvent) => send(e.isPrimary ? 'down' : 'join')
     const up = () => send('up')
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointerup', up, true)

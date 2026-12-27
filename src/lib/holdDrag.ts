@@ -8,6 +8,7 @@ export interface Hold {
   y: number
   at: number      // where it is now, sideways
   from: number | null  // the place in the episode when the hold began, in seconds; null until then
+  moved: boolean  // sideways, since the hold began
 }
 
 export type HoldEvent =
@@ -16,11 +17,12 @@ export type HoldEvent =
 
 /** Null once there is nothing to follow: a press that travels past the slop is not a hold. */
 export function holdAfter(hold: Hold | null, event: HoldEvent, slop: number): Hold | null {
-  if (event.type === 'down') return { x: event.x, y: event.y, at: event.x, from: null }
+  if (event.type === 'down') return { x: event.x, y: event.y, at: event.x, from: null, moved: false }
   if (!hold) return null
   if (event.type === 'long') return { ...hold, x: hold.at, from: event.from }
   const strayed = hold.from === null && Math.hypot(event.x - hold.x, event.y - hold.y) > slop
-  return strayed ? null : { ...hold, at: event.x }
+  const moved = hold.moved || (hold.from !== null && event.x !== hold.at)
+  return strayed ? null : { ...hold, at: event.x, moved }
 }
 
 /** The place a drag has reached, in seconds: `width` px is the whole episode. */
@@ -35,4 +37,9 @@ export function placeOf(hold: Hold | null, width: number, duration: number): num
   return hold === null || hold.from === null
     ? null
     : dragTo({ from: hold.from, dx: hold.at - hold.x, width, duration })
+}
+
+/** Where to seek when it is let go: nowhere if it never moved, as a hold to read the time must not rewind. */
+export function dropOf(hold: Hold | null, width: number, duration: number): number | null {
+  return hold?.moved ? placeOf(hold, width, duration) : null
 }

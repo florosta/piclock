@@ -139,15 +139,16 @@ function Face({ now, still, open, children }: {
   const digitsMinute = useLate(minute, SWAP_MS)
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
   const { above, below, rows } = fillAt(now, still)
-  const drawing = <><SlabTime digits={digits} boxes={boxes} />{children}</>
+  const time = <SlabTime digits={digits} boxes={boxes} />
   const [h1, h2, m1, m2] = digitsAt(minute)
 
   return (
     <div style={s.face} role="img" aria-label={`${h1}${h2}:${m1}${m2}`}>
       {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
-      <Layer pair={above}>{drawing}</Layer>
-      {/* There even with nothing filled: one that came part way through a slide would not join in. */}
-      <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{drawing}</Layer>
+      <Layer pair={above}>{time}{children}</Layer>
+      {/* With nothing filled it has only the side bar, which has to be there to join in a slide: the
+          numbers are then drawn once, as they glide on the minute. */}
+      <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{rows > 0 && time}{children}</Layer>
     </div>
   )
 }

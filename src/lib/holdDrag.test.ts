@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dragTo, HOLD_MS, holdAfter, placeOf, type Hold, type HoldEvent } from './holdDrag.ts'
+import { dragTo, dropOf, HOLD_MS, holdAfter, placeOf, type Hold, type HoldEvent } from './holdDrag.ts'
 
 const SLOP = 12
 const after = (...events: HoldEvent[]) =>
@@ -43,4 +43,14 @@ test('held, it is counted from where the finger was then, however far it goes', 
   assert.equal(place(after(down, move(110), long, move(120))), 700)
   assert.equal(place(after(down, long, move(100, 500), move(-900, 700))), 0)
   assert.equal(place(after(down, long, move(-900), move(110))), 700)
+})
+
+test('let go, it seeks to its place once the finger has moved, even back to where it began', () => {
+  const drop = (hold: Hold | null) => dropOf(hold, 372, 3720)
+  assert.equal(drop(after(down)), null)
+  assert.equal(drop(after(down, long)), null)
+  assert.equal(drop(after(down, move(110), long)), null)
+  assert.equal(drop(after(down, move(110), long, move(110))), null)
+  assert.equal(drop(after(down, long, move(110))), 700)
+  assert.equal(drop(after(down, long, move(110), move(100))), 600)
 })

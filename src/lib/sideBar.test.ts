@@ -5,7 +5,7 @@ import { COLOURS } from '../config/colours.ts'
 import { contrast, mix } from './colours.ts'
 import { alarmText, barAfter, barCloses, barOpen, placeText, stopFill, type Bar, type BarEvent } from './sideBar.ts'
 
-const shut: Bar = { opened: false, playing: false, held: false }
+const shut: Bar = { opened: false, playing: false, fingers: 0 }
 const after = (...events: BarEvent[]) => events.reduce(barAfter, shut)
 const open = (bar: Bar) => barOpen(bar, false)
 
@@ -41,6 +41,18 @@ test('a held finger stops the time to close, and lifting it starts it afresh', (
   assert.equal(barCloses(held), false)
   assert.equal(open(barAfter(held, 'idle')), true)
   assert.equal(barCloses(barAfter(held, 'up')), true)
+})
+
+test('with two fingers down, it is held until the last one lifts', () => {
+  const two = after('tap', 'down', 'join')
+  assert.equal(barCloses(two), false)
+  assert.equal(barCloses(barAfter(two, 'up')), false)
+  assert.equal(barCloses(after('tap', 'down', 'join', 'up', 'up')), true)
+})
+
+test('a lift that was missed does not hold it open past the next touch', () => {
+  assert.equal(barCloses(after('tap', 'down', 'down', 'up')), true)
+  assert.equal(barCloses(after('tap', 'up', 'down')), false)
 })
 
 test('waking opens it', () => {
