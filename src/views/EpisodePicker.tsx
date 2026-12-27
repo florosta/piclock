@@ -12,7 +12,7 @@ import ListStatus from '../ui/ListStatus'
 import Scroller from '../ui/Scroller'
 import Sheet, { HeadToggle } from '../ui/Sheet'
 import { u } from '../ui/stage'
-import { lines, s as sheet } from '../ui/styles'
+import { s as sheet } from '../ui/styles'
 import Touchable, { DRAG_SLOP } from '../ui/Touchable'
 import PodcastList from './PodcastList'
 
@@ -366,15 +366,15 @@ const s: Record<string, React.CSSProperties> = {
   content: { display: 'flex' },
   bin: { flex: 1, fontSize: u(42) },
 
-  episode: { ...sheet.row, gap: u(36), padding: `${u(18)} ${u(36)}` },
+  episode: { ...sheet.row, gap: u(36), padding: `0 ${u(36)}` },
   what: { flex: 1, minWidth: 0 },
-  date: { display: 'block', fontSize: u(24), lineHeight: u(30), color: 'var(--quiet)' },
+  date: { display: 'block', fontSize: u(24), lineHeight: u(26), color: 'var(--quiet)' },
   length: { fontSize: u(28), whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   gone: {
-    flexShrink: 0, minHeight: u(84),
+    ...sheet.row, flex: 'none',
     display: 'flex', alignItems: 'center', gap: u(36),
-    padding: `${u(12)} ${u(36)}`,
+    padding: `0 ${u(36)}`,
     fontSize: u(24), color: 'var(--quiet)',
   },
-  goneTitle: { flex: 1, minWidth: 0, fontSize: u(30), lineHeight: u(36), ...lines(2) },
+  goneTitle: { ...sheet.title, flex: 1, minWidth: 0 },
 }

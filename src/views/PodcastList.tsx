@@ -4,7 +4,7 @@ import Cover from '../ui/Cover'
 import ListStatus from '../ui/ListStatus'
 import Scroller from '../ui/Scroller'
 import { u } from '../ui/stage'
-import { lines, s as sheet } from '../ui/styles'
+import { s as sheet } from '../ui/styles'
 import Touchable from '../ui/Touchable'
 
 interface Props {
@@ -35,7 +35,7 @@ export default memo(function PodcastList({ rows, loading, error, onOpen }: Props
           >
             <Cover src={coverUrl} />
             <span style={s.text}>
-              <span style={{ ...s.name, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
+              <span style={{ ...sheet.title, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
             </span>
             {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
           </Touchable>
@@ -49,7 +49,6 @@ const s: Record<string, React.CSSProperties> = {
   // Not in a swipe box like an episode row: it sizes to its content in the list.
   row: { ...sheet.row, flex: 'none', gap: u(30), paddingRight: u(36) },
   text: { flex: 1, minWidth: 0 },
-  name: { fontSize: u(28), lineHeight: u(34), ...lines(2) },
   none: { color: 'var(--quiet)' },
   count: { fontSize: u(28), fontVariantNumeric: 'tabular-nums' },
 }

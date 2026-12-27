@@ -29,9 +29,9 @@ export const s: Record<string, React.CSSProperties> = {
   // A line in place of a list.
   status: { ...piece, padding: u(36), fontSize: u(34) },
 
-  // A row that is pressed, and what is on it.
-  row: { flex: 1, minWidth: 0, minHeight: u(108), textAlign: 'left', fontWeight: 'inherit' },
-  title: { fontSize: u(34), lineHeight: u(40), ...lines(2) },
+  // A row, as high with one line of title as with two.
+  row: { flex: 1, minWidth: 0, height: u(108), textAlign: 'left', fontWeight: 'inherit' },
+  title: { fontSize: u(28), lineHeight: u(32), ...lines(2) },
 
   /* The panels still to be redrawn */
   inset: { padding: `var(--s-1) ${u(36)}` },
