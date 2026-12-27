@@ -15,6 +15,7 @@
   --ground: #0a0a0a;
   --ink: #f6eedd;
   --row: color-mix(in srgb, var(--ground) 86%, var(--ink));     /* a panel's pieces */
+  --row-key: color-mix(in srgb, var(--ground) 73%, var(--ink)); /* a key on one of them */
   --quiet: color-mix(in srgb, var(--ink) 88%, var(--ground));   /* the lesser text on them */
   --quiet-on: color-mix(in srgb, var(--ground) 85%, var(--ink));  /* and on a piece that is lit */
   --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */

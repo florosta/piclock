@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { LIMITS } from '../config/settings'
 import type { SettingsState } from '../hooks/useSettings'
-import NumberColumn from '../ui/NumberColumn'
+import { minuteStepped } from '../lib/alarms'
+import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Slider from '../ui/Slider'
 import { u } from '../ui/stage'
-import { s as sheet } from '../ui/styles'
+import { piece, s as sheet } from '../ui/styles'
 import Switch from '../ui/Switch'
 import Touchable from '../ui/Touchable'
 
@@ -14,11 +15,9 @@ export function DisplayPage({ settings: { values, change } }: PageProps) {
   const { nightFrom, nightTo } = values
   return (
     <>
-      <div style={sheet.pairs}>
-        <HourColumn label="Night from" time={nightFrom} setTime={time => change({ nightFrom: time })} />
-        <HourColumn label="Night to" time={nightTo} setTime={time => change({ nightTo: time })} />
-      </div>
-      {nightFrom === nightTo && <div style={s.words}>Night off</div>}
+      <TimeLine label="Night from" time={nightFrom} setTime={time => change({ nightFrom: time })} />
+      <TimeLine label="Night to" time={nightTo} setTime={time => change({ nightTo: time })} />
+      {nightFrom === nightTo && <div style={s.nightOff}>Night off</div>}
     </>
   )
 }
@@ -83,24 +82,34 @@ export function ActionLine({ name, main, onClick }: { name: string; main?: boole
   return <Touchable active={main} onClick={onClick} style={sheet.line}>{name}</Touchable>
 }
 
-/** Changes the hour, round midnight, and leaves the minutes. */
-function HourColumn({ label, time, setTime }: { label: string; time: string; setTime: (time: string) => void }) {
-  const [hour, minutes] = time.split(':')
-  const step = (by: number) => setTime(`${String((Number(hour) + by + 24) % 24).padStart(2, '0')}:${minutes}`)
+/** A time on a line, its hours and minutes changed apart: the minutes never change the hour. */
+function TimeLine({ label, time, setTime }: { label: string; time: string; setTime: (time: string) => void }) {
+  const [hour, minute] = time.split(':').map(Number)
+  const stepHour = (by: 1 | -1) => setTime(asTime((hour + by + 24) % 24, minute))
+  const stepMinute = (by: 1 | -1) => setTime(asTime(hour, minuteStepped(minute, by)))
   return (
-    <div>
-      <div style={s.words}>{label}</div>
-      <NumberColumn
-        label={label}
-        value={time}
-        size={132}
-        onUp={() => step(1)}
-        onDown={() => step(-1)}
-      />
+    <div style={{ ...piece, ...sheet.line, ...s.timeLine }} role="group" aria-label={label}>
+      <div>{label}</div>
+      <div style={s.time}>
+        <NumberColumn
+          label={`${label}, hour`} value={twoDigits(hour)} size="small" keyColour="var(--row-key)"
+          onUp={() => stepHour(1)} onDown={() => stepHour(-1)}
+        />
+        <Colon size="small" />
+        <NumberColumn
+          label={`${label}, minutes`} value={twoDigits(minute)} size="small" keyColour="var(--row-key)"
+          onUp={() => stepMinute(1)} onDown={() => stepMinute(-1)}
+        />
+      </div>
     </div>
   )
 }
 
+const twoDigits = (n: number) => String(n).padStart(2, '0')
+const asTime = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
+
 const s: Record<string, React.CSSProperties> = {
-  words: { fontSize: u(36), lineHeight: u(72), textAlign: 'center', color: 'var(--quiet)' },
+  timeLine: { height: u(204), fontSize: u(34) },
+  time: { marginLeft: 'auto', display: 'flex', gap: u(24) },  // on each side of the colon
+  nightOff: { padding: `0 ${u(36)}`, fontSize: u(34), color: 'var(--quiet)' },
 }
