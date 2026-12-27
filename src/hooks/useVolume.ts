@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { sendJson } from '../lib/sendJson'
 
 /**
  * System volume, with a fallback.
@@ -56,11 +57,7 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     // repeat the value the leading write already sent.
     if (next === null || next === sent.current) return
     sent.current = next
-    fetch('/api/volume', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: next }),
-    })
+    sendJson('POST', '/api/volume', { value: next })
       .then(r => r.json())
       .then((res: { ok?: boolean }) => { if (res.ok === false) setSystemVolume(false) })
       .catch(() => {})

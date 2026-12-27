@@ -1,3 +1,4 @@
+// Also the page's own --ground and --ink, in index.css.
 export const NEAR_BLACK = '#0a0a0a'
 export const WARM_WHITE = '#f6eedd'
 

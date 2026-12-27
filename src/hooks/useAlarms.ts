@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { findNextAlarm, nextAlarmLabel } from '../lib/alarms'
+import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import type { Alarm } from '../types'
+import { useNowEvery } from './useNow'
 
 /** How often the next alarm is worked out again as time passes. */
 const NEXT_ALARM_MS = 30_000
@@ -15,11 +17,7 @@ export function useAlarms() {
   const alarms = saved ?? NO_ALARMS
   const [firingAlarm, setFiringAlarm] = useState<Alarm | null>(null)
 
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), NEXT_ALARM_MS)
-    return () => clearInterval(id)
-  }, [])
+  const now = useNowEvery(NEXT_ALARM_MS)
 
   function fetchAlarms() {
     fetchList().then(setSaved).catch(() => {})
@@ -44,11 +42,7 @@ export function useAlarms() {
   // not it was accepted, it is read back rather than assumed.
   async function change(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) {
     try {
-      const res = await fetch(`/api/alarms${path}`, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
+      const res = await sendJson(method, `/api/alarms${path}`, body)
       if (!res.ok) console.error(`Alarm not saved: ${res.status}`)
     } catch (e) {
       console.error('Alarm not saved', e)

@@ -11,7 +11,8 @@
 
 :root {
   /* Black and white: the page, the panels and, unless set to colour, the side bar. The clock and a
-     ringing alarm have the minute's own --ground and --ink, set where they are drawn. No strokes: a gap keeps two pieces apart. */
+     ringing alarm have the minute's own --ground and --ink, set where they are drawn. These two are
+     also NEAR_BLACK and WARM_WHITE in config/colours.ts. No strokes: a gap keeps two pieces apart. */
   --ground: #0a0a0a;
   --ink: #f6eedd;
   --row: color-mix(in srgb, var(--ground) 86%, var(--ink));     /* a panel's pieces */
@@ -56,12 +57,11 @@ html, body, #root {
 }
 
 button {
-  font-family: var(--font);
+  font: inherit;
   color: inherit;
   touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
 }
-
-button { -webkit-user-select: none; user-select: none; }
 
 /* Scrollable regions: momentum, contained overscroll, no visible scrollbar.
    pan-y is stated rather than inherited, so a touch drag is never swallowed

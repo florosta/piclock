@@ -7,24 +7,24 @@ import { placeText } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
 import Mark from '../ui/Mark'
 import { slideIn, u } from '../ui/stage'
+import { cutShort, lines } from '../ui/styles'
 import Touchable from '../ui/Touchable'
 
 export type BarKey = Panel | 'rewind' | 'play'
 
 // Everything is placed in the stage's units, and on its rows. The podcast is one block, cut across:
 // its name, then its two controls. The alarm and the house are a pair of their own, further down.
-const { gap: GAP, edge: EDGE } = STAGE
+const { gap: GAP, edge: EDGE, top: TOP, inset: INSET } = STAGE
 const LEFT = STAGE.width - STAGE.bar
 const WIDE = STAGE.bar - EDGE
 const HALF = (WIDE - GAP) / 2
 const COLUMN = LEFT + HALF + GAP  // the second of the two columns
-const NAME: Box = { x: LEFT, y: 72, w: WIDE, h: 276 }
+const NAME: Box = { x: LEFT, y: TOP, w: WIDE, h: 276 }
 const LOW: Box = { x: LEFT, y: 360, w: WIDE, h: 156 }
 const ALARM: Box = { x: LEFT, y: 540, w: HALF, h: 156 }
 const HOUSE: Box = { ...ALARM, x: COLUMN }
 const PODCAST: Box = { ...NAME, h: LOW.y + LOW.h - NAME.y }
-const COG: Box = { x: 1124, y: 0, w: 156, h: 72 }  // its touch: out to the corner of the screen
-const INSET = 36  // the name block's text, from its sides
+const COG: Box = { x: 1124, y: 0, w: 156, h: TOP }  // its touch: out to the corner of the screen
 
 const middle = ({ x, y, w, h }: Box) => ({ cx: x + w / 2, cy: y + h / 2 })
 
@@ -159,7 +159,7 @@ function Opens({ text, size, baseline, space, mark: { w, h, up } }: {
 }) {
   return (
     <div style={{ ...s.opens, ...lineAt(baseline, size, size * 1.3), gap: u(space) }}>
-      <span style={s.cutOff}>{text}</span>
+      <span style={cutShort}>{text}</span>
       <svg viewBox={`0 0 ${w} ${h}`} style={{ ...s.mark, width: u(w), height: u(h), bottom: u(up) }}>
         <path d={`M0 0V${h}L${w} ${h / 2}Z`} fill="currentColor" />
       </svg>
@@ -254,11 +254,9 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'baseline',
   },
   mark: { position: 'relative', flexShrink: 0 },
-  cutOff: { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   title: {
     position: 'absolute', left: u(INSET), width: u(WIDE - 2 * INSET), ...lineAt(168, 38, 42),
-    display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4, overflow: 'hidden',
-    overflowWrap: 'anywhere',
+    ...lines(4), textWrap: 'wrap',
   },
   guard: { position: 'absolute', inset: `0 0 0 ${u(-EDGE)}` },  // as far as the black reaches
   // A drag is ours, not a scroll that the browser takes over.

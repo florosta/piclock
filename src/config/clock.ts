@@ -5,6 +5,8 @@ export const STAGE = {
   row: 12,   // one a second: every straight edge across a number is on one
   edge: 24,
   gap: 12,
+  top: 72,    // where what is under the top line starts, in the side bar and in a panel
+  inset: 36,  // from a block's side to what is in it
   bar: 396,  // the side bar's share of the width
 }
 

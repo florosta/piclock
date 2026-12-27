@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Episode } from '../types'
 import { isPlayed, savedProgress } from '../lib/library'
 import { createListenTracker } from '../lib/listenTracker'
+import { sendJson } from '../lib/sendJson'
 import { newestPlace, placeToSend, type Place } from '../lib/place'
 import { MOVE_SAVE_DELAY_MS, SAVE_TIMEOUT_MS } from '../config/library'
 import { useSpeechChain, type SpeechChainControls } from './useSpeechChain'
@@ -27,14 +28,6 @@ export interface PlayerState {
   speech: SpeechChainControls          // the podcast's speech chain and output gain
 }
 
-const sendJson = (method: 'POST' | 'PATCH', path: string, body: unknown, signal?: AbortSignal) =>
-  fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-
 const postJson = (path: string, body: unknown) => sendJson('POST', path, body)
 
 function reportProgress(ep: Episode, currentTime: number, duration: number): Promise<void> {
@@ -45,7 +38,7 @@ function reportProgress(ep: Episode, currentTime: number, duration: number): Pro
   // (the position is lost) rather than hold a delete for minutes.
   return sendJson('PATCH', `/api/abs-progress/${ep.podcast.itemId}/${ep.id}`, {
     currentTime, duration, progress: savedProgress(currentTime, duration),
-  }, AbortSignal.timeout(SAVE_TIMEOUT_MS)).then(() => {}, () => {})
+  }, { signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) }).then(() => {}, () => {})
 }
 
 // A stop past the played threshold finishes the episode. onFinishing runs at that
@@ -75,7 +68,7 @@ export function usePlayer(
   // The tracker times out its own posts (see createListenTracker). The finish POST
   // has no timeout: giving up early would release the hidden row mid-delete.
   const [tracker] = useState(() => createListenTracker(
-    (path, body, signal) => sendJson('POST', path, body, signal),
+    (path, body, signal) => sendJson('POST', path, body, { signal }),
   ))
   // The listening session opened by play(), or null once settle() has run.
   // Holding the open() promise lets close() wait for a session still opening.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sceneCall } from '../config/ha'
 import type { DiscoveredEntity } from '../config/ha'
+import { sendJson } from '../lib/sendJson'
 
 /**
  * The house as HA knows it, not as a list in this repo describes it.
@@ -89,11 +90,7 @@ export function useHouse(): HouseState {
       ...a,
       entities: a.entities.map(e => e.entity_id === entity.entity_id ? { ...e, state: next } : e),
     })))
-    fetch('/api/ha/service', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...call, entity_id: entity.entity_id }),
-    }).catch(() => {})
+    sendJson('POST', '/api/ha/service', { ...call, entity_id: entity.entity_id }).catch(() => {})
   }, [])
 
   const [activated, setActivated] = useState<string | null>(null)
@@ -113,11 +110,7 @@ export function useHouse(): HouseState {
     after(SCENE_SETTLE_MS, refresh)
     // Lit only once HA has accepted the call: a failed tap leaves the tile idle.
     // useHouse has no error state to report it through, so idle is the signal.
-    fetch('/api/ha/service', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(call),
-    })
+    sendJson('POST', '/api/ha/service', call)
       .then(r => r.ok, () => false)
       .then(ok => {
         if (!ok) {

@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
 import { ALARM_TICK_MS } from '../src/config/alarms.ts'
+import { MAX_LEVEL } from '../src/config/screen.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
 import { parseSettings } from '../src/lib/settings.ts'
 import { readDay } from './alarm/day.ts'
@@ -521,12 +522,12 @@ const BACKLIGHT = '/sys/class/backlight/panel_backlight@1/brightness'
 const hasBacklight = existsSync(BACKLIGHT)
 
 function setBacklight(value: number) {
-  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(31, value)))))
+  if (hasBacklight) writeFileSync(BACKLIGHT, String(Math.round(Math.max(0, Math.min(MAX_LEVEL, value)))))
 }
 
 app.get('/api/brightness', (_req, res) => {
   const value = hasBacklight ? parseInt(readFileSync(BACKLIGHT, 'utf8').trim()) : 15
-  res.json({ value, max: 31, supported: hasBacklight })
+  res.json({ value, max: MAX_LEVEL, supported: hasBacklight })
 })
 
 app.post('/api/brightness', (req, res) => {

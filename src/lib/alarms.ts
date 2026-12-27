@@ -1,7 +1,8 @@
 import { ALARM_GRACE_MS } from '../config/alarms.ts'
 import type { Alarm } from '../types.ts'
 
-export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const LONG_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const DAY_NAMES = LONG_DAY_NAMES.map(name => name.slice(0, 3))
 /** The days of the week from Monday, as Date numbers them. */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -9,6 +10,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** A time of day as "HH:MM", in 24 hours. */
 export const isTime = (value: unknown): value is string =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
+export const twoDigits = (n: number) => String(n).padStart(2, '0')
+/** An hour and a minute as "HH:MM". */
+export const timeText = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
 
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
