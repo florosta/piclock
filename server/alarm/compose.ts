@@ -15,13 +15,13 @@ export interface Day {
   dark?: boolean               // the alarm goes off before sunrise
 }
 
-export type Chord = 'I' | 'iii' | 'IV' | 'V' | 'vi'
+type Chord = 'I' | 'iii' | 'IV' | 'V' | 'vi'
 type Metre = 3 | 4 | 6
 type Layer = 'tune' | 'bass' | 'accompaniment'
 type Texture = typeof TEXTURES[number]
 type Rng = () => number
 /** One note of the tune: scale step, and where in the bar it starts. */
-export type TuneNote = [step: number, at: number]
+type TuneNote = [step: number, at: number]
 
 interface Performance {
   fullness: number             // 0 sparse … 1 full
@@ -39,7 +39,7 @@ export interface Song extends Performance {
   texture: Texture
   layers: Layer[]              // in the order they enter
 }
-export interface Bowls extends Performance {
+interface Bowls extends Performance {
   kind: 'bowls'
   order: number[]
   sixth: number                // tuning of the sixth, so its fifth stays pure

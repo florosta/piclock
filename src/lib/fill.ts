@@ -3,7 +3,7 @@ import { STAGE } from '../config/clock.ts'
 import type { Pair } from '../config/colours.ts'
 import { pairAt, stillPairAt } from './colours.ts'
 
-export interface Fill {
+interface Fill {
   below: Pair
   above: Pair
   line: number  // where they meet, from the top of the stage; its height with nothing filled

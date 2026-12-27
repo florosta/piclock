@@ -15,6 +15,8 @@ export const twoDigits = (n: number) => String(n).padStart(2, '0')
 /** An hour and a minute as "HH:MM". */
 export const timeText = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
 
+export const timeOf = (at: Date) => timeText(at.getHours(), at.getMinutes())
+
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
 // Built from local calendar parts, so an alarm keeps its wall-clock time across
@@ -55,7 +57,7 @@ export function isDue(alarm: Alarm, now: Date, since: number): boolean {
   return at !== undefined && at > since && now.getTime() - at <= ALARM_GRACE_MS
 }
 
-export interface NextAlarm {
+interface NextAlarm {
   alarm: Alarm
   at: Date
 }
@@ -79,7 +81,7 @@ export interface AlarmTime {
 
 export function nextAlarmTime({ at }: NextAlarm, now: Date): AlarmTime {
   return {
-    time: timeText(at.getHours(), at.getMinutes()),
+    time: timeOf(at),
     day: at.getTime() - now.getTime() < DAY_MS ? null : at.getDay(),
   }
 }

@@ -5,7 +5,7 @@ import { makeVoiceClip } from './clip.ts'
 import { readForecast } from './forecast.ts'
 import { morningLine, snoozeLine } from './words.ts'
 
-export interface Said { clip: string; dark?: boolean }
+interface Said { clip: string; dark?: boolean }
 /** Makes the clip for an alarm at `at`. Null if there is no voice this time. */
 export type Say = (at: Date, snoozed: boolean) => Promise<Said | null>
 

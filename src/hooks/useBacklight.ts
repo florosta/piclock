@@ -15,7 +15,7 @@ function postLevel(value: number) {
   sendJson('POST', '/api/brightness', { value }).catch(() => {})
 }
 
-export interface BacklightState {
+interface BacklightState {
   night: boolean
   /** Untouched for a while: dimmed, and by night the night face too. */
   asleep: boolean

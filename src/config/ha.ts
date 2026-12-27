@@ -33,10 +33,10 @@ export interface DiscoveredEntity {
  * Areas listed here come first, in this order; everything else follows
  * alphabetically. This is a bedside clock, so the bedroom leads.
  */
-export const AREA_ORDER = ['Bedroom', 'Bathroom', 'Kitchen', 'Living Room', 'Outside']
+const AREA_ORDER = ['Bedroom', 'Bathroom', 'Kitchen', 'Living Room', 'Outside']
 
 /** Per-entity tweaks on top of what HA reports. Add a line to tidy something. */
-export const OVERRIDES: Record<string, { label?: string; icon?: IconName; hide?: true }> = {
+const OVERRIDES: Record<string, { label?: string; icon?: IconName; hide?: true }> = {
   // 'sensor.some_noisy_entity': { hide: true },
   // The alarm fires this one to wake you (it turns the SAD lamp on). It is not
   // something to tap at bedtime.
@@ -47,7 +47,7 @@ export const OVERRIDES: Record<string, { label?: string; icon?: IconName; hide?:
  * Scenes and scripts listed here lead the Scenes section, in this order;
  * everything else follows alphabetically. Goodnight is the nightly one.
  */
-export const SCENE_ORDER = ['script.goodnight']
+const SCENE_ORDER = ['script.goodnight']
 
 const SCENE_DOMAINS = new Set(['script', 'scene'])
 

@@ -3,7 +3,7 @@ import { STAGE } from '../config/clock'
 import { KEY_STEP } from '../config/colours'
 import { useNewContentShield } from '../hooks/useNewContentShield'
 import { useNow } from '../hooks/useNow'
-import { timeText } from '../lib/alarms'
+import { timeOf } from '../lib/alarms'
 import { darkBehind, pairAt } from '../lib/colours'
 import { minuteOf } from '../lib/fill'
 import { digitsAt, twoByTwo } from '../lib/stacks'
@@ -31,7 +31,8 @@ interface Props {
 export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Props) {
   // The time now, not the time it was set for: after a snooze, or ringing
   // late, the set time would be read as the time.
-  const minute = minuteOf(useNow())
+  const now = useNow()
+  const minute = minuteOf(now)
   const digits = digitsAt(minute)
   // The colours about to rise on the clock, the darker one behind so as not to flood the room.
   const pair = darkBehind(pairAt(minute + 1))
@@ -43,7 +44,7 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
   return (
     <div ref={screen} style={{ ...s.root, ...inPair(pair) }}>
       <div style={s.stage}>
-        <div role="img" aria-label={timeText(Math.floor(minute / 60), minute % 60)} style={s.time}>
+        <div role="img" aria-label={timeOf(now)} style={s.time}>
           <SlabTime digits={digits} boxes={BOXES} />
         </div>
         {/* Half awake, in the dark: two targets, far apart, impossible to

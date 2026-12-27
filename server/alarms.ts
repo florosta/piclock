@@ -7,7 +7,7 @@ import type { Alarm, Snooze } from '../src/types.ts'
 import { writeJson } from './jsonFile.ts'
 
 /** An alarm as alarms.json holds it. */
-export interface StoredAlarm extends Alarm {
+interface StoredAlarm extends Alarm {
   armedAt?: number    // ms: when it was last set, so a time already past is not owed
   lastFired?: number  // ms
 }
@@ -19,7 +19,7 @@ interface State {
   snooze: Snooze | null
 }
 
-export interface AlarmDeps {
+interface AlarmDeps {
   dir: string
   /** Starts the sound. Given the level to go back to if one is already held; returns the one to hold. */
   startSound: (volume: string | null) => string | null
@@ -31,7 +31,7 @@ export interface AlarmDeps {
   now?: () => Date
 }
 
-export type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
+type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
 
 /** The fields a client may set, checked; null if any is wrong. */
 export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {

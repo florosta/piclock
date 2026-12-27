@@ -107,7 +107,7 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
         ? <ListStatus loading error={null} empty="" />
         : (
           <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
-            <Icon name="plus" style={s.plus} />
+            <Icon name="plus" size={u(48)} style={s.plus} />
             New alarm
           </Touchable>
         )}
@@ -198,13 +198,13 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   )
 }
 
-const ROW = 120
+const ALARM_ROW = 120
 const key: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: u(28) }
 
 const s: Record<string, React.CSSProperties> = {
   row: { flex: 1, minWidth: 0, display: 'flex', gap: u(STAGE.gap) },
   alarm: {
-    ...key, height: u(ROW),
+    ...key, height: u(ALARM_ROW),
     justifyContent: 'flex-start', gap: u(30), padding: `0 ${u(STAGE.inset)}`,
     whiteSpace: 'nowrap',
   },
@@ -214,8 +214,8 @@ const s: Record<string, React.CSSProperties> = {
   // As high as an alarm, in a column.
   new: { flex: 'none' },
   // Less the space around the icon's shape, so that it stands under the times.
-  plus: { fontSize: u(48), margin: `0 ${u(-6)}` },
-  state: { ...key, flex: 'none', width: u(144), height: u(ROW) },
+  plus: { margin: `0 ${u(-6)}` },
+  state: { ...key, flex: 'none', width: u(144), height: u(ALARM_ROW) },
 
   // The digits' feet are at 310 on the screen, as the night hours' are.
   columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center' },

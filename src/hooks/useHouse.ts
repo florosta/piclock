@@ -12,7 +12,7 @@ import { sendJson } from '../lib/sendJson'
  * dump, and nobody is looking at it while the clock is on screen.
  */
 
-export interface HouseArea {
+interface HouseArea {
   area: string
   entities: DiscoveredEntity[]
 }

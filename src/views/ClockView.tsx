@@ -10,14 +10,14 @@ import { useSideBar } from '../hooks/useSideBar'
 import { useStable } from '../hooks/useStable'
 import { useSwipe } from '../hooks/useSwipe'
 import type { PlayerState } from '../hooks/usePlayer'
-import { DAY_NAMES } from '../lib/alarms'
+import { DAY_NAMES, timeOf } from '../lib/alarms'
 import type { AlarmTime } from '../lib/alarms'
 import { fillAt, minuteOf } from '../lib/fill'
 import { alarmText, controlsFill } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
 import { boxesAt, digitsAt } from '../lib/stacks'
 import SlabTime from '../ui/SlabTime'
-import { SLIDING, inPair, u } from '../ui/stage'
+import { SLIDING, centred, inPair, stageBox, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 import { SideBar, SideBarFace } from './SideBar'
 import type { BarKey } from './SideBar'
@@ -76,7 +76,6 @@ export default function ClockView({
   const weather = clockEntities
     .map(({ config, state }) => shortValueFor(config, state))
     .filter(Boolean).join(' ')
-  const [h1, h2, m1, m2] = digitsAt(minuteOf(now))
   // A drag takes the place with it, and so where the timer stops. Otherwise in whole seconds: the
   // place comes in several times a second, and the bar is drawn for each change.
   const { fill, paleTo } = controlsFill({ playing, sleepTimer, elapsed: place ?? Math.floor(elapsed), duration })
@@ -96,7 +95,7 @@ export default function ClockView({
               open={open}
               inColour={sideBarColour}
               panel={panel}
-              corner={panel ? `${h1}${h2}:${m1}${m2}` : weather}
+              corner={panel ? timeOf(now) : weather}
               date={`${DAY_NAMES[now.getDay()]} ${now.getDate()}`}
               show={currentEpisode?.podcast.title ?? null}
               title={currentEpisode?.title ?? ''}
@@ -148,10 +147,9 @@ function Face({ now, still, open, inColour, children }: {
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
   const { above, below, line } = fillAt(now, still)
   const time = <SlabTime digits={digits} boxes={boxes} />
-  const [h1, h2, m1, m2] = digitsAt(minute)
 
   return (
-    <div style={s.face} role="img" aria-label={`${h1}${h2}:${m1}${m2}`}>
+    <div style={s.face} role="img" aria-label={timeOf(now)}>
       {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
       <Layer pair={above}>{time}{inColour && children}</Layer>
       {/* With nothing filled it has only a side bar in colour, which has to be there to join in a
@@ -169,14 +167,8 @@ function Layer({ pair, from = 0, children }: { pair: Pair; from?: number; childr
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root: {
-    width: '100%', height: '100%',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-  },
-  stage: {
-    position: 'relative', overflow: 'hidden', flexShrink: 0,
-    width: u(STAGE.width), height: u(STAGE.height),
-  },
+  root: { ...centred, width: '100%', height: '100%' },
+  stage: { ...stageBox, overflow: 'hidden' },
   pushed: { position: 'absolute', inset: 0, transition: SLIDING },
   tapArea: { position: 'absolute', inset: 0, touchAction: 'pan-y' },
   face: { position: 'absolute', inset: 0, pointerEvents: 'none' },
