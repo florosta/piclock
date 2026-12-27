@@ -3,9 +3,9 @@ import { STAGE } from '../config/clock'
 import { useIdle } from '../hooks/useIdle'
 import { useNewContentShield } from '../hooks/useNewContentShield'
 import { useSwipe } from '../hooks/useSwipe'
-import { CORNER } from '../lib/slab'
 import Icon from './Icon'
 import { u } from './stage'
+import { cutShort } from './styles'
 import Touchable from './Touchable'
 
 /**
@@ -16,8 +16,6 @@ import Touchable from './Touchable'
  */
 
 const IDLE_CLOSE_MS = 60 * 1000  // well inside the backlight's 2 min dim
-
-const HEAD = 72  // to the first row, level with the side bar's podcast
 
 interface Props {
   title: string
@@ -37,7 +35,7 @@ export default function Sheet({ title, onClose, actions, onBack, shown, children
   const panel = useRef<HTMLDivElement>(null)
   useNewContentShield(panel, `${title} ${shown}`)
   const swipe = useSwipe(way => { if (way === 'right') (onBack ?? onClose)() })
-  const name = <span style={s.nameText}>{title}</span>
+  const name = <span style={cutShort}>{title}</span>
 
   return (
     <div ref={panel} data-panel onPointerDown={swipe} style={s.panel}>
@@ -82,17 +80,15 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', top: 0, left: u(STAGE.gap), right: u(STAGE.edge), height: '100%',
     display: 'flex', flexDirection: 'column', touchAction: 'pan-y',
   },
-  head: { flexShrink: 0, display: 'flex', height: u(HEAD), marginRight: u(-STAGE.edge), fontSize: u(28) },
+  head: { flexShrink: 0, display: 'flex', height: u(STAGE.top), marginRight: u(-STAGE.edge), fontSize: u(28) },
   // Takes what the keys leave, so that a long name is cut short and pushes none of them off.
   left: { flex: 1, minWidth: 0, display: 'flex' },
   name: { minWidth: 0, display: 'flex', alignItems: 'center', paddingTop: u(12) },
-  nameText: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   // A touch far bigger than its mark: up to the top of the screen, down to the rows, and wide enough
   // that a finger never gets its neighbour.
   key: {
     width: u(96), height: '100%', paddingTop: u(12),
-    background: 'none', borderRadius: `0 0 ${u(CORNER)} ${u(CORNER)}`,
-    fontSize: 'inherit', fontWeight: 'inherit',
+    background: 'none', borderRadius: 0, overflow: 'visible',
   },
   // No block, so no grey box: what is on the key dims.
   pressed: { opacity: 'var(--o-pressed)' },

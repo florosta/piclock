@@ -1,5 +1,6 @@
 /** Turns strikes into sound: soft bowls, a small room, and a mix a small speaker can play. */
-import { random, type Score, type Strike } from './compose.ts'
+import { random } from '../../src/lib/random.ts'
+import type { Score, Strike } from './compose.ts'
 
 /** Nothing here reaches 4 kHz, so half the usual rate halves the Pi's work. */
 export const RATE = 24_000
@@ -10,7 +11,7 @@ const OVERTONES = [[1, 1, 1], [2, 0.38, 1.7], [3, 0.13, 3], [4, 0.05, 5]]
 const SHIMMER_HZ = 0.45, SHIMMER = 0.45
 const ROOM = { seconds: 2.2, level: 0.16 }
 
-export type Stereo = [Float64Array, Float64Array]
+type Stereo = [Float64Array, Float64Array]
 
 function addStrike([left, right]: Stereo, s: Strike) {
   const start = Math.round(s.at * RATE)

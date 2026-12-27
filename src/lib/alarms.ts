@@ -15,6 +15,8 @@ export const twoDigits = (n: number) => String(n).padStart(2, '0')
 /** An hour and a minute as "HH:MM". */
 export const timeText = (hour: number, minute: number) => `${twoDigits(hour)}:${twoDigits(minute)}`
 
+export const timeOf = (at: Date) => timeText(at.getHours(), at.getMinutes())
+
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
 // Built from local calendar parts, so an alarm keeps its wall-clock time across
@@ -55,7 +57,7 @@ export function isDue(alarm: Alarm, now: Date, since: number): boolean {
   return at !== undefined && at > since && now.getTime() - at <= ALARM_GRACE_MS
 }
 
-export interface NextAlarm {
+interface NextAlarm {
   alarm: Alarm
   at: Date
 }
@@ -71,10 +73,17 @@ export function findNextAlarm(alarms: Alarm[], now: Date, snooze: Snooze | null 
   return next
 }
 
-/** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
-export function nextAlarmLabel({ at }: NextAlarm, now: Date): string {
-  const time = timeText(at.getHours(), at.getMinutes())
-  return at.getTime() - now.getTime() < DAY_MS ? time : `${DAY_NAMES[at.getDay()]} ${time}`
+export interface AlarmTime {
+  time: string
+  /** As Date numbers it; null inside the next 24 hours. Beyond, the bare time would mislead. */
+  day: number | null
+}
+
+export function nextAlarmTime({ at }: NextAlarm, now: Date): AlarmTime {
+  return {
+    time: timeOf(at),
+    day: at.getTime() - now.getTime() < DAY_MS ? null : at.getDay(),
+  }
 }
 
 /** The alarms as they are listed: the snoozed one is on, though a one-off has turned itself off. */

@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react'
 import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
-import { DAY_NAMES, daysText, minuteStepped, timeText, twoDigits, WEEK } from '../lib/alarms'
+import { DAY_NAMES, daysText, WEEK } from '../lib/alarms'
 import { notASwipe } from '../lib/press'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
-import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
 import Sheet from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { cutShort, s as sheet } from '../ui/styles'
-import SwipeRow, { Bin } from '../ui/SwipeRow'
+import SwipeRow from '../ui/SwipeRow'
+import TimePicker from '../ui/TimePicker'
 import Touchable from '../ui/Touchable'
 
 type AlarmData = Omit<Alarm, 'id'>
@@ -74,51 +74,43 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   onToggle: (id: string) => void
   onDelete: (id: string) => void
 }) {
-  const { openId, setOpen, onTap } = useOpenRow(alarms)
+  const { rowProps, onTap } = useOpenRow(alarms)
 
   return (
-    <Scroller style={sheet.list}>
-      <div style={sheet.rows}>
-        {alarms.map(alarm => (
-          <SwipeRow
-            key={alarm.id}
-            id={alarm.id}
-            open={openId === alarm.id}
-            onOpenChange={isOpen => setOpen(alarm.id, isOpen)}
-            revealed={
-              <Bin
-                label={`Delete ${alarm.time}`}
-                onClick={() => { setOpen(alarm.id, false); onDelete(alarm.id) }}
-              />
-            }
-          >
-            <div style={s.row}>
-              <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>
-                <span style={{ ...s.time, ...(alarm.enabled ? {} : s.quiet) }}>{alarm.time}</span>
-                <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
-              </Touchable>
-              <Touchable
-                aria-label={`Alarm ${alarm.time}`}
-                aria-pressed={alarm.enabled}
-                onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
-                active={alarm.enabled}
-                style={s.state}
-              >
-                {alarm.enabled ? 'On' : 'Off'}
-              </Touchable>
-            </div>
-          </SwipeRow>
-        ))}
-
-        {loading
-          ? <ListStatus loading error={null} empty="" />
-          : (
-            <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
-              <Icon name="plus" style={s.plus} />
-              New alarm
+    <Scroller>
+      {alarms.map(alarm => (
+        <SwipeRow
+          key={alarm.id}
+          {...rowProps(alarm.id)}
+          deleteLabel={`Delete ${alarm.time}`}
+          onDelete={() => onDelete(alarm.id)}
+        >
+          <div style={s.row}>
+            <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>
+              <span style={{ ...s.time, ...(alarm.enabled ? {} : s.quiet) }}>{alarm.time}</span>
+              <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
             </Touchable>
-          )}
-      </div>
+            <Touchable
+              aria-label={`Alarm ${alarm.time}`}
+              aria-pressed={alarm.enabled}
+              onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
+              active={alarm.enabled}
+              style={s.state}
+            >
+              {alarm.enabled ? 'On' : 'Off'}
+            </Touchable>
+          </div>
+        </SwipeRow>
+      ))}
+
+      {loading
+        ? <ListStatus loading error={null} empty="" />
+        : (
+          <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
+            <Icon name="plus" size={u(48)} style={s.plus} />
+            New alarm
+          </Touchable>
+        )}
     </Scroller>
   )
 }
@@ -127,8 +119,6 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
 function keysDoNotSwipe(e: React.PointerEvent) {
   if ((e.target as Element).closest('button')) notASwipe(e.nativeEvent)
 }
-
-interface Fields { hour: number; minute: number; days: number[] }
 
 function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   /** What it starts from. */
@@ -140,16 +130,13 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   /** Saved or deleted. Not told if the form has gone by then. */
   onDone: () => void
 }) {
-  const [{ hour, minute, days }, setFields] = useState<Fields>(() => {
-    const [hour, minute] = alarm.time.split(':').map(Number)
-    return { hour, minute, days: alarm.days }
-  })
+  const [{ time, days }, setTimes] = useState(alarm)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
   const form = useRef<HTMLDivElement>(null)
 
-  function change(next: (fields: Fields) => Partial<Fields>) {
-    setFields(fields => ({ ...fields, ...next(fields) }))
+  function change(next: Partial<AlarmTimes>) {
+    setTimes(times => ({ ...times, ...next }))
     setFailed(null)
   }
 
@@ -167,21 +154,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
     // Nothing in it can be pressed until the answer comes, so what is saved is what it shows.
     <div ref={form} inert={sending} onPointerDown={keysDoNotSwipe} style={sheet.rows}>
       <div style={s.columns}>
-        <NumberColumn
-          label="Hours"
-          value={twoDigits(hour)}
-          size="large"
-          onUp={() => change(({ hour }) => ({ hour: (hour + 1) % 24 }))}
-          onDown={() => change(({ hour }) => ({ hour: (hour + 23) % 24 }))}
-        />
-        <Colon size="large" />
-        <NumberColumn
-          label="Minutes"
-          value={twoDigits(minute)}
-          size="large"
-          onUp={() => change(({ minute }) => ({ minute: minuteStepped(minute, 1) }))}
-          onDown={() => change(({ minute }) => ({ minute: minuteStepped(minute, -1) }))}
-        />
+        <TimePicker label="Alarm" time={time} size="large" onChange={time => change({ time })} />
       </div>
 
       <div style={s.keys}>
@@ -190,7 +163,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
             key={day}
             aria-label={DAY_NAMES[day]}
             aria-pressed={days.includes(day)}
-            onClick={() => change(({ days }) => ({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] }))}
+            onClick={() => change({ days: days.includes(day) ? days.filter(d => d !== day) : [...days, day] })}
             active={days.includes(day)}
             style={s.day}
           >
@@ -199,7 +172,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
         ))}
         <Touchable
           aria-pressed={days.length === 0}
-          onClick={() => change(() => ({ days: [] }))}
+          onClick={() => change({ days: [] })}
           active={days.length === 0}
           style={{ ...s.day, ...s.once }}
         >
@@ -214,7 +187,7 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
           </Touchable>
         )}
         <Touchable
-          onClick={() => send('save', () => onSave({ time: timeText(hour, minute), days, enabled: true }))}
+          onClick={() => send('save', () => onSave({ time, days, enabled: true }))}
           active
           style={s.foot}
         >
@@ -225,13 +198,13 @@ function AlarmForm({ alarm, onSave, onDelete, onDone }: {
   )
 }
 
-const ROW = 120
+const ALARM_ROW = 120
 const key: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: u(28) }
 
 const s: Record<string, React.CSSProperties> = {
   row: { flex: 1, minWidth: 0, display: 'flex', gap: u(STAGE.gap) },
   alarm: {
-    ...key, height: u(ROW),
+    ...key, height: u(ALARM_ROW),
     justifyContent: 'flex-start', gap: u(30), padding: `0 ${u(STAGE.inset)}`,
     whiteSpace: 'nowrap',
   },
@@ -241,11 +214,11 @@ const s: Record<string, React.CSSProperties> = {
   // As high as an alarm, in a column.
   new: { flex: 'none' },
   // Less the space around the icon's shape, so that it stands under the times.
-  plus: { fontSize: u(48), margin: `0 ${u(-6)}` },
-  state: { ...key, flex: 'none', width: u(144), height: u(ROW) },
+  plus: { margin: `0 ${u(-6)}` },
+  state: { ...key, flex: 'none', width: u(144), height: u(ALARM_ROW) },
 
   // The digits' feet are at 310 on the screen, as the night hours' are.
-  columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center', gap: u(62) },
+  columns: { height: u(420), paddingTop: u(73), display: 'flex', justifyContent: 'center' },
   keys: { display: 'flex', gap: u(STAGE.gap) },
   day: { ...key, height: u(84) },
   once: { flex: 1.4 },

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 
 /**
@@ -40,16 +41,16 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
 
   useEffect(() => {
     fetch('/api/volume')
-      .then(r => r.json())
-      .then(({ value, supported }: { value: number; supported?: boolean }) => {
+      .then(okJson)
+      .then(({ value, supported }: { value: number; supported: boolean }) => {
         setValue(value)
-        setSystemVolume(supported !== false)
+        setSystemVolume(supported)
       })
       .catch(() => {})
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [])
 
-  const flush = useCallback(() => {
+  function flush() {
     timer.current = null
     const next = pending.current
     pending.current = null
@@ -58,21 +59,20 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     if (next === null || next === sent.current) return
     sent.current = next
     sendJson('POST', '/api/volume', { value: next })
-      .then(r => r.json())
-      .then((res: { ok?: boolean }) => { if (res.ok === false) setSystemVolume(false) })
+      .then(okJson)
+      .then(({ ok }: { ok: boolean }) => { if (!ok) setSystemVolume(false) })
       .catch(() => {})
-  }, [])
+  }
 
-  const set = useCallback((next: number) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(next)))
-    setValue(clamped)
-    pending.current = clamped
+  function set(next: number) {
+    setValue(next)
+    pending.current = next
     if (timer.current === null) {
       // Send the first move immediately, then at most one write per WRITE_MS.
       flush()
       timer.current = setTimeout(flush, WRITE_MS)
     }
-  }, [flush])
+  }
 
   // One place owns the podcast's gain, so it also corrects itself if the server
   // turns out not to support system volume after the first write.

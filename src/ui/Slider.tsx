@@ -65,8 +65,7 @@ export default function Slider({ icon, label, spoken = label, note, value, shown
   const words = (quiet: string) => (
     <>
       {icon && <Icon name={icon} size={u(42)} />}
-      <span>{label}</span>
-      {note && <span style={{ ...s.note, color: quiet }}>{note}</span>}
+      <span>{label}{note && <span style={{ ...s.note, color: quiet }}>{note}</span>}</span>
       <span style={sheet.lineValue}>{shown}</span>
     </>
   )
@@ -96,5 +95,5 @@ const s: Record<string, React.CSSProperties> = {
   slider: { ...piece, ...sheet.line, position: 'relative', touchAction: 'none' },
   face: { ...sheet.line, position: 'absolute', inset: 0 },
   full: { background: 'var(--ink)', color: 'var(--ground)' },
-  note: { fontSize: u(28) },
+  note: { fontSize: u(28), marginLeft: u(28) },
 }

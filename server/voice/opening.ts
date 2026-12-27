@@ -3,7 +3,7 @@ import { RISE_FROM_DB } from '../../src/config/alarmSound.ts'
 import { VOICE_FROM_S, VOICE_LEVEL_DB, VOICE_PEAK } from '../../src/config/voice.ts'
 import { RATE, riseFrom } from '../alarm/synth.ts'
 
-export interface Audio { rate: number; channels: Float64Array[] }
+interface Audio { rate: number; channels: Float64Array[] }
 
 /** 16-bit PCM only, which is all that Piper and the composer write. */
 export function readWav(buf: Buffer): Audio {

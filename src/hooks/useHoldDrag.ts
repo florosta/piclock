@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dropOf, HOLD_MS, holdAfter, placeOf, type Hold, type HoldEvent } from '../lib/holdDrag'
+import { listen } from '../lib/listen'
 import { DRAG_SLOP } from '../ui/Touchable'
 import { useStable } from './useStable'
 
@@ -54,14 +55,10 @@ export function useHoldDrag({ id, elapsed, duration, onDrop }: Options) {
       if (e.pointerId === pointerId) letGo.current?.()
     }
     // On the window: the finger may leave the element.
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', cancel)
+    const stop = listen(window, { pointermove: move, pointerup: up, pointercancel: cancel })
     letGo.current = () => {
       clearTimeout(timer)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', cancel)
+      stop()
       letGo.current = null
       setPlace(null)
     }

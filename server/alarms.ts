@@ -4,10 +4,11 @@ import path from 'path'
 import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
 import { isDue, isTime } from '../src/lib/alarms.ts'
 import type { Alarm, Snooze } from '../src/types.ts'
+import { errorText } from './errorText.ts'
 import { writeJson } from './jsonFile.ts'
 
 /** An alarm as alarms.json holds it. */
-export interface StoredAlarm extends Alarm {
+interface StoredAlarm extends Alarm {
   armedAt?: number    // ms: when it was last set, so a time already past is not owed
   lastFired?: number  // ms
 }
@@ -19,7 +20,7 @@ interface State {
   snooze: Snooze | null
 }
 
-export interface AlarmDeps {
+interface AlarmDeps {
   dir: string
   /** Starts the sound. Given the level to go back to if one is already held; returns the one to hold. */
   startSound: (volume: string | null) => string | null
@@ -31,7 +32,7 @@ export interface AlarmDeps {
   now?: () => Date
 }
 
-export type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
+type AlarmInput = Pick<Alarm, 'time' | 'days' | 'enabled'>
 
 /** The fields a client may set, checked; null if any is wrong. */
 export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
@@ -52,8 +53,6 @@ export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
   }
   return input
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * The alarms, and whether one is ringing or snoozed. Ringing never waits on the
@@ -77,7 +76,7 @@ export function createAlarmClock(deps: AlarmDeps) {
       if (!Array.isArray(alarms)) throw new Error('not a list')
       lastGood = alarms
     } catch (e) {
-      console.error('alarms.json could not be read:', message(e))
+      console.error('alarms.json could not be read:', errorText(e))
     }
     return lastGood
   }
@@ -90,7 +89,7 @@ export function createAlarmClock(deps: AlarmDeps) {
   function setState(next: Partial<State>) {
     const { snooze } = state
     state = { ...state, ...next }
-    try { writeJson(stateFile, state) } catch (e) { console.error('alarm state not saved:', message(e)) }
+    try { writeJson(stateFile, state) } catch (e) { console.error('alarm state not saved:', errorText(e)) }
     if (state.snooze !== snooze) deps.onSnooze(state.snooze)
   }
 
@@ -117,13 +116,13 @@ export function createAlarmClock(deps: AlarmDeps) {
       try {
         if (existsSync(stateFile)) state = { ...state, ...JSON.parse(readFileSync(stateFile, 'utf8')) }
       } catch (e) {
-        console.error('alarm-state.json could not be read:', message(e))
+        console.error('alarm-state.json could not be read:', errorText(e))
       }
       const alarms = load()
       // Alarms from before armedAt existed: whether they already rang today is unknown.
       if (alarms.some(a => a.armedAt === undefined)) {
         try { save(alarms.map(a => ({ ...a, armedAt: a.armedAt ?? t }))) }
-        catch (e) { console.error('alarms.json not saved:', message(e)) }
+        catch (e) { console.error('alarms.json not saved:', errorText(e)) }
       }
       if (!state.ringing) return
       if (t - state.ringing.since <= ALARM_GRACE_MS) ring(state.ringing.alarm)
@@ -161,7 +160,7 @@ export function createAlarmClock(deps: AlarmDeps) {
           ? { ...a, lastFired: t, enabled: a.days.length > 0 }  // a one-off is done
           : a))
       } catch (e) {
-        console.error('alarms.json not saved:', message(e))
+        console.error('alarms.json not saved:', errorText(e))
       }
     },
 

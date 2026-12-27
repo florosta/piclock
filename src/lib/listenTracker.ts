@@ -29,30 +29,22 @@ export function createListenTracker(
       const at = now()
       const timeListened = Math.max(0, Math.floor((at - lastAt) / 1000))
       if (path === '/api/listen/close') sessionId = null
-      try {
-        const place = position === undefined ? {} : { currentTime: position, duration, timeListened }
-        const res = await post(path, { sessionId: id, ...place }, timeout())
-        // A failed post leaves the clock alone, so the next report carries these seconds too.
-        if (res.ok) lastAt = at
-      } catch {
-        // swallowed on purpose
-      }
+      const place = position === undefined ? {} : { currentTime: position, duration, timeListened }
+      const res = await post(path, { sessionId: id, ...place }, timeout())
+      // A failed post leaves the clock alone, so the next report carries these seconds too.
+      if (res.ok) lastAt = at
     })
 
   return {
     open: (itemId: string, episodeId: string): Promise<void> =>
       serialize(async () => {
         sessionId = null
-        try {
-          const res = await post('/api/listen/open', { itemId, episodeId }, timeout())
-          if (!res.ok) return
-          const body = await res.json()
-          if (typeof body?.sessionId !== 'string') return
-          sessionId = body.sessionId
-          lastAt = now()
-        } catch {
-          sessionId = null
-        }
+        const res = await post('/api/listen/open', { itemId, episodeId }, timeout())
+        if (!res.ok) return
+        const body = await res.json()
+        if (typeof body?.sessionId !== 'string') return
+        sessionId = body.sessionId
+        lastAt = now()
       }),
     sync: (position: number, duration: number): Promise<void> => report('/api/listen/sync', position, duration),
     // With no place, ABS only ends the session. With one, it saves it as the episode's.

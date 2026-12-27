@@ -3,7 +3,7 @@ import { STAGE } from '../config/clock'
 import type { EpisodesState } from '../hooks/useEpisodes'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { useStable } from '../hooks/useStable'
-import { buildPodcastRows, lengthText, withoutId } from '../lib/library'
+import { buildPodcastRows, lengthText } from '../lib/library'
 import type { Episode, HistoryEntry } from '../types'
 import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
@@ -11,7 +11,7 @@ import Scroller from '../ui/Scroller'
 import Sheet, { HeadToggle } from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { s as sheet } from '../ui/styles'
-import SwipeRow, { Bin } from '../ui/SwipeRow'
+import SwipeRow from '../ui/SwipeRow'
 import Touchable from '../ui/Touchable'
 import PodcastList from './PodcastList'
 
@@ -26,7 +26,8 @@ interface Props {
   currentEpisode: Episode | null
   elapsed: number     // seconds, in currentEpisode
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>   // never rejects
+  /** Hides its row at once, and brings it back if it could not be deleted. */
+  onDelete: (episode: Episode) => void
   onClose: () => void
 }
 
@@ -107,68 +108,50 @@ const EpisodeList = memo(function EpisodeList({
   currentId: string | null
   currentLength: string | null
   onSelect: (episode: Episode) => void
-  onDelete: (episode: Episode) => Promise<void>
+  onDelete: (episode: Episode) => void
 }) {
-  const { openId, setOpen, onTap } = useOpenRow(list)
-  // Ids whose delete is in flight: their Delete is disabled and they cannot reopen.
-  const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
-
-  function deleteEpisode(ep: Episode) {
-    if (deleting.has(ep.id)) return
-    setOpen(ep.id, false)
-    setDeleting(prev => new Set(prev).add(ep.id))
-    const release = () => setDeleting(prev => withoutId(prev, ep.id))
-    onDelete(ep).then(release, release)
-  }
-
+  const { rowProps, onTap } = useOpenRow(list)
   return (
-    <Scroller style={sheet.list}>
-      <div style={sheet.rows}>
-        {list.map((ep: Episode) => {
-          const current = currentId === ep.id
-          const inFlight = deleting.has(ep.id)
-          return (
-            <SwipeRow
-              key={ep.id}
-              id={ep.id}
-              open={openId === ep.id}
-              locked={inFlight}
-              onOpenChange={isOpen => setOpen(ep.id, isOpen)}
-              revealed={
-                <Bin label={`Delete ${ep.title}`} disabled={inFlight} onClick={() => deleteEpisode(ep)} />
-              }
+    <Scroller>
+      {list.map((ep: Episode) => {
+        const current = currentId === ep.id
+        return (
+          <SwipeRow
+            key={ep.id}
+            {...rowProps(ep.id)}
+            deleteLabel={`Delete ${ep.title}`}
+            onDelete={() => onDelete(ep)}
+          >
+            <Touchable
+              onClick={() => onTap(ep.id, () => onSelect(ep))}
+              active={current}
+              style={s.episode}
             >
-              <Touchable
-                onClick={() => onTap(ep.id, () => onSelect(ep))}
-                active={current}
-                style={s.episode}
-              >
-                <span style={s.what}>
-                  <span style={sheet.title}>{ep.title}</span>
-                  <span style={s.date}>{formatDate(ep.publishedAt)}</span>
-                </span>
-                <span style={s.length}>{current ? currentLength : lengthText(ep.duration, ep.startTime)}</span>
-              </Touchable>
-            </SwipeRow>
-          )
-        })}
+              <span style={s.what}>
+                <span style={sheet.title}>{ep.title}</span>
+                <span style={s.date}>{formatDate(ep.publishedAt)}</span>
+              </span>
+              <span style={s.length}>{current ? currentLength : lengthText(ep.duration, ep.startTime)}</span>
+            </Touchable>
+          </SwipeRow>
+        )
+      })}
 
-        {/* Listened to and gone: not pressed, so not a block. */}
-        {history.map(h => (
-          <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.gone}>
-            <span style={s.goneTitle}>{h.title}</span>
-            <span>{formatDate(h.listenedAt)}</span>
-            {h.outcome === 'played'
-              ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} /></span>
-              : <span>{Math.round(h.fraction * 100)}%</span>}
-          </div>
-        ))}
-        <ListStatus
-          loading={loading}
-          error={error}
-          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
-        />
-      </div>
+      {/* Listened to and gone: not pressed, so not a block. */}
+      {history.map(h => (
+        <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.gone}>
+          <span style={s.goneTitle}>{h.title}</span>
+          <span>{formatDate(h.listenedAt)}</span>
+          {h.outcome === 'played'
+            ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} style={s.tick} /></span>
+            : <span>{Math.round(h.fraction * 100)}%</span>}
+        </div>
+      ))}
+      <ListStatus
+        loading={loading}
+        error={error}
+        empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
+      />
     </Scroller>
   )
 })
@@ -184,5 +167,6 @@ const s: Record<string, React.CSSProperties> = {
     padding: `0 ${u(STAGE.inset)}`,
     fontSize: u(24), color: 'var(--quiet)',
   },
+  tick: { marginRight: u(-4.5) },  // the space around the icon's shape
   goneTitle: { ...sheet.title, flex: 1, minWidth: 0 },
 }

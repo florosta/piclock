@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from 'react'
 import { BAR_CLOSE_MS } from '../config/clock'
+import { listen } from '../lib/listen'
 import { barAfter, barCloses, barOpen } from '../lib/sideBar'
 import type { Way } from '../lib/swipe'
 
@@ -27,14 +28,7 @@ export function useSideBar({ playing, panel, still, asleep }: {
   useEffect(() => {
     const down = (e: PointerEvent) => send(e.isPrimary ? 'down' : 'join')
     const up = () => send('up')
-    document.addEventListener('pointerdown', down, true)
-    document.addEventListener('pointerup', up, true)
-    document.addEventListener('pointercancel', up, true)
-    return () => {
-      document.removeEventListener('pointerdown', down, true)
-      document.removeEventListener('pointerup', up, true)
-      document.removeEventListener('pointercancel', up, true)
-    }
+    return listen(document, { pointerdown: down, pointerup: up, pointercancel: up }, { capture: true })
   }, [])
 
   const closes = barCloses(bar)

@@ -64,7 +64,7 @@ export function createSpeechChain(ctx: AudioContext, source: AudioNode): SpeechC
  * can only be heard through the context, so a context that is not running is
  * unrecoverable (the caller reloads without the chain).
  */
-export type ContextOutcome = 'wrap' | 'abandon' | 'ok' | 'unrecoverable'
+type ContextOutcome = 'wrap' | 'abandon' | 'ok' | 'unrecoverable'
 
 export function contextOutcome(state: AudioContextState, wrapped: boolean): ContextOutcome {
   const running = state === 'running'

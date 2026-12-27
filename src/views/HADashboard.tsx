@@ -1,5 +1,5 @@
 import { STAGE } from '../config/clock'
-import { configFor, iconFor, isScene, scenesIn, showInHousePanel, sortAreas, sortEntities } from '../config/ha'
+import { configFor, isScene, scenesIn, sortAreas } from '../config/ha'
 import type { HouseState } from '../hooks/useHouse'
 import { NO_ANSWER } from '../lib/okJson'
 import { tileRows } from '../lib/tiles'
@@ -23,14 +23,12 @@ export default function HADashboard({ house, onClose }: Props) {
   // ordering is written down in this repo, bar SCENE_ORDER and AREA_ORDER.
   // Scripts and scenes lead: Goodnight is why the panel gets opened at night.
   const scenes = scenesIn(areas)
-  const rooms = sortAreas(areas).map(({ area, entities }) => {
-    const things = entities.filter(entity => showInHousePanel(entity) && !isScene(entity))
-    return {
-      area,
-      things: sortEntities(things.map(configFor))
-        .map(config => ({ config, entity: things.find(entity => entity.entity_id === config.id)! })),
-    }
-  }).filter(({ things }) => things.length > 0)
+  const rooms = sortAreas(areas).map(({ area, entities }) => ({
+    area,
+    things: entities.filter(entity => !isScene(entity))
+      .map(entity => ({ entity, ...configFor(entity) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  })).filter(({ things }) => things.length > 0)
 
   return (
     <Sheet
@@ -38,49 +36,47 @@ export default function HADashboard({ house, onClose }: Props) {
       shown={String([...scenes, ...rooms.flatMap(({ things }) => things.map(({ entity }) => entity))].map(e => e.entity_id))}
       onClose={onClose}
     >
-      <Scroller style={sheet.list}>
-        <div style={sheet.rows}>
-          {/* A scene's own state goes straight back to idle: lit is the hook's brief answer to the tap. */}
-          <Tiles
-            of={scenes}
-            draw={entity => (
-              <Touchable
-                key={entity.entity_id}
-                onClick={() => activate(entity)}
-                active={activated === entity.entity_id}
-                style={s.scene}
-              >
-                <span style={lines(2)}>{configFor(entity).label}</span>
-              </Touchable>
-            )}
-          />
+      <Scroller>
+        {/* A scene's own state goes straight back to idle: lit is the hook's brief answer to the tap. */}
+        <Tiles
+          of={scenes}
+          draw={entity => (
+            <Touchable
+              key={entity.entity_id}
+              onClick={() => activate(entity)}
+              active={activated === entity.entity_id}
+              style={s.scene}
+            >
+              <span style={lines(2)}>{configFor(entity).label}</span>
+            </Touchable>
+          )}
+        />
 
-          {rooms.map(({ area, things }) => (
-            <section key={area} style={sheet.rows}>
-              <h3 style={s.room}>{area}</h3>
-              <Tiles
-                of={things}
-                draw={({ config, entity }) => (
-                  <Touchable
-                    key={config.id}
-                    onClick={() => toggle(entity)}
-                    active={entity.state === 'on'}
-                    aria-pressed={entity.state === 'on'}
-                    style={s.thing}
-                  >
-                    <Icon name={iconFor(config)} size={u(34)} />
-                    <span style={lines(2)}>{config.label}</span>
-                  </Touchable>
-                )}
-              />
-            </section>
-          ))}
-          <ListStatus
-            loading={loading}
-            error={!configured ? 'Home Assistant is not configured' : failed ? NO_ANSWER : null}
-            empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
-          />
-        </div>
+        {rooms.map(({ area, things }) => (
+          <section key={area} style={sheet.rows}>
+            <h3 style={s.room}>{area}</h3>
+            <Tiles
+              of={things}
+              draw={({ entity, label, icon }) => (
+                <Touchable
+                  key={entity.entity_id}
+                  onClick={() => toggle(entity)}
+                  active={entity.state === 'on'}
+                  aria-pressed={entity.state === 'on'}
+                  style={s.thing}
+                >
+                  <Icon name={icon} size={u(34)} />
+                  <span style={lines(2)}>{label}</span>
+                </Touchable>
+              )}
+            />
+          </section>
+        ))}
+        <ListStatus
+          loading={loading}
+          error={!configured ? 'Home Assistant is not configured' : failed ? NO_ANSWER : null}
+          empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
+        />
       </Scroller>
     </Sheet>
   )
@@ -98,8 +94,8 @@ const tile: React.CSSProperties = {
 
 const s: Record<string, React.CSSProperties> = {
   row: { display: 'flex', gap: u(STAGE.gap) },
-  scene: { ...tile, height: u(ROW), padding: `0 ${u(30)}`, fontSize: u(32), lineHeight: u(36) },
+  scene: { ...tile, height: u(ROW), padding: `0 ${u(24)} 0 ${u(STAGE.inset)}`, fontSize: u(32), lineHeight: u(36) },
   thing: { ...tile, height: u(96), gap: u(18), padding: `0 ${u(24)} 0 ${u(30)}`, fontSize: u(28), lineHeight: u(32) },
   // Level with the words in the tiles, clear of their corners.
-  room: { padding: `${u(18)} ${u(STAGE.inset)} 0`, fontSize: u(26), lineHeight: u(32), fontWeight: 'inherit', color: 'var(--quiet)' },
+  room: { padding: `${u(16)} ${u(STAGE.inset)} 0`, fontSize: u(26), lineHeight: u(32), fontWeight: 'inherit', color: 'var(--quiet)' },
 }

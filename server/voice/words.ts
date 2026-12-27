@@ -146,7 +146,7 @@ export function temperatureSentence(now: number | undefined, ahead: number[]): s
   return `It's ${degrees}, and it'll stay about there.`
 }
 
-export interface Morning { at: Date; temperature?: number; hours?: Hour[] }
+interface Morning { at: Date; temperature?: number; hours?: Hour[] }
 
 /** What she says when the alarm first rings. Whatever is not known is left out. */
 export function morningLine({ at, temperature, hours = [] }: Morning): string {
