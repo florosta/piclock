@@ -1,4 +1,4 @@
-import { LONG_DAY_NAMES } from './alarms.ts'
+import { DAY_NAMES, LONG_DAY_NAMES, twoDigits, type AlarmTime } from './alarms.ts'
 
 // When the side bar is open: tapped, swiped or woken open until left alone, and always while playing
 // or beside a panel.
@@ -67,18 +67,15 @@ export function controlsFill({ playing, sleepTimer, elapsed, duration }: {
 
 /** A place in an episode, or its length: "24:48", and "102:10" past the hour. */
 export function placeText(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+  return `${Math.floor(seconds / 60)}:${twoDigits(Math.floor(seconds % 60))}`
 }
 
-/**
- * The alarm key, from nextAlarmLabel's "07:30" or "Tue 07:30": what it shows, and what it is called.
- * Null is none; undefined is not known yet.
- */
-export function alarmText(next: string | null | undefined): { time: string; day: string | null; label: string } {
+/** The alarm key: what it shows, and what it is called. Null is none; undefined is not known yet. */
+export function alarmText(next: AlarmTime | null | undefined): { time: string; day: string | null; label: string } {
   if (next === undefined) return { time: '', day: null, label: 'Alarms' }
   // En dashes, as they are as wide as digits.
   if (next === null) return { time: '––:––', day: null, label: 'Alarms, none set' }
-  const [time, day = null] = next.split(' ').reverse()
-  const on = day ? `on ${LONG_DAY_NAMES.find(name => name.startsWith(day))} ` : ''
-  return { time, day, label: `Alarms, next ${on}at ${time}` }
+  const { time, day } = next
+  if (day === null) return { time, day, label: `Alarms, next at ${time}` }
+  return { time, day: DAY_NAMES[day], label: `Alarms, next on ${LONG_DAY_NAMES[day]} at ${time}` }
 }

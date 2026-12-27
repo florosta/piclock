@@ -146,8 +146,8 @@ test('placeText: minutes and seconds, past the hour too', () => {
 })
 
 test('alarmText: the time alone, its day if it has one, and dashes for none', () => {
-  assert.deepEqual(alarmText('07:30'), { time: '07:30', day: null, label: 'Alarms, next at 07:30' })
-  assert.deepEqual(alarmText('Tue 07:30'), { time: '07:30', day: 'Tue', label: 'Alarms, next on Tuesday at 07:30' })
+  assert.deepEqual(alarmText({ time: '07:30', day: null }), { time: '07:30', day: null, label: 'Alarms, next at 07:30' })
+  assert.deepEqual(alarmText({ time: '07:30', day: 2 }), { time: '07:30', day: 'Tue', label: 'Alarms, next on Tuesday at 07:30' })
   assert.deepEqual(alarmText(null), { time: '––:––', day: null, label: 'Alarms, none set' })
 })
 

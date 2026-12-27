@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CLOCK_ENTITIES } from '../config/ha'
+import { okJson } from '../lib/okJson'
 
 interface HAState {
   entity_id: string
@@ -16,7 +17,7 @@ export function useHA() {
 
   const refresh = useCallback(() => {
     fetch(`/api/ha/states?ids=${CLOCK_ENTITIES.map(e => e.id).join(',')}`)
-      .then(r => r.json())
+      .then(okJson)
       .then((data: HAState[]) => setStates(data))
       .catch(() => {})
   }, [])

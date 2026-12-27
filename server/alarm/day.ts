@@ -1,4 +1,5 @@
 import { SUN_ENTITY, TEMPERATURE_ENTITY, WEATHER_ENTITY, WEATHER_TIMEOUT_MS } from '../../src/config/alarmSound.ts'
+import { twoDigits } from '../../src/lib/alarms.ts'
 import { askHA, type HA } from '../ha.ts'
 import type { Day } from './compose.ts'
 
@@ -6,8 +7,7 @@ interface State { state?: string; attributes?: Record<string, unknown> }
 
 /** The local calendar date: what the piece is written from. */
 export function localDate(at: Date): string {
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`
+  return `${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())}`
 }
 
 /** What the piece needs to know about the morning. Anything HA cannot say is left out. */

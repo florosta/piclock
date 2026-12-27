@@ -6,6 +6,7 @@
  * Notes are steps of a major scale (0 = the home note, 7 = an octave up),
  * tuned in pure ratios.
  */
+import { random } from '../../src/lib/random.ts'
 
 export interface Day {
   date: string                 // "2026-12-30", the alarm's local date
@@ -100,17 +101,6 @@ function hash(text: string): number {
   h = Math.imul(h ^ (h >>> 16), 2246822507)
   h = Math.imul(h ^ (h >>> 13), 3266489909)
   return (h ^ (h >>> 16)) >>> 0
-}
-
-/** mulberry32 */
-export function random(seed: number): Rng {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 const EPOCH = Date.UTC(2026, 0, 1) / 86_400_000

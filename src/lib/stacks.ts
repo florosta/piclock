@@ -1,5 +1,6 @@
 // Where the four numbers go each minute. A digit is named by its place in the time.
 import { STAGE } from '../config/clock.ts'
+import { random } from './random.ts'
 import { flatness, leastSize, type Box } from './slab.ts'
 
 // A digit, or a group of them: beside one another, or one above another.
@@ -34,17 +35,6 @@ export function digitsAt(minute: number): number[] {
   return [Math.floor(hour / 10), hour % 10, Math.floor(past / 10), past % 10]
 }
 
-// Numbers from 0 to 1, the same ones every time for the same seed (mulberry32).
-function random(seed: number): () => number {
-  let a = seed * 2654435761 >>> 0
-  return () => {
-    a = a + 0x6D2B79F5 | 0
-    let t = Math.imul(a ^ a >>> 15, 1 | a)
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
-    return ((t ^ t >>> 14) >>> 0) / 4294967296
-  }
-}
-
 /** The least width or height a stack can be drawn in. */
 function least(stack: Stack, digits: number[], across: boolean): number {
   if (typeof stack === 'number') return leastSize(digits[stack])[across ? 'w' : 'h']
@@ -57,7 +47,7 @@ function least(stack: Stack, digits: number[], across: boolean): number {
 /** The four boxes, in the digits' order: the stack laid out with its room shared one way. */
 function place(minute: number, stack: Stack, width: number, way: number): Box[] {
   const digits = digitsAt(minute)
-  const next = random(minute + 7 + way * 1440)
+  const next = random((minute + 7 + way * 1440) * 2654435761)
   const boxes: Box[] = []
   const lay = (part: Stack, { x, y, w, h }: Box) => {
     if (typeof part === 'number') { boxes[part] = { x, y, w, h }; return }

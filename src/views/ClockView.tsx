@@ -10,6 +10,8 @@ import { useSideBar } from '../hooks/useSideBar'
 import { useStable } from '../hooks/useStable'
 import { useSwipe } from '../hooks/useSwipe'
 import type { PlayerState } from '../hooks/usePlayer'
+import { DAY_NAMES } from '../lib/alarms'
+import type { AlarmTime } from '../lib/alarms'
 import { fillAt, minuteOf } from '../lib/fill'
 import { alarmText, controlsFill } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
@@ -19,8 +21,6 @@ import { SLIDING, inPair, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 import { SideBar, SideBarFace } from './SideBar'
 import type { BarKey } from './SideBar'
-
-const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
 // How far a panel pushes the numbers and the side bar: it leaves only the bar, at the left.
 const PUSH = STAGE.width - STAGE.bar - STAGE.edge
@@ -35,9 +35,8 @@ interface Props {
   /** The one open beside the side bar. */
   panel: Panel | null
   player: PlayerState
-  /** When the next alarm, or the snooze, rings: "07:30", with its day if that is over 24 hours off.
-   *  Undefined until the alarms are known. */
-  nextAlarm: string | null | undefined
+  /** When the next alarm, or the snooze, rings. Undefined until the alarms are known. */
+  nextAlarm: AlarmTime | null | undefined
   /** The side bar in the minute's colours; black and white if not. */
   sideBarColour: boolean
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
@@ -98,7 +97,7 @@ export default function ClockView({
               inColour={sideBarColour}
               panel={panel}
               corner={panel ? `${h1}${h2}:${m1}${m2}` : weather}
-              date={`${DAYS[now.getDay()]} ${now.getDate()}`}
+              date={`${DAY_NAMES[now.getDay()]} ${now.getDate()}`}
               show={currentEpisode?.podcast.title ?? null}
               title={currentEpisode?.title ?? ''}
               duration={duration}

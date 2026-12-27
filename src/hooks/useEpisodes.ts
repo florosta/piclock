@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EPISODES_RETRY_MS } from '../config/library'
 import type { Episode, HistoryEntry, PodcastSummary } from '../types'
-import { NO_ANSWER, okJson } from '../lib/okJson'
+import { accepted, NO_ANSWER, okJson } from '../lib/okJson'
 import { hidePending, releasePending, unplayed, withoutId } from '../lib/library'
 
 export interface EpisodesState {
@@ -73,8 +73,7 @@ export function useEpisodes(): EpisodesState {
 
   async function remove(episode: Episode) {
     hide(episode)
-    const ok = await fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' })
-      .then(r => r.ok, () => false)
+    const ok = await accepted(fetch(`/api/episodes/${episode.podcast.itemId}/${episode.id}`, { method: 'DELETE' }))
     // A failed delete leaves the episode on the server, so its row comes back.
     if (!ok) unhide(episode)
     setDeleteFailed(!ok)

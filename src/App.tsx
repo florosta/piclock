@@ -165,8 +165,8 @@ export default function App() {
       {ringing && (
         <AlarmFiring
           snoozeMinutes={snoozeMinutes}
-          onDismiss={alarms.dismiss}
-          onSnooze={alarms.snooze}
+          onDismiss={() => alarms.answer('dismiss')}
+          onSnooze={() => alarms.answer('snooze')}
         />
       )}
     </>

@@ -1,5 +1,6 @@
 /** Turns strikes into sound: soft bowls, a small room, and a mix a small speaker can play. */
-import { random, type Score, type Strike } from './compose.ts'
+import { random } from '../../src/lib/random.ts'
+import type { Score, Strike } from './compose.ts'
 
 /** Nothing here reaches 4 kHz, so half the usual rate halves the Pi's work. */
 export const RATE = 24_000

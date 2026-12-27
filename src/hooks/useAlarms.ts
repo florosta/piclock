@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SETTINGS_TIMEOUT_MS } from '../config/settings'
-import { findNextAlarm, nextAlarmLabel, snoozedOn } from '../lib/alarms'
-import { okJson } from '../lib/okJson'
+import { findNextAlarm, nextAlarmTime, snoozedOn } from '../lib/alarms'
+import { accepted, okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import type { Alarm, Snooze } from '../types'
@@ -11,8 +11,6 @@ import { useNowEvery } from './useNow'
 const NEXT_ALARM_MS = 30_000
 
 const NO_ALARMS: Alarm[] = []
-
-const fetchList = () => fetch('/api/alarms').then(okJson) as Promise<Alarm[]>
 
 export function useAlarms() {
   const [saved, setSaved] = useState<Alarm[] | null>(null)  // null until the server has answered
@@ -24,7 +22,7 @@ export function useAlarms() {
   const now = useNowEvery(NEXT_ALARM_MS)
 
   function fetchAlarms() {
-    fetchList().then(setSaved).catch(() => {})
+    fetch('/api/alarms').then(okJson).then(setSaved).catch(() => {})
   }
 
   useEffect(() => {
@@ -46,8 +44,8 @@ export function useAlarms() {
   // The list only ever shows what the server saved: after any change, whether or
   // not it was accepted, it is read back rather than assumed. True once saved.
   async function change(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<boolean> {
-    const done = await sendJson(method, `/api/alarms${path}`, body, { signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS) })
-      .then(res => res.ok, () => false)
+    const done = await accepted(
+      sendJson(method, `/api/alarms${path}`, body, { signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS) }))
     if (!done) console.error('Alarm not saved')
     fetchAlarms()
     return done
@@ -62,19 +60,14 @@ export function useAlarms() {
     if (alarm) await change(`/${id}`, 'PATCH', { enabled: !alarm.enabled })
   }
 
-  async function dismiss() {
-    await fetch('/api/alarm/dismiss', { method: 'POST' })
-    setFiringAlarm(null)
-  }
-
-  /** For as long as Settings says, which the server knows. */
-  async function snooze() {
-    await fetch('/api/alarm/snooze', { method: 'POST' })
+  /** A snooze is as long as Settings says, which the server knows. */
+  async function answer(how: 'dismiss' | 'snooze') {
+    await fetch(`/api/alarm/${how}`, { method: 'POST' })
     setFiringAlarm(null)
   }
 
   const next = findNextAlarm(alarms, now, snoozed)
-  const nextAlarm = saved === null ? undefined : next && nextAlarmLabel(next, now)
+  const nextAlarm = saved === null ? undefined : next && nextAlarmTime(next, now)
 
-  return { alarms, loading: saved === null, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, dismiss, snooze }
+  return { alarms, loading: saved === null, firingAlarm, nextAlarm, addAlarm, editAlarm, toggleAlarm, deleteAlarm, answer }
 }

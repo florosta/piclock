@@ -71,10 +71,17 @@ export function findNextAlarm(alarms: Alarm[], now: Date, snooze: Snooze | null 
   return next
 }
 
-/** "07:30" inside the next 24 hours; "Mon 07:30" beyond, when the bare time would mislead. */
-export function nextAlarmLabel({ at }: NextAlarm, now: Date): string {
-  const time = timeText(at.getHours(), at.getMinutes())
-  return at.getTime() - now.getTime() < DAY_MS ? time : `${DAY_NAMES[at.getDay()]} ${time}`
+export interface AlarmTime {
+  time: string
+  /** As Date numbers it; null inside the next 24 hours. Beyond, the bare time would mislead. */
+  day: number | null
+}
+
+export function nextAlarmTime({ at }: NextAlarm, now: Date): AlarmTime {
+  return {
+    time: timeText(at.getHours(), at.getMinutes()),
+    day: at.getTime() - now.getTime() < DAY_MS ? null : at.getDay(),
+  }
 }
 
 /** The alarms as they are listed: the snoozed one is on, though a one-off has turned itself off. */

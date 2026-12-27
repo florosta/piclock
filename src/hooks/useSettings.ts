@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
 import type { SavedSettings, Settings } from '../config/settings'
-import { okJson } from '../lib/okJson'
+import { accepted, okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 import { listenToServer } from '../lib/serverEvents'
 import { readSaved } from '../lib/settings'
@@ -22,12 +22,11 @@ function writeCopy(settings: Settings) {
   try { localStorage.setItem(COPY_KEY, JSON.stringify(settings)) } catch { /* the next first draw is the default */ }
 }
 
-async function send(change: Partial<Settings>): Promise<SavedSettings> {
-  const res = await sendJson('PATCH', '/api/settings', change, {
+function send(change: Partial<Settings>): Promise<SavedSettings> {
+  return sendJson('PATCH', '/api/settings', change, {
     keepalive: true,  // may still arrive if the page closes meanwhile
     signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS),
-  })
-  return okJson(res)
+  }).then(okJson)
 }
 
 export interface SettingsState {
@@ -70,8 +69,7 @@ export function useSettings(): SettingsState {
   async function openDesktop() {
     await sync.flush()
     // The desktop has no night face, so it needs the daytime level to be readable.
-    return sendJson('POST', '/api/system/desktop', { brightness: values.dayBrightness })
-      .then(r => r.ok, () => false)
+    return accepted(sendJson('POST', '/api/system/desktop', { brightness: values.dayBrightness }))
   }
 
   return { values, change: sync.change, shutdown, openDesktop }

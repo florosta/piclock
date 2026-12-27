@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DiscoveredEntity } from '../config/ha'
-import { okJson } from '../lib/okJson'
+import { accepted, okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 
 /**
@@ -48,7 +48,7 @@ const SCENE_SETTLE_MS = 1500
 
 /** True once HA has accepted it. */
 function callHA({ domain, entity_id }: DiscoveredEntity, service: string): Promise<boolean> {
-  return sendJson('POST', '/api/ha/service', { domain, service, entity_id }).then(r => r.ok, () => false)
+  return accepted(sendJson('POST', '/api/ha/service', { domain, service, entity_id }))
 }
 
 export function useHouse(): HouseState {

@@ -6,3 +6,6 @@ export function okJson(res: Response) {
   if (!res.ok) throw new Error(String(res.status))
   return res.json()
 }
+
+/** Whether the server did what it was asked. Never rejects. */
+export const accepted = (answer: Promise<Response>): Promise<boolean> => answer.then(res => res.ok, () => false)

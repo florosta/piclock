@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, snoozedOn, timeText } from './alarms.ts'
+import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmTime, nextOccurrence, snoozedOn, timeText } from './alarms.ts'
 import type { Alarm } from '../types.ts'
 
 const alarm = (over: Partial<Alarm> = {}): Alarm =>
@@ -50,9 +50,10 @@ test('findNextAlarm: a snooze that ends sooner, or as an alarm rings, comes firs
   assert.equal(findNextAlarm([], at(1, 7, 0), { alarm: alarm(), until: at(1, 7, 4).getTime() })?.at.getMinutes(), 4)
 })
 
-test('nextAlarmLabel: a snooze reads as when it ends, not as what its alarm was set for', () => {
+test('nextAlarmTime: a snooze reads as when it ends, not as what its alarm was set for', () => {
   const now = at(1, 7, 31)
-  assert.equal(nextAlarmLabel(findNextAlarm([alarm()], now, { alarm: alarm(), until: at(1, 7, 39, 40).getTime() })!, now), '07:39')
+  const next = findNextAlarm([alarm()], now, { alarm: alarm(), until: at(1, 7, 39, 40).getTime() })!
+  assert.deepEqual(nextAlarmTime(next, now), { time: '07:39', day: null })
 })
 
 test('snoozedOn: the snoozed alarm is on, though a one-off has turned itself off', () => {
@@ -61,10 +62,10 @@ test('snoozedOn: the snoozed alarm is on, though a one-off has turned itself off
   assert.deepEqual(snoozedOn([off, other], null), [off, other])
 })
 
-test('nextAlarmLabel: names the day once it is 24 hours off or more', () => {
-  const label = (now: Date) => nextAlarmLabel(findNextAlarm([alarm()], now)!, now)
-  assert.equal(label(at(1, 22, 0)), 'Mon 07:30')
-  assert.equal(label(at(3, 22, 0)), '07:30')
+test('nextAlarmTime: names the day once it is 24 hours off or more', () => {
+  const next = (now: Date) => nextAlarmTime(findNextAlarm([alarm()], now)!, now)
+  assert.deepEqual(next(at(1, 22, 0)), { time: '07:30', day: 1 })
+  assert.deepEqual(next(at(3, 22, 0)), { time: '07:30', day: null })
 })
 
 test('daysText: a word for the usual sets, else the days from Monday, whatever order they were chosen in', () => {
