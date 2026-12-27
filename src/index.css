@@ -54,9 +54,6 @@
   /* One unit of the clock's stage (config/clock.ts), which is 1280 by 720: the most that
      shows all of it, whatever the window's shape. */
   --u: calc(min(100vw, 177.78vh) / 1280);
-
-  /* Tracking */
-  --track-label: 0.05em;
 }
 
 html, body, #root {

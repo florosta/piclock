@@ -20,7 +20,6 @@ export type IconName =
   | 'list' | 'alarm' | 'home'
   | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
   | 'back'
-  | 'toggleOn' | 'toggleOff'
   | 'bulb' | 'plug' | 'thermometer' | 'droplet' | 'radiator' | 'bolt' | 'coin'
   | 'door' | 'person'
   | 'sun' | 'cloud' | 'cloudSun' | 'rain' | 'snow' | 'fog' | 'wind' | 'unknown'
@@ -28,7 +27,7 @@ export type IconName =
 
 /** Icons whose holes need evenodd rather than nonzero winding. */
 const EVENODD = new Set<IconName>([
-  'alarm', 'home', 'toggleOn', 'toggleOff', 'coin', 'unknown', 'bulb', 'radiator',
+  'alarm', 'home', 'coin', 'unknown', 'bulb', 'radiator',
   'door', 'settings',
 ])
 
@@ -66,9 +65,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
   trash: <path d="M9 2h6v2h6v4H3V4h6zM4.5 10h15v12h-15z" />,
   // Up a level: a triangle pointing left.
   back: <path d="M14 2v20L3 12z" />,
-
-  toggleOn: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm8 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,
-  toggleOff: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm0 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,
 
   // ── entities ───────────────────────────────────────────────────────────
   bulb: <path d="M12 1.8a6.9 6.9 0 0 0-3.9 12.6v2.9h7.8v-2.9A6.9 6.9 0 0 0 12 1.8zM8.9 18.5h6.2v1.5H8.9zm.6 3h5v1.1h-5z" />,

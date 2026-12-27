@@ -42,14 +42,4 @@ export const s: Record<string, React.CSSProperties> = {
   // Two by two, or side by side.
   pairs: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: u(STAGE.gap) },
   lineValue: { marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' },
-
-  /* The panels still to be redrawn */
-  inset: { padding: `var(--s-1) ${u(36)}` },
-  label: {
-    fontSize: 'var(--t-xs)',
-    color: 'var(--quiet)',
-    letterSpacing: 'var(--track-label)',
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-    maxWidth: '100%',
-  },
 }
