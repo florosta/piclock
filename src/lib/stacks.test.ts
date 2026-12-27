@@ -81,16 +81,17 @@ test('a minute always looks the same, whatever was asked for before it', async (
   }
 })
 
-test('twoByTwo: four equal boxes, two above two, on the rows and filling the area', () => {
-  for (const area of [{ x: 24, y: 24, w: 672, h: 672 }, { x: 300, y: 36, w: 640, h: 660 }]) {
+test('twoByTwo: two above two, a gap apart both ways, on the rows and filling the area', () => {
+  // What a row each cannot share goes to the lower row: one row, or none.
+  for (const [area, lower] of [[{ x: 316, y: 24, w: 648, h: 672 }, 336], [{ x: 300, y: 36, w: 640, h: 660 }, 324]] as const) {
     const boxes = twoByTwo(area)
     const [a, b, c, d] = boxes
-    assert.equal(new Set(boxes.map(box => `${box.w}x${box.h}`)).size, 1)
+    assert.equal(new Set(boxes.map(box => box.w)).size, 1)
+    assert.deepEqual([a.h, b.h, c.h, d.h], [324, 324, lower, lower])
     assert.ok(boxes.every(onRows), JSON.stringify(boxes))
     assert.deepEqual([a.x, a.y, d.x + d.w, d.y + d.h], [area.x, area.y, area.x + area.w, area.y + area.h])
     assert.deepEqual([b.y, c.x, d.x, d.y], [a.y, a.x, b.x, c.y])
-    assert.equal(b.x - (a.x + a.w), STAGE.gap)
-    assert.ok(c.y - (a.y + a.h) >= STAGE.gap)
+    assert.deepEqual([b.x - (a.x + a.w), c.y - (a.y + a.h)], [STAGE.gap, STAGE.gap])
   }
 })
 

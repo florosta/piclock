@@ -145,7 +145,6 @@ export default function App() {
 
       {alarms.firingAlarm && (
         <AlarmFiring
-          face={settings.clockFace}
           snoozeMinutes={snoozeMinutes}
           onDismiss={alarms.dismiss}
           onSnooze={alarms.snooze}

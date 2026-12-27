@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { COLOURS, LIGHT_COLOURS, NEAR_BLACK, QUIET, ROW_STEP, WARM_WHITE } from '../config/colours.ts'
+import { COLOURS, KEY_STEP, LIGHT_COLOURS, NEAR_BLACK, QUIET, ROW_STEP, WARM_WHITE } from '../config/colours.ts'
 import { contrast, darkBehind, mix, pairAt, stillPairAt } from './colours.ts'
 
 test('contrast: the WCAG ratio, either way round', () => {
@@ -21,6 +21,13 @@ test('every colour reads: 7 on the clock, 4.5 for quiet text on a panel and its 
     assert.ok(contrast(ground, ink) >= 7, ground)
     for (const under of [ground, mix(ground, ink, ROW_STEP)])
       assert.ok(contrast(mix(under, ink, QUIET), under) >= 4.5, ground)
+  }
+})
+
+test('the alarm\'s Snooze key, a step from its ground, keeps its words at 4.5', () => {
+  for (const pair of COLOURS) {
+    const { ground, ink } = darkBehind(pair)
+    assert.ok(contrast(mix(ground, ink, KEY_STEP), ink) >= 4.5, pair.ground)
   }
 })
 

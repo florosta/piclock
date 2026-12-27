@@ -144,11 +144,13 @@ export function boxesAt(minute: number, width: number): Box[] {
   return place(minute, STACKS[k], width, wayFor(minute, k)!)
 }
 
-/** Four equal boxes, two above two, on the rows: what the area has over goes between them. */
+/** Two above two, on the rows and a gap apart: a row that cannot be shared goes to the lower two. */
 export function twoByTwo({ x, y, w, h }: Box): Box[] {
   const { gap, row } = STAGE
-  const each = { w: (w - gap) / 2, h: Math.floor((h - gap) / 2 / row) * row }
-  return [y, y + h - each.h].flatMap(top => [x, x + w - each.w].map(left => ({ x: left, y: top, ...each })))
+  const width = (w - gap) / 2
+  const upper = Math.floor((h - gap) / 2 / row) * row
+  return [{ y, h: upper }, { y: y + upper + gap, h: h - gap - upper }]
+    .flatMap(tier => [x, x + w - width].map(left => ({ x: left, w: width, ...tier })))
 }
 
 /** The boxes part way through a glide, 0–1 of its time: fast at first, then slowing to land. */
