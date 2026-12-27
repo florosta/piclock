@@ -1,6 +1,6 @@
 /**
  * What the alarm plays: the day's own piece, made ahead of time, or the bundled
- * one if that is missing. It repeats until someone answers. Ringing never
+ * one if that is missing. It repeats until stopped. Ringing never
  * waits: by then everything is a file on disk. The voice is a second version of
  * the start, used only if it was ready in time.
  */

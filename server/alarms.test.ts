@@ -15,19 +15,20 @@ function setup(t: { after: (fn: () => void) => void }) {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const log: string[] = []
   let time = at(0, 0)
+  let quiets = 0
   const boot = (when: Date) => {
     time = when
     const clock = createAlarmClock({
       dir,
       startSound: v => { log.push(`ring ${v}`); return v ?? '40%' },
       stopSound: v => { log.push(`quiet ${v}`) },
-      onRing: () => {}, onQuiet: () => {},
+      onRing: () => {}, onQuiet: () => { quiets++ },
       now: () => time,
     })
     clock.start()
     return { ...clock, tickAt: (d: Date) => { time = d; clock.tick() } }
   }
-  return { dir, log, boot }
+  return { dir, log, quiets: () => quiets, boot }
 }
 
 test('rings once at its time, and again the next day', t => {
@@ -86,6 +87,28 @@ test('a restart while ringing rings on, and still restores the original volume',
   boot(at(7, 31)).dismiss()
   assert.deepEqual(log, ['ring null', 'ring 40%', 'quiet 40%'])
   boot(at(7, 32)); assert.equal(log.length, 3)
+})
+
+test('gives up after five minutes unanswered, and rings again the next day', t => {
+  const { log, boot } = setup(t)
+  const clock = boot(at(0, 0, 0, 4)); clock.add(weekday)
+  clock.tickAt(at(7, 30, 0, 4))
+  clock.tickAt(at(7, 34, 59, 4)); assert.equal(clock.ringing()?.time, '07:30')
+  clock.tickAt(at(7, 35, 0, 4)); assert.equal(clock.ringing(), null)
+  clock.tickAt(at(7, 35, 10, 4))
+  assert.deepEqual(log, ['ring null', 'quiet 40%'])
+  clock.tickAt(at(7, 30, 0, 5)); assert.equal(log.length, 3)
+})
+
+test('giving up tells the page, and leaves another alarm\'s snooze alone', t => {
+  const { log, quiets, boot } = setup(t)
+  const clock = boot(at(0, 0)); clock.add(weekday); clock.add({ ...weekday, time: '07:32' })
+  clock.tickAt(at(7, 30)); clock.snooze(9)
+  clock.tickAt(at(7, 32)); clock.tickAt(at(7, 37))
+  assert.equal(quiets(), 2)
+  assert.deepEqual(clock.snoozedUntil(), at(7, 39))
+  clock.tickAt(at(7, 39)); assert.equal(clock.ringing()?.time, '07:30')
+  assert.equal(log.length, 5)
 })
 
 test('ringing when the server died hours ago: silent, volume restored', t => {

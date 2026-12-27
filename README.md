@@ -137,7 +137,7 @@ echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/picloc
 - Pick days for a recurring alarm, or `1×` for one that rings once and turns itself off
 - If the Pi was off at the time, the alarm still rings, up to an hour late
 - The music is composed on the Pi from the date, weather, temperature and sunrise. It rises
-  over 12 to 18 seconds and repeats until you answer
+  over 12 to 18 seconds and repeats until you answer, or for 5 minutes
 - With the voice installed, it says the time and the day's weather over the quiet opening
 - If Home Assistant is down, the alarm still rings
 
