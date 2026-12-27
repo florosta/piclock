@@ -3,10 +3,10 @@ import { STAGE } from '../config/clock'
 import { useOpenRow } from '../hooks/useOpenRow'
 import { DAY_NAMES, daysText, minuteStepped, WEEK } from '../lib/alarms'
 import type { Alarm } from '../types'
-import ListStatus from '../ui/ListStatus'
+import Icon from '../ui/Icon'
 import NumberColumn, { Colon } from '../ui/NumberColumn'
 import Scroller from '../ui/Scroller'
-import Sheet, { HeadPlus } from '../ui/Sheet'
+import Sheet from '../ui/Sheet'
 import { u } from '../ui/stage'
 import { s as sheet } from '../ui/styles'
 import SwipeRow, { Bin } from '../ui/SwipeRow'
@@ -41,13 +41,8 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
 
   if (form === null) {
     return (
-      <Sheet
-        title="Alarms"
-        shown={`${alarms.map(a => a.id)} ${deletedId}`}
-        onClose={onClose}
-        actions={<HeadPlus label="New alarm" onClick={() => setForm('new')} />}
-      >
-        <AlarmList alarms={alarms} loading={loading} onOpen={setForm} onToggle={onToggle} onDelete={remove} />
+      <Sheet title="Alarms" shown={`${alarms.map(a => a.id)} ${deletedId}`} onClose={onClose}>
+        <AlarmList alarms={alarms} loading={loading} onNew={() => setForm('new')} onOpen={setForm} onToggle={onToggle} onDelete={remove} />
       </Sheet>
     )
   }
@@ -69,9 +64,10 @@ export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle,
   )
 }
 
-function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
+function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   alarms: Alarm[]
   loading: boolean
+  onNew: () => void
   onOpen: (alarm: Alarm) => void
   onToggle: (id: string) => void
   onDelete: (id: string) => void
@@ -81,8 +77,6 @@ function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
-        <ListStatus loading={loading} error={null} empty={alarms.length === 0 ? 'No alarms' : null} />
-
         {alarms.map(alarm => (
           <SwipeRow
             key={alarm.id}
@@ -112,6 +106,15 @@ function AlarmList({ alarms, loading, onOpen, onToggle, onDelete }: {
             </div>
           </SwipeRow>
         ))}
+
+        {loading
+          ? <div style={sheet.status}>Loading…</div>
+          : (
+            <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
+              <Icon name="plus" style={s.plus} />
+              New alarm
+            </Touchable>
+          )}
       </div>
     </Scroller>
   )
@@ -203,6 +206,10 @@ const s: Record<string, React.CSSProperties> = {
   time: { fontSize: u(60), letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums' },
   days: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   quiet: { color: 'var(--quiet)' },
+  // As high as an alarm, in a column.
+  new: { flex: 'none' },
+  // Less the space around the icon's shape, so that it stands under the times.
+  plus: { fontSize: u(48), margin: `0 ${u(-6)}` },
   state: { ...key, flex: 'none', width: u(144), height: u(ROW) },
 
   // The digits' feet are at 310 on the screen, as the night hours' are.
