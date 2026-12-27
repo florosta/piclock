@@ -50,7 +50,8 @@ Everything else below is a proposal.
 ```
 
 **Grid.** The face is drawn in a 1280×720 space of 60 rows, 12 high: one row a second. Every straight
-horizontal edge of a number sits on a row, so the colour always lands on an edge.
+horizontal edge of a number's outline sits on a row, so the colour lands on an edge. Only the small holes
+may be half a row off, as being in the middle matters more there.
 
 **Stacks.** Nine arrangements, as `STACKS` in the mockup. The rules they and the layout keep:
 
@@ -178,7 +179,8 @@ request 15). The branch `clock-reaches-sides` is older.
 5. **Settings and the clear-out.**
 
 The Slab numbers are being redrawn with one radius in a separate session. Step 1 can start with the
-present drawing; the radius's value is needed by step 2.
+present drawing; the radius's value is needed by step 2. (Flo chose the redraw on 27 December: one radius
+of 48, and cuts and holes that stay one size however big the number.)
 
 ## How we know it works
 

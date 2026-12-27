@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Branch `slab-clock` from `origin/main`, in its own worktree. Commit the spec and this plan first.
-- Stage space 1280×720, 60 rows of 12. Edge 24, gap 12, side bar 390 (numbers get 890 with it open).
+- Stage space 1280×720, 60 rows of 12. Edge 24, gap 12, side bar 396 (numbers get 884 with it open; 24 between them and the keys).
 - The stage is sized in `--u: calc(min(100vw, 177.78vh) / 1280)`, centred. Panels keep `vw`.
 - Near-black `#0a0a0a`, warm white `#f6eedd`. Clock colours: contrast 7 or more. Panel text: 4.5 or more.
 - Never more than two digits on one horizontal line.
@@ -56,7 +56,7 @@
 **Produces:**
 ```ts
 // config/clock.ts
-export const STAGE = { width: 1280, height: 720, row: 12, edge: 24, gap: 12, bar: 390 }
+export const STAGE = { width: 1280, height: 720, row: 12, edge: 24, gap: 12, bar: 396 }
 export const GLIDE_MS = 380, SLIDE_MS = 300, BAR_CLOSE_MS = 6000
 // lib/slab.ts
 export interface Box { x: number; y: number; w: number; h: number }
@@ -68,14 +68,14 @@ export function flatness(digit: number, box: Box): number   // over 1 is too fla
 export const STACK_COUNT = 9
 export function digitsAt(minute: number): number[]          // minute of the day, 0–1439
 export function stackAt(minute: number): number             // 0–8
-export function boxesAt(minute: number, width: number): Box[]   // width: 1280 or 890
+export function boxesAt(minute: number, width: number): Box[]   // width: 1280 or 884
 export function twoByTwo(area: Box): Box[]                  // four equal boxes, for the alarm
 ```
 
 - [ ] **Step 1: Write the failing tests.** `slab.test.ts`: for every digit, at `leastSize`, 304×330 and 600×400 rounded to rows: every `y` in the path's straight horizontal segments is a multiple of 12, no coordinate is outside the box, and all four sides are touched. `stacks.test.ts`:
 
 ```ts
-const WIDTHS = [1280, 890]
+const WIDTHS = [1280, 884]
 const everyMinute = Array.from({ length: 1440 }, (_, n) => n)
 
 test('no line across the screen meets more than two digits', () => {
@@ -194,7 +194,7 @@ export function useSideBar(o: { playing: boolean; still: boolean; asleep: boolea
 - [ ] **Step 1: Write the failing tests:** a tap opens, a second closes; while playing a tap changes nothing and `barCloses` is false; `stop` leaves it open with the 6 s running; `held` stops the 6 s and `up` restarts it; `wake` opens; `still` hides it even while playing, and `wake` then shows it; `idle` closes only when not playing.
 - [ ] **Step 2: Run `npm test`.** Expected: FAIL. Implement `sideBar.ts`. Expected: PASS.
 - [ ] **Step 3: `useSideBar`.** `wake` when `asleep` goes from true to false. `NightFace` already swallows that touch's tap, so it opens the bar and presses nothing. Pointer down and up are listened for on the document.
-- [ ] **Step 4: Draw the bar** in both colour layers, in stage units, from the mockup's `KEYS`, `COG`, `COG_AT`, `BX`, `BW` and `CORNER`. Top line: weather icon, temperature, "Sun 27", cog. Then show and title, one line each with an ellipsis; progress bar, with the sleep stretch at half strength; the five keys. The alarm key shows the next time, with its day above it if there is one. It slides in over `SLIDE_MS` as the boxes glide to `boxesAt(minute, 890)`.
+- [ ] **Step 4: Draw the bar** in both colour layers, in stage units, from the mockup's `KEYS`, `COG`, `COG_AT`, `BX`, `BW` and `CORNER`. Top line: weather icon, temperature, "Sun 27", cog. Then show and title, one line each with an ellipsis; progress bar, with the sleep stretch at half strength; the five keys. The alarm key shows the next time, with its day above it if there is one. It slides in over `SLIDE_MS` as the boxes glide to `boxesAt(minute, 884)`.
 - [ ] **Step 5: Lay the touch layer over it:** one transparent `Touchable` per key and for the cog, and the scrub area (bar height plus 24 each side). Add `--press: rgba(128, 128, 128, 0.35)`, shown on `pointerdown`: it reads on both inks. Keep `repeat` on back 20 s, `disabled` with nothing selected (drawn at `--o-disabled`), and today's labels. Move the scrub handlers across unchanged.
 - [ ] **Step 6: Remove Task 3's strip.**
 - [ ] **Step 7: Check in the browser:** all five keys, the cog, seek by dragging, hold to rewind for 8 s while paused, a press held across a minute change, bar open through play and closed 6 s after pause.
