@@ -16,7 +16,8 @@ export async function readForecast(ha: HA, request: typeof fetch = fetch): Promi
   const ask = async <T>(path: string, body?: unknown): Promise<T | null> => {
     const r = await askHA(ha, path, { body, signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS), request })
     if (!r.ok) throw new Error(`Home Assistant said ${r.status}`)
-    return await r.json() as T | null
+    // The parse error quotes the start of the answer; the status alone goes on.
+    return await r.json().catch(() => { throw new Error(`Home Assistant said ${r.status}, unreadably`) }) as T | null
   }
   try {
     const [answer, state] = await Promise.all([
