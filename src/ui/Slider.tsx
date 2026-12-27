@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { Limit } from '../config/settings'
 import { stepped } from '../lib/settings'
 import { filled, slidTo } from '../lib/slider'
+import { swipeAxis, type SwipeAxis } from '../lib/swipe'
 import Icon from './Icon'
 import type { IconName } from './Icon'
 import { u } from './stage'
@@ -26,23 +27,24 @@ export default function Slider({ icon, label, spoken = label, note, value, shown
   limit: Limit
   onChange: (value: number) => void
 }) {
-  const drag = useRef<{ id: number; x: number; from: number; at: number; moved: boolean } | null>(null)
+  const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; axis: SwipeAxis } | null>(null)
 
   function onPointerDown(e: React.PointerEvent) {
     e.stopPropagation()  // nothing around it may take the drag for its own
     if (!e.isPrimary || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)  // the finger may leave the row
-    drag.current = { id: e.pointerId, x: e.clientX, from: value, at: value, moved: false }
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: value, at: value, axis: 'undecided' }
   }
 
   function onPointerMove(e: React.PointerEvent) {
     const d = drag.current
     if (d?.id !== e.pointerId) return
     const dx = e.clientX - d.x
-    d.moved ||= Math.abs(dx) > DRAG_SLOP
-    if (!d.moved) return
+    if (d.axis === 'undecided') d.axis = swipeAxis(dx, e.clientY - d.y, DRAG_SLOP)
+    if (d.axis !== 'horizontal') return
     const next = slidTo(d.from, dx, e.currentTarget.clientWidth, limit)
-    if (next === d.at) return
+    // Both: the value may have gone back, not saved, or not be drawn yet since the last move.
+    if (next === value && next === d.at) return
     d.at = next
     onChange(next)
   }
@@ -73,7 +75,7 @@ export default function Slider({ icon, label, spoken = label, note, value, shown
     <div
       role="slider"
       tabIndex={0}
-      aria-label={spoken}
+      aria-label={note ? `${spoken}, ${note}` : spoken}
       aria-valuemin={limit.min}
       aria-valuemax={limit.max}
       aria-valuenow={value}
