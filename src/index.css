@@ -27,6 +27,7 @@
   --o-full: 1;
   --o-secondary: 0.65;
   --o-disabled: 0.18;
+  --o-pressed: 0.35;     /* a symbol or word with no block of its own, while a finger is on it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
   /* Type scale — every font-size in the app comes from here */
@@ -103,6 +104,10 @@ button { -webkit-user-select: none; user-select: none; }
 /* Laid over all of a pressed thing, a cover included (ui/Touchable) */
 .pressed { position: relative; }
 .pressed::after { content: ''; position: absolute; inset: 0; background: var(--press); }
+
+/* The side bar's cog is drawn apart from its touch, and in both colour layers (views/SideBar): its
+   press reaches the drawings from here, with nothing drawn again. */
+body:has([data-cog-key] > .pressed) [data-cog] { opacity: var(--o-pressed); }
 
 /* The side bar, the panels and a swiped row */
 @media (prefers-reduced-motion: reduce) {

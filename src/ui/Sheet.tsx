@@ -35,14 +35,14 @@ export default function Sheet({ title, onClose, actions, onBack, children }: Pro
       <div style={s.head}>
         <div style={s.left}>
           {onBack
-            ? <Touchable aria-label={`Back, ${title}`} onClick={onBack} style={{ ...s.key, ...s.back }}>
+            ? <Touchable aria-label={`Back, ${title}`} onClick={onBack} style={{ ...s.key, ...s.back }} pressStyle={s.pressed}>
                 <Icon name="back" style={s.arrow} />
                 {name}
               </Touchable>
             : <div style={s.name}>{name}</div>}
         </div>
         {actions}
-        <Touchable aria-label="Close" onClick={onClose} style={{ ...s.key, ...s.close }}>
+        <Touchable aria-label="Close" onClick={onClose} style={{ ...s.key, ...s.close }} pressStyle={s.pressed}>
           <Icon name="close" style={s.cross} />
         </Touchable>
       </div>
@@ -59,7 +59,7 @@ export function HeadToggle({ label, on, onClick, children }: {
   children: React.ReactNode
 }) {
   return (
-    <Touchable aria-label={label} aria-pressed={on} onClick={onClick} style={{ ...s.key, ...s.toggle }}>
+    <Touchable aria-label={label} aria-pressed={on} onClick={onClick} style={{ ...s.key, ...s.toggle }} pressStyle={s.pressed}>
       <span style={{ ...s.word, ...(on ? s.wordOn : {}) }}>{children}</span>
     </Touchable>
   )
@@ -84,6 +84,8 @@ const s: Record<string, React.CSSProperties> = {
     background: 'none', borderRadius: `0 0 ${u(CORNER)} ${u(CORNER)}`,
     fontSize: 'inherit', fontWeight: 'inherit',
   },
+  // No block, so no grey box: what is on the key dims.
+  pressed: { opacity: 'var(--o-pressed)' },
   back: { width: 'auto', flexShrink: 1, minWidth: 0, gap: u(24), marginLeft: u(-STAGE.gap), padding: `${u(12)} ${u(24)} 0 ${u(STAGE.gap)}` },
   arrow: { fontSize: u(43.2), margin: `0 ${u(-18)} 0 ${u(-5.4)}` },
   close: { justifyContent: 'flex-end', paddingRight: u(STAGE.edge) },
