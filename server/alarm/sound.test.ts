@@ -5,8 +5,7 @@ import type { ChildProcess } from 'node:child_process'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { ALARM_VOLUME } from '../../src/config/alarmSound.ts'
-import { createAlarmSound, parseVolume, type AlarmSoundDeps } from './sound.ts'
+import { createAlarmSound, type AlarmSoundDeps } from './sound.ts'
 import { RATE, wav } from './synth.ts'
 
 const HOUR = 3_600_000
@@ -28,6 +27,7 @@ function setup(t: TestContext, over: Partial<AlarmSoundDeps> = {}) {
   const composed: string[] = []
   const sound = createAlarmSound({
     cache, sounds,
+    volume: () => 85,
     setVolume: v => volumes.push(v),
     readDay: async () => ({ date: '2027-01-04' }),
     compose: async (folder, day) => { composed.push(day.date); add(folder, `${day.date}-start.wav`, `${day.date}-loop.wav`) },
@@ -52,7 +52,7 @@ test('plays the day\'s piece at the alarm\'s volume, and only that, until answer
   wait(HOUR)
   assert.deepEqual(files(), ['2027-01-04-start.wav'])
   assert.ok(!players[0].killed)
-  assert.deepEqual(volumes, [ALARM_VOLUME])
+  assert.deepEqual(volumes, [85])
 })
 
 test('nothing composed, or only half of it: the bundled piece', t => {
@@ -115,9 +115,13 @@ test('prepare: a composer that fails is tried twice, and does not throw', async 
   sound.ring(); assert.deepEqual(files(), ['morning-start.mp3'])
 })
 
-test('parseVolume: a percent, or the default', () => {
-  assert.equal(parseVolume('60'), 60)
-  for (const bad of [undefined, '', ' ', 'loud', '0', '-5', '250']) assert.equal(parseVolume(bad), ALARM_VOLUME)
+test('the volume is read as it rings, and holds until it stops', t => {
+  let level = 60
+  const { sound, players, volumes, wait } = setup(t, { volume: () => level })
+  sound.ring(); level = 30
+  players[0].emit('close'); wait(2000)
+  assert.deepEqual(volumes, [60, 60])
+  sound.ring(); assert.equal(volumes.at(-1), 30)
 })
 
 /** A sound with real files behind it, for the voice to be mixed into. */
@@ -156,7 +160,7 @@ test('the voice: not when it rings late or early, or after a restart', async t =
   clock.now = before(-20); sound.ring()
   clock.now = before(3); sound.ring()
   clock.now = morning
-  createAlarmSound({ cache, sounds, setVolume: () => {}, readDay: async () => ({ date: '' }), now: () => morning,
+  createAlarmSound({ cache, sounds, volume: () => 85, setVolume: () => {}, readDay: async () => ({ date: '' }), now: () => morning,
     play: args => { assert.ok(!args.some(a => a.includes('voiced'))); return new EventEmitter() as ChildProcess } }).ring()
   assert.deepEqual(files(), ['2027-01-04-start.wav', '2027-01-04-start.wav'])
 })
@@ -182,4 +186,21 @@ test('the voice: a failure is tried twice, and the music plays without it', asyn
       clock.now = morning; sound.ring(); assert.deepEqual(files(), ['2027-01-04-start.wav'])
     })
   }
+})
+
+test('the voice: off, no clip is made; back on, one is', async t => {
+  let voice = false
+  const { sound, said } = withVoice(t, { voice: () => voice })
+  for (let i = 0; i < 3; i++) await sound.prepare(morning)
+  assert.deepEqual(said, [])
+  voice = true; await sound.prepare(morning)
+  assert.deepEqual(said, [[morning, false]])
+})
+
+test('the voice: turned off after her clip was made, the music plays alone', async t => {
+  let voice = true
+  const { sound, clock, files } = withVoice(t, { voice: () => voice })
+  await sound.prepare(morning); voice = false
+  clock.now = morning; sound.ring()
+  assert.deepEqual(files(), ['2027-01-04-start.wav'])
 })

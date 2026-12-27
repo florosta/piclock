@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { SNOOZE_MINUTES } from '../config/alarms'
 import { findNextAlarm, nextAlarmLabel } from '../lib/alarms'
+import { listenToServer } from '../lib/serverEvents'
 import type { Alarm } from '../types'
 
 /** How often the next alarm is worked out again as time passes. */
@@ -25,17 +25,16 @@ export function useAlarms() {
   useEffect(() => {
     fetchAlarms()
 
-    const es = new EventSource('/api/events')
-    // Re-fetch on reconnect so alarms stay current after server restarts
-    es.addEventListener('open', () => fetchAlarms())
-    es.addEventListener('alarm', (e: MessageEvent) => {
-      const { alarm } = JSON.parse(e.data)
-      setFiringAlarm(alarm)
-      fetchAlarms()  // a one-off has just turned itself off
+    return listenToServer({
+      // Re-fetch on reconnect so alarms stay current after server restarts
+      open: fetchAlarms,
+      alarm: ({ alarm }: { alarm: Alarm }) => {
+        setFiringAlarm(alarm)
+        fetchAlarms()  // a one-off has just turned itself off
+      },
+      // Also sent on connecting when nothing is ringing, so a stale overlay clears.
+      'alarm-dismissed': () => setFiringAlarm(null),
     })
-    // Also sent on connecting when nothing is ringing, so a stale overlay clears.
-    es.addEventListener('alarm-dismissed', () => setFiringAlarm(null))
-    return () => es.close()
   }, [])
 
   // The list only ever shows what the server saved: after any change, whether or
@@ -68,12 +67,9 @@ export function useAlarms() {
     setFiringAlarm(null)
   }
 
-  async function snooze(minutes = SNOOZE_MINUTES) {
-    await fetch('/api/alarm/snooze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ minutes }),
-    })
+  /** For as long as Settings says, which the server knows. */
+  async function snooze() {
+    await fetch('/api/alarm/snooze', { method: 'POST' })
     setFiringAlarm(null)
   }
 

@@ -1,13 +1,39 @@
 import { useEffect, useState } from 'react'
 import { findClockFace } from '../config/clockFaces'
 import type { ClockFace } from '../config/clockFaces'
-import type { BacklightState } from './useBacklight'
+import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
+import type { SavedSettings, Settings } from '../config/settings'
+import { listenToServer } from '../lib/serverEvents'
+import { readSaved } from '../lib/settings'
+import { createSettingsSync } from '../lib/settingsSync'
 
-const COLOUR_KEY = 'piclock-accent'
-const DEFAULT_COLOUR = '#e8c97a'
-const FACE_KEY = 'piclock-clock-face'
-// Stored as 'off' when turned off; anything else, including nothing yet, is on.
-const LEVELLING_KEY = 'piclock-speech-levelling'
+// The server keeps the settings. This copy only draws the right colour and face
+// before it has answered.
+const COPY_KEY = 'piclock-settings'
+
+function readCopy(): Settings {
+  try {
+    return { ...DEFAULT_SETTINGS, ...readSaved(JSON.parse(localStorage.getItem(COPY_KEY) ?? '{}')) }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+function writeCopy(settings: Settings) {
+  try { localStorage.setItem(COPY_KEY, JSON.stringify(settings)) } catch { /* the next first draw is the default */ }
+}
+
+async function send(change: Partial<Settings>): Promise<SavedSettings> {
+  const res = await fetch('/api/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(change),
+    keepalive: true,  // may still arrive if the page closes meanwhile
+    signal: AbortSignal.timeout(SETTINGS_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(String(res.status))
+  return res.json()
+}
 
 function applyAccent(hex: string) {
   const n = parseInt(hex.slice(1), 16)
@@ -21,62 +47,53 @@ function applyAccent(hex: string) {
 }
 
 export interface SettingsState {
-  brightness: number
-  setBrightness: (value: number) => void
-  shutdown: () => void
+  values: Settings
+  /** Shows at once, on this page; saved, and on every other page, a moment later. */
+  change: (change: Partial<Settings>) => void
+  clockFace: ClockFace
+  shutdown: () => Promise<void>
   /** Leaves the clock for the Pi's desktop, which closes this page. False if it did not open. */
   openDesktop: () => Promise<boolean>
-  accentColor: string
-  setAccentColor: (hex: string) => void
-  clockFace: ClockFace
-  setClockFace: (face: ClockFace) => void
-  speechLevelling: boolean
-  setSpeechLevelling: (on: boolean) => void
 }
 
-export function useSettings(backlight: BacklightState): SettingsState {
-  const [accentColor, setAccentColorState] = useState(
-    () => localStorage.getItem(COLOUR_KEY) ?? DEFAULT_COLOUR
-  )
-  const [clockFace, setClockFaceState] = useState(
-    () => findClockFace(localStorage.getItem(FACE_KEY))
-  )
-  const [speechLevelling, setSpeechLevellingState] = useState(
-    () => localStorage.getItem(LEVELLING_KEY) !== 'off'
-  )
+export function useSettings(): SettingsState {
+  const [values, setValues] = useState(readCopy)
+  const [sync] = useState(() => createSettingsSync({ initial: values, send, onChange: setValues }))
 
-  useEffect(() => { applyAccent(accentColor) }, [accentColor])
+  // Sent on connecting too, so a page is never left behind by a restart.
+  useEffect(() => listenToServer({ settings: sync.receive }), [sync])
 
-  function shutdown() {
-    fetch('/api/system/shutdown', { method: 'POST' }).catch(() => {})
+  // The end of a drag may still be unsent when the page closes, or is left on a phone. A last
+  // try, as the browser may drop it.
+  useEffect(() => {
+    const leaving = () => { if (document.visibilityState === 'hidden') void sync.flush() }
+    const closing = () => { void sync.flush() }
+    document.addEventListener('visibilitychange', leaving)
+    window.addEventListener('pagehide', closing)
+    return () => {
+      document.removeEventListener('visibilitychange', leaving)
+      window.removeEventListener('pagehide', closing)
+    }
+  }, [sync])
+
+  useEffect(() => { writeCopy(values) }, [values])
+  useEffect(() => { applyAccent(values.accentColor) }, [values.accentColor])
+
+  // Both of these close the page, so anything not yet saved goes first.
+  async function shutdown() {
+    await sync.flush()
+    await fetch('/api/system/shutdown', { method: 'POST' }).catch(() => {})
   }
 
-  function openDesktop() {
+  async function openDesktop() {
+    await sync.flush()
     return fetch('/api/system/desktop', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // The desktop has no night face, so it needs the daytime level to be readable.
-      body: JSON.stringify({ brightness: backlight.dayBrightness }),
+      body: JSON.stringify({ brightness: values.dayBrightness }),
     }).then(r => r.ok, () => false)
   }
 
-  function setAccentColor(hex: string) {
-    localStorage.setItem(COLOUR_KEY, hex)
-    setAccentColorState(hex)
-  }
-
-  function setClockFace(face: ClockFace) {
-    localStorage.setItem(FACE_KEY, face.id)
-    setClockFaceState(face)
-  }
-
-  function setSpeechLevelling(on: boolean) {
-    localStorage.setItem(LEVELLING_KEY, on ? 'on' : 'off')
-    setSpeechLevellingState(on)
-  }
-
-  return {
-    brightness: backlight.brightness, setBrightness: backlight.setBrightness, shutdown, openDesktop,
-    accentColor, setAccentColor, clockFace, setClockFace, speechLevelling, setSpeechLevelling,
-  }
+  return { values, change: sync.change, clockFace: findClockFace(values.clockFace), shutdown, openDesktop }
 }

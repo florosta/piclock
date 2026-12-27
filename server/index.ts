@@ -7,13 +7,15 @@ import { fileURLToPath } from 'url'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
-import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
+import { ALARM_TICK_MS } from '../src/config/alarms.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
+import { parseSettings } from '../src/lib/settings.ts'
 import { readDay } from './alarm/day.ts'
-import { createAlarmSound, parseVolume, stopStrayPlayers } from './alarm/sound.ts'
+import { createAlarmSound, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { createSay } from './voice/say.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
+import { createSettings } from './settings.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -37,6 +39,8 @@ function broadcast(event: string, data: unknown) {
   for (const send of sseClients) send(event, data)
 }
 
+const settings = createSettings(path.join(__dirname, '..'))
+
 app.get('/api/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache')
@@ -47,11 +51,30 @@ app.get('/api/events', (req, res) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
   sseClients.add(send)
+  send('settings', settings.saved())
   // Where things stand, so a page that loads or reconnects mid-alarm can stop it.
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })
   else send('alarm-dismissed', {})
   req.on('close', () => sseClients.delete(send))
+})
+
+// ---------------------------------------------------------------------------
+// Settings — every page hears of a change, whichever one made it
+// ---------------------------------------------------------------------------
+
+app.patch('/api/settings', (req, res) => {
+  const change = parseSettings(req.body)
+  if (!change) return res.status(400).json({ error: 'invalid settings' })
+  let saved
+  try {
+    saved = settings.update(change)
+  } catch (e) {
+    console.error('settings.json not saved:', e instanceof Error ? e.message : e)
+    return res.status(500).json({ error: 'not saved' })
+  }
+  broadcast('settings', saved)
+  res.json(saved)
 })
 
 // ---------------------------------------------------------------------------
@@ -102,10 +125,11 @@ const alarmSound = createAlarmSound({
   cache: alarmCache,
   sounds: path.join(__dirname, '../sounds'),
   override: process.env.ALARM_SOUND,
-  volume: parseVolume(process.env.ALARM_VOLUME),
+  volume: () => settings.get().alarmVolume,
   setVolume: setAlarmVolume,
   readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
   say: createSay(alarmCache, { url: HA_URL, token: HA_TOKEN }),
+  voice: () => settings.get().alarmVoice,
 })
 if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
 
@@ -343,7 +367,7 @@ app.post('/api/alarm/dismiss', (_req, res) => {
 
 app.post('/api/alarm/snooze', (req, res) => {
   const asked = req.body?.minutes
-  const minutes = Number.isFinite(asked) && asked > 0 ? asked : SNOOZE_MINUTES
+  const minutes = Number.isFinite(asked) && asked > 0 ? asked : settings.get().snoozeMinutes
   alarmClock.snooze(minutes)
   res.json({ ok: true, snoozeMinutes: minutes })
 })
@@ -443,7 +467,8 @@ console.log(
                                       'volume: no backend found — clients will fall back to player gain'
 )
 
-// wpctl linear amplitude range for the volume slider.
+// wpctl's range for the volume slider. wpctl cubes the number it is given to get the
+// amplitude, and sliderToWpctl squares the percent first, so low percents are very quiet.
 // MAX is where the Pi's output saturates; MIN is 0 (full silence at 0%).
 const WPCTL_MIN = 0
 const WPCTL_MAX = 0.25

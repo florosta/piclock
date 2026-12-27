@@ -20,12 +20,16 @@ export interface ClockEntity {
 interface Props {
   player: PlayerState
   face: ClockFace
+  /** Whether the colon swells and fades. */
+  colonPulse: boolean
   /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
   night: boolean
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
   nextAlarm: string | null
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
   clockEntities: ClockEntity[]
+  /** Plays, and arms the sleep timer. */
+  onPlay: () => void
   onShowPicker: () => void
   onShowAlarms: () => void
   onShowHA: () => void
@@ -33,7 +37,7 @@ interface Props {
 }
 
 export default function ClockView({
-  player, face, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
+  player, face, colonPulse, night, nextAlarm, clockEntities, onPlay, onShowPicker, onShowAlarms, onShowHA, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -42,7 +46,7 @@ export default function ClockView({
     return () => clearInterval(id)
   }, [])
 
-  const { currentEpisode, playing, progress, sleepTimer, play, stop, skip, seekTo, setSleepTimer, cancelSleepTimer } = player
+  const { currentEpisode, playing, progress, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
 
   const scrubbing = useRef(false)
   const [scrubRatio, setScrubRatio] = useState<number | null>(null)
@@ -73,12 +77,12 @@ export default function ClockView({
     seekTo(ratio)
   }
 
-  // Pressing play always arms a 15-min sleep timer — intentional bedtime UX.
+  // Pressing play always arms the sleep timer — intentional bedtime UX.
   // One key plays and pauses, and always shows which it will do; the timer shows
   // on the progress bar, as the stretch still to play.
   function togglePlay() {
     if (playing) { stop(); cancelSleepTimer() }
-    else { play(); setSleepTimer(15) }
+    else onPlay()
   }
 
   const position = scrubRatio ?? progress
@@ -110,7 +114,7 @@ export default function ClockView({
       </div>
 
       <div style={s.clock}>
-        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse style={s.time} />
+        <ClockTime face={face} at={now} size="var(--t-display)" fill={CLOCK_INK} pulse={colonPulse} style={s.time} />
       </div>
 
       <div style={s.strip}>
@@ -257,7 +261,7 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   time: {
-    textShadow: '0 0 60px rgba(232,201,122,0.2)',
+    textShadow: '0 0 60px var(--amber-glow)',
   },
   strip: {
     position: 'relative',

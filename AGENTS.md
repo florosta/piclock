@@ -17,15 +17,16 @@ src/
                          list fails: ABS starts after the page); shared by client and server
     alarms.ts          — ALARM_GRACE_MS (how late a missed alarm still rings: 1 h),
                          ALARM_RING_MS (when an unanswered one gives up: 5 min),
-                         ALARM_TICK_MS, SNOOZE_MINUTES; shared by client and server
-    alarmSound.ts      — what the alarm plays: the rise (RISE_S), ALARM_VOLUME, when to
+                         ALARM_TICK_MS; shared by client and server
+    settings.ts        — every setting's type, default and limits (DEFAULT_SETTINGS, LIMITS),
+                         SAVE_DELAY_MS, SETTINGS_TIMEOUT_MS; shared by client and server
+    alarmSound.ts      — what the alarm plays: the rise (RISE_S), when to
                          compose, the HA entities read
     voice.ts           — what the alarm's voice mentions (when the day ends, how windy is
                          windy), and Alba's pace
     clockFaces.ts      — the fonts the clock and the alarm can be drawn in, with each
                          one's measured size and position; findClockFace (+ test)
-    screen.ts          — backlight levels, idle times, the hours that count as night
-                         (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
+    screen.ts          — the backlight's range and idle levels, idle times, WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
                          LEVELLER, MAKEUP_GAIN, LIMITER), RESUME_TIMEOUT_MS,
                          GAIN_SMOOTHING_S. MAKEUP_GAIN is a trim that
@@ -38,6 +39,12 @@ src/
     alarms.ts          — pure schedule: next/last occurrence, isDue, the next alarm
                          and its label ("Mon 07:30" past 24 h) (+ test)
     screen.ts          — pure: isNight, screenLevel (+ test)
+    settings.ts        — pure: parseSettings (a change, all or nothing), readSaved (a file,
+                         dropping what is bad), stepped (+ test)
+    serverEvents.ts    — listenToServer: the page's one SSE stream, shared by the hooks (+ test)
+    settingsSync.ts    — createSettingsSync: a page's view of the server's settings. A change
+                         shows at once, is sent at once (a drag: its first step and its last), and
+                         goes back if not saved (+ test)
     fitInk.ts          — pure: the size at which a text's ink fills a box (+ test)
     swipe.ts           — pure swipe-to-reveal decisions: axis, clamped offset,
                          snap open (+ swipe.test.ts)
@@ -59,17 +66,18 @@ src/
                          from /api/podcasts
     useAlarms.ts       — alarm CRUD (always read back from the server), SSE listener,
                          firingAlarm state, the next alarm's label
-    useBacklight.ts    — the panel's state: brightness (day and night remembered apart),
-                         night, asleep, and the shield that stops the waking touch
-                         pressing anything. Full while an alarm rings. Only the kiosk
-                         (localhost) dims or sleeps, never a browser on the LAN
+    useBacklight.ts    — the panel's state: night, asleep, and the shield that stops the waking
+                         touch pressing anything. Sets the level from the settings. Full while an
+                         alarm rings. Only the kiosk (localhost) dims or sleeps, never a browser
+                         on the LAN
     useFittedText.ts   — measures a time in a clock face, once its font has loaded, for
                          fitInk
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
-    useSettings.ts     — brightness (from useBacklight), accent colour, clock face, Speech levelling (localStorage), power off,
-                         openDesktop
+    useSettings.ts     — every setting but the volume, from the server (over SSE),
+                         and change(); accent colour, power off, openDesktop. localStorage has
+                         a copy, for the first draw only
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
     useHouse.ts        — the whole house, discovered from HA and grouped by area;
@@ -89,8 +97,11 @@ src/
                          manual drag + momentum for mouse pointers (see Touch)
     ListStatus.tsx     — a list's loading, error or empty line
     ClockTime.tsx      — the time in a clock face: the clock, the alarm, the picker's tiles
-                         The colon is dim (--o-colon); on the clock it pulses, day and night
+                         The colon is dim (--o-colon); on the clock it pulses, day and night,
+                         unless turned off in Settings
     Cover.tsx          — a list row's cover art
+    Slider.tsx         — a labelled slider: volume, brightness, alarm volume
+    Stepper.tsx        — a value between − and + keys: alarm times, minutes, hours
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
   views/
@@ -98,7 +109,7 @@ src/
                          clock, one row of keys, then one small now-playing line
                          (show and episode title; nothing at all when nothing is
                          selected) just above the progress bar. The keys: back
-                         20s, play/pause (play arms the 15-min sleep timer, pause
+                         20s, play/pause (play arms the sleep timer, pause
                          cancels it), episodes, alarm, house; play and house are
                          wide, the rest square. While the sleep timer runs, the
                          progress bar dimly shows the stretch still to play.
@@ -113,10 +124,13 @@ src/
                          left to reveal Delete (closes after 4s)
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
-    SettingsSheet.tsx  — volume and brightness sliders, colour, clock face, Speech levelling toggle, Desktop (on the Pi's own
-                         screen only), power off
+    SettingsSheet.tsx  — first level: volume, brightness (day or night, whichever it is), and
+                         a key for each page
+    SettingsPages.tsx  — the pages: Display (colour, night hours, clock face, pulsing colon),
+                         Podcasts (sleep timer, Speech levelling), Alarm (volume, voice,
+                         snooze), System (Desktop, on the Pi's own screen only; power off)
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
-    AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
+    AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze); shows the time
                          now, never the time it was set for
     NightFace.tsx      — over everything but a ringing alarm while asleep: takes
                          the contrast of it all down at night, see-through by day
@@ -143,10 +157,13 @@ server/voice/          — the alarm's voice (tests beside them):
   clip.ts              — makeVoiceClip: Piper → a WAV, or null; never throws
   opening.ts           — pure: her clip mixed into the day's opening, the rise held back
   say.ts               — createSay: reads HA, picks the words, makes the clip
+server/settings.ts     — createSettings: settings.json, read once at startup (+ test)
+server/jsonFile.ts     — writeJson: a file written whole, then renamed
 server/library.ts      — ABS listening-session proxy, hard delete, finish, history,
                          the show list, gated cleanup sweep (+ library.test.ts)
 alarms.json            — alarm store (created on Pi at runtime, never committed or deployed)
 alarm-state.json       — what is ringing or snoozed (likewise)
+settings.json          — what was changed in Settings (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
 docs/screens/*.png      — the README's pictures, 1280×720, with invented data
 install.sh             — run on the Pi, safe to repeat: packages, services, screen and autostart
@@ -234,7 +251,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `~/.config/piclock-kiosk`: sharing the desktop browser's, it would open as a tab in any window left there
 - **Autostart**: `~/.config/labwc/autostart` runs kanshi, passes the display to systemd and
   starts the kiosk. The server does not depend on it
-- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`, `ALARM_VOLUME`,
+- **`.env`**: `ABS_TOKEN`, `HA_TOKEN`, `HA_URL`, `HA_SCENE`,
   `ALARM_SOUND`, `SWEEP_DELETE` — never commit. README.md describes each
 
 ## Audiobookshelf (ABS)
@@ -261,7 +278,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - One-off alarms (empty `days[]`) auto-disable after firing
 - Unanswered for 5 min (`ALARM_RING_MS`), it stops itself, as if dismissed. Each ring gets its own
   5 min: after a snooze, or a restart
-- Snooze: 9 min default
+- Snooze: as long as Settings says (9 min unless changed). The server knows; the page sends no minutes
 - Dismiss/snooze clear `firingAlarm` in `useAlarms` — no callback needed, hook owns the state
 
 ## Alarm sound
@@ -278,7 +295,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   `<tmp>/piclock-alarm/<date>-start.wav` (quiet, layers joining) and `-loop.wav` (repeats)
 - Falls through: `ALARM_SOUND` if set and present → the day's piece → `sounds/morning-*`.
   A player that dies moves on to the next
-- Repeats until answered or given up on (`ALARM_RING_MS`), at `ALARM_VOLUME` (85): 100 is where the Pi's output saturates.
+- Repeats until answered or given up on (`ALARM_RING_MS`), at the alarm volume in Settings (85 unless changed): 100 is where the Pi's output saturates.
   No harsh sound takes over if nobody answers: a deliberate choice, not an omission
 - Players carry `--title=piclock-alarm`, so a restarted server can stop one its
   predecessor left playing
@@ -301,10 +318,21 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 - Ice is a guess ("might"): damp air at or below 0°, as HA has no word for it
 - Wind comes from the forecast's speed, not only from the `windy` condition
 
+## Settings
+
+- One copy, on the server: `settings.json` holds only what was changed, the rest is
+  `DEFAULT_SETTINGS`. Every page hears of a change through SSE, whichever one made it.
+  Each has a version, so a slow answer cannot undo a newer change
+- To add one: its type, default and any limit in `config/settings.ts`, its check in
+  `lib/settings.ts`, its row in `SettingsPages`
+- The alarm reads them from memory as it rings, never from disk. Its volume cannot go below 60, as lower is too quiet to wake anyone
+- A setting is for what someone would change from bed. What was tuned by ear or eye stays in `config/`
+- The main volume is not one: it belongs to the Pi's sound system
+
 ## Night
 
-- From 21:00 to 07:00 (`config/screen.ts`) the backlight sits at 1, the driver's lowest
-  lit step (0 is no light at all), and the clock face is drawn at `--o-night`: going
+- From 21:00 to 07:00, unless Settings has other hours, the backlight sits at 1 unless Settings has
+  another level (the driver's lowest lit step; 0 is no light at all), and the clock face is drawn at `--o-night`: going
   darker is a matter of blacker pixels
 - 30 s without a touch and `NightFace` lays `--night` over everything: the time still shows, at much
   lower contrast. It never goes black. By day, 2 min and the backlight dims
@@ -388,8 +416,9 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | PATCH | `/api/alarms/:id` | Update alarm |
 | DELETE | `/api/alarms/:id` | Delete alarm |
 | POST | `/api/alarm/dismiss` | Stop audio, clear firing state |
-| POST | `/api/alarm/snooze` | Stop audio, re-fire in `{minutes}` |
-| GET | `/api/events` | SSE stream (`alarm`, `alarm-dismissed`); the current one is sent on connecting |
+| POST | `/api/alarm/snooze` | Stop audio, re-fire after the snooze in Settings, or in `{minutes}` if given |
+| PATCH | `/api/settings` | Change any settings; refused whole (400) if one is not allowed |
+| GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`); where things stand is sent on connecting |
 | GET | `/api/ha/states?ids=` | Fetch HA entity states |
 | GET | `/api/ha/house` | Every entity worth showing, grouped by HA area |
 | POST | `/api/ha/service` | Call HA service |

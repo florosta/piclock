@@ -4,6 +4,7 @@ import Icon from '../ui/Icon'
 import Sheet from '../ui/Sheet'
 import { s as sheet } from '../ui/styles'
 import Scroller from '../ui/Scroller'
+import Stepper from '../ui/Stepper'
 import Touchable from '../ui/Touchable'
 
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
@@ -138,38 +139,19 @@ function TimeStepper({ hour, minute, onHour, onMinute }: {
 }) {
   return (
     <div style={s.stepper}>
-      <Unit
+      <Stepper
         label="Hours"
         value={pad(hour)}
         onDown={() => onHour((hour + 23) % 24)}
         onUp={() => onHour((hour + 1) % 24)}
       />
       <div style={s.colon}>:</div>
-      <Unit
+      <Stepper
         label="Minutes"
         value={pad(minute)}
         onDown={() => onMinute((minute + 55) % 60)}
         onUp={() => onMinute((minute + 5) % 60)}
       />
-    </div>
-  )
-}
-
-function Unit({ label, value, onUp, onDown }: {
-  label: string
-  value: string
-  onUp: () => void
-  onDown: () => void
-}) {
-  return (
-    <div style={s.unit}>
-      <Touchable aria-label={`${label} down`} onClick={onDown} repeat style={s.stepBtn}>
-        <Icon name="minus" />
-      </Touchable>
-      <div style={s.stepValue}>{value}</div>
-      <Touchable aria-label={`${label} up`} onClick={onUp} repeat style={s.stepBtn}>
-        <Icon name="plus" />
-      </Touchable>
     </div>
   )
 }
@@ -223,18 +205,6 @@ const s: Record<string, React.CSSProperties> = {
   },
   stepper: {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-  },
-  unit: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
-  },
-  stepBtn: {
-    width: '8vw', height: '8vw',
-    fontSize: 'var(--t-lg)',
-  },
-  stepValue: {
-    fontSize: 'var(--t-xl)', fontWeight: 200, lineHeight: 1,
-    fontVariantNumeric: 'tabular-nums',
-    minWidth: '11vw', textAlign: 'center',
   },
   colon: {
     fontSize: 'var(--t-lg)', fontWeight: 200,

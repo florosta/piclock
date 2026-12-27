@@ -66,6 +66,7 @@
   --amber: #e8c97a;
   --amber-dim: rgba(232, 201, 122, 0.4);
   --amber-faint: rgba(232, 201, 122, 0.12);
+  --amber-glow: color-mix(in srgb, var(--amber) 20%, transparent);  /* around the time */
   --font: 'Space Grotesk', system-ui, sans-serif;
 
   /* Opacity scale — one ladder for every de-emphasised element. Text is never below

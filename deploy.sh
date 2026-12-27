@@ -9,7 +9,7 @@ fi
 PI=florence@$1
 
 npm run build
-rsync -a --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude='.env' --exclude='alarms.json*' --exclude='alarm-state.json*' ./ "$PI:piclock-app/"
+rsync -a --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude='.env' --exclude='alarms.json*' --exclude='alarm-state.json*' --exclude='settings.json*' ./ "$PI:piclock-app/"
 
 if ! ssh "$PI" 'systemctl --user is-enabled --quiet piclock'; then
   echo "copied, but not restarted: the Pi has no piclock service yet (README, step 3)" >&2
