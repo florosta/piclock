@@ -123,6 +123,8 @@ function options(minute: number): number[] {
 
 const stacks = new Map<number, number>()
 /** Which stack a minute has, 0–8: the first it may, but never the one just shown. */
+// Nothing here makes sure a minute has one: only the tests over all 1,440 do, so run them
+// after any change to the stacks or the digits' limits.
 export function stackAt(minute: number): number {
   let k = stacks.get(minute)
   if (k !== undefined) return k

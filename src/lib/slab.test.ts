@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { STAGE } from '../config/clock.ts'
 import { flatness, leastSize, slabPath, type Box } from './slab.ts'
+import { boxesAt, digitsAt } from './stacks.ts'
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 const toRows = (v: number) => Math.round(v / STAGE.row) * STAGE.row
@@ -24,26 +25,38 @@ function trace(path: string) {
   return { points, lines }
 }
 
+function checkEdges(d: number, box: Box) {
+  const where = `${d} at ${box.w}x${box.h}`
+  const { lines } = trace(slabPath(d, box))
+  const across = lines.filter(([a, b]) => a[1] === b[1])
+  assert.ok(across.length >= 2, where)
+  for (const [[, y]] of across) assert.equal(y % STAGE.row, 0, `${where}: y ${y}`)
+  for (const [a, b] of lines) assert.ok(a[0] === b[0] || a[1] === b[1], `${where}: ${a} to ${b}`)
+}
+
+function checkSides(d: number, box: Box) {
+  const { points } = trace(slabPath(d, box))
+  const xs = points.map(p => p[0])
+  const ys = points.map(p => p[1])
+  const sides = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const due = [box.x, box.x + box.w, box.y, box.y + box.h]
+  // A path is written to two places, and a box's x and width need not be.
+  assert.ok(sides.every((side, i) => Math.abs(side - due[i]) < 0.01), `${d} at ${box.w}x${box.h}: ${sides}, not ${due}`)
+}
+
+const atTestSizes = DIGITS.flatMap(d => sizes(d).map(({ w, h }) => [d, { x: 24, y: 36, w, h }] as const))
+
+// Every box of the day, bar open and closed: between them they take each way the digits are drawn.
+const asDrawn = Array.from({ length: 1440 }, (_, n) => n).flatMap(n =>
+  [STAGE.width, STAGE.width - STAGE.bar].flatMap(width =>
+    boxesAt(n, width).map((box, i) => [digitsAt(n)[i], box] as const)))
+
 test('every straight edge across is on a row, and nothing slants', () => {
-  for (const d of DIGITS) for (const { w, h } of sizes(d)) {
-    const { lines } = trace(slabPath(d, { x: 24, y: 36, w, h }))
-    const across = lines.filter(([a, b]) => a[1] === b[1])
-    assert.ok(across.length >= 2, `${d} at ${w}x${h}`)
-    for (const [[, y]] of across) assert.equal(y % STAGE.row, 0, `${d} at ${w}x${h}: y ${y}`)
-    for (const [a, b] of lines) assert.ok(a[0] === b[0] || a[1] === b[1], `${d} at ${w}x${h}: ${a} to ${b}`)
-  }
+  for (const [d, box] of [...atTestSizes, ...asDrawn]) checkEdges(d, box)
 })
 
 test('a digit stays in its box and touches all four sides', () => {
-  for (const d of DIGITS) for (const { w, h } of sizes(d)) {
-    const box: Box = { x: 24, y: 36, w, h }
-    const { points } = trace(slabPath(d, box))
-    const xs = points.map(p => p[0])
-    const ys = points.map(p => p[1])
-    assert.deepEqual(
-      [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)],
-      [box.x, box.x + w, box.y, box.y + h], `${d} at ${w}x${h}`)
-  }
+  for (const [d, box] of [...atTestSizes, ...asDrawn]) checkSides(d, box)
 })
 
 test('the least a digit reads at', () => {
