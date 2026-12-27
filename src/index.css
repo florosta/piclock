@@ -7,51 +7,6 @@
   font-weight: 300 700; font-style: normal; font-display: block;
 }
 
-/* The clock faces: config/clockFaces.ts sizes them. A face is fetched only once drawn. */
-@font-face {
-  font-family: 'Alien Block';
-  src: url('@fontsource/alien-block/files/alien-block-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Danfo';
-  src: url('@fontsource/danfo/files/danfo-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Modak';
-  src: url('@fontsource/modak/files/modak-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'LavenderWaffles';
-  src: url('@fontsource/lavender-waffles/files/lavender-waffles-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Confu';
-  src: url('@fontsource/confu/files/confu-latin-700-normal.woff2') format('woff2');
-  font-weight: 700; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Qesper Display';
-  src: url('@fontsource/qesper-display/files/qesper-display-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-  /* The file gives two heights that disagree, and macOS and Linux each pick a different
-     one: named here, it sits the same on both. */
-  ascent-override: 106.4%; descent-override: 13.6%; line-gap-override: 0%;
-}
-@font-face {
-  font-family: 'x5y8pxNegaClip';
-  src: url('@fontsource/x5y8px-nega-clip/files/x5y8px-nega-clip-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-@font-face {
-  font-family: 'Kalem Kesik';
-  src: url('@fontsource/kalem-kesik/files/kalem-kesik-latin-400-normal.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: block;
-}
-
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -72,7 +27,6 @@
   --o-full: 1;
   --o-secondary: 0.65;
   --o-disabled: 0.18;
-  --o-colon: 0.4;        /* the time's colon at rest: the digits read without it */
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
   /* Type scale — every font-size in the app comes from here */
@@ -145,12 +99,6 @@ button { -webkit-user-select: none; user-select: none; }
   scrollbar-width: none;
 }
 .scroll::-webkit-scrollbar { display: none; }
-
-/* The time's colon (ui/ClockTime). Only its opacity changes, so the digits never move.
-   No glow of its own: it would be drawn over the digits either side, and pulse on them. */
-.colon { opacity: var(--o-colon); text-shadow: none; }
-.colon-pulse { animation: colon-pulse 2s ease-in-out infinite; }
-@keyframes colon-pulse { 50% { opacity: var(--o-secondary); } }
 
 /* Laid over all of a pressed thing, a cover included (ui/Touchable) */
 .pressed { position: relative; }

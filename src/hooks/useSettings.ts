@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { findClockFace } from '../config/clockFaces'
-import type { ClockFace } from '../config/clockFaces'
 import { DEFAULT_SETTINGS, SETTINGS_TIMEOUT_MS } from '../config/settings'
 import type { SavedSettings, Settings } from '../config/settings'
 import { listenToServer } from '../lib/serverEvents'
@@ -38,7 +36,6 @@ export interface SettingsState {
   values: Settings
   /** Shows at once, on this page; saved, and on every other page, a moment later. */
   change: (change: Partial<Settings>) => void
-  clockFace: ClockFace
   shutdown: () => Promise<void>
   /** Leaves the clock for the Pi's desktop, which closes this page. False if it did not open. */
   openDesktop: () => Promise<boolean>
@@ -82,5 +79,5 @@ export function useSettings(): SettingsState {
     }).then(r => r.ok, () => false)
   }
 
-  return { values, change: sync.change, clockFace: findClockFace(values.clockFace), shutdown, openDesktop }
+  return { values, change: sync.change, shutdown, openDesktop }
 }
