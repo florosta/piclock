@@ -325,6 +325,11 @@ function startUnit(name: string): Promise<boolean> {
 app.post('/api/system/desktop', async (req, res) => {
   if (alarmClock.ringing()) return res.status(409).json({ error: 'an alarm is ringing' })
   if (!await startUnit('piclock-desktop')) return res.status(500).json({ error: 'the desktop did not open' })
+  // One that began while the desktop was opening may have found the clock still up.
+  if (alarmClock.ringing()) {
+    void startUnit('piclock-kiosk')
+    return res.status(409).json({ error: 'an alarm is ringing' })
+  }
   // Only now: the clock's page has closed, so it cannot dim the screen again.
   const { brightness } = req.body as { brightness: number }
   if (Number.isFinite(brightness)) setBacklight(brightness)

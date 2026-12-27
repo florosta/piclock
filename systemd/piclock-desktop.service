@@ -8,3 +8,5 @@ OnFailure=piclock-kiosk.service
 
 [Service]
 ExecStart=/usr/bin/swayidle timeout 300 'systemctl --user --no-block start piclock-kiosk'
+# It also exits cleanly if it loses the display: watch again, or fail and bring the clock back.
+Restart=on-success
