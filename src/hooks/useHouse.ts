@@ -73,7 +73,7 @@ export function useHouse(): HouseState {
 
   useEffect(() => { refresh() }, [refresh])
 
-  const toggle = useCallback((entity: DiscoveredEntity) => {
+  function toggle(entity: DiscoveredEntity) {
     const show = (state: string) => setAreas(prev => prev.map(a => ({
       ...a,
       entities: a.entities.map(e => e.entity_id === entity.entity_id ? { ...e, state } : e),
@@ -86,18 +86,16 @@ export function useHouse(): HouseState {
       show(entity.state)
       refresh()
     })
-  }, [refresh])
+  }
 
   const [activated, setActivated] = useState<string | null>(null)
   // The scene in flight or lit: a ref, so a second tap in the same frame sees it.
   const running = useRef<string | null>(null)
   const sceneTimers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => sceneTimers.current.forEach(clearTimeout), [])
-  const after = useCallback((ms: number, fn: () => void) => {
-    sceneTimers.current.push(setTimeout(fn, ms))
-  }, [])
+  const after = (ms: number, fn: () => void) => sceneTimers.current.push(setTimeout(fn, ms))
 
-  const activate = useCallback((entity: DiscoveredEntity) => {
+  function activate(entity: DiscoveredEntity) {
     const id = entity.entity_id
     if (running.current === id) return
     running.current = id
@@ -115,7 +113,7 @@ export function useHouse(): HouseState {
         refresh()
       })
     })
-  }, [refresh, after])
+  }
 
   return { areas, loading, configured, failed, refresh, toggle, activate, activated }
 }

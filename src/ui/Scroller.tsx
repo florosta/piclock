@@ -35,13 +35,13 @@ export default function Scroller({ children }: { children: React.ReactNode }) {
 
   useEffect(() => stopGlide, [stopGlide])
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
+  function onPointerDown(e: React.PointerEvent) {
     stopGlide()
     // Touch panning is the browser's job — intercepting it would fight the
     // native scroller and lose.
     if (e.pointerType === 'touch' || !el.current) return
     drag.current = { y: e.clientY, top: el.current.scrollTop, t: e.timeStamp, v: 0 }
-  }, [stopGlide])
+  }
 
   useEffect(() => {
     // Bound to the window, not the element: a drag that leaves the list still

@@ -32,9 +32,7 @@ export default memo(function PodcastList({ rows, loading, error, onOpen }: Props
           style={s.row}
         >
           <Cover src={coverUrl} />
-          <span style={s.text}>
-            <span style={{ ...sheet.title, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
-          </span>
+          <span style={{ ...s.title, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
           {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
         </Touchable>
       ))}
@@ -46,7 +44,7 @@ export default memo(function PodcastList({ rows, loading, error, onOpen }: Props
 const s: Record<string, React.CSSProperties> = {
   // Not in a swipe box like an episode row: it sizes to its content in the list.
   row: { ...sheet.row, flex: 'none', gap: u(30), paddingRight: u(STAGE.inset) },
-  text: { flex: 1, minWidth: 0 },
+  title: { ...sheet.title, flex: 1, minWidth: 0 },
   none: { color: 'var(--quiet)' },
   count: { fontSize: u(28), fontVariantNumeric: 'tabular-nums' },
 }

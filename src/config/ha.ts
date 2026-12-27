@@ -56,14 +56,11 @@ export function isScene(e: { domain: string }): boolean {
   return SCENE_DOMAINS.has(e.domain)
 }
 
-/** Returns true for entities that should appear in the house panel. */
+/** Whether an entity is in the house panel. */
 export function showInHousePanel(e: DiscoveredEntity): boolean {
   if (OVERRIDES[e.entity_id]?.hide) return false
-  // By domain, not area: scripts and scenes have no area in HA.
-  if (isScene(e)) return true
-  if (e.domain === 'light') return true
-  if (e.domain === 'switch') return e.device_class === 'outlet' || e.device_class === 'plug'
-  return false
+  return isScene(e) || e.domain === 'light'
+    || (e.domain === 'switch' && (e.device_class === 'outlet' || e.device_class === 'plug'))
 }
 
 /**

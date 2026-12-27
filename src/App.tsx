@@ -24,7 +24,7 @@ export default function App() {
   const episodes = useEpisodes()
   const player = usePlayer(ep => episodes.settle(ep), ep => episodes.hide(ep))
   const alarms = useAlarms()
-  const ha = useHA()
+  const haStates = useHA()
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
   const settings = useSettings()
@@ -93,7 +93,7 @@ export default function App() {
           sideBarColour={sideBarColour}
           clockEntities={CLOCK_ENTITIES.map(config => ({
             config,
-            state: ha.states.find(s => s.entity_id === config.id)?.state ?? '',
+            state: haStates.find(s => s.entity_id === config.id)?.state ?? '',
           }))}
           onPlay={playToSleep}
           onPanel={panel.press}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { okJson } from '../lib/okJson'
 import { sendJson } from '../lib/sendJson'
 
@@ -50,7 +50,7 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [])
 
-  const flush = useCallback(() => {
+  function flush() {
     timer.current = null
     const next = pending.current
     pending.current = null
@@ -62,9 +62,9 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
       .then(okJson)
       .then(({ ok }: { ok: boolean }) => { if (!ok) setSystemVolume(false) })
       .catch(() => {})
-  }, [])
+  }
 
-  const set = useCallback((next: number) => {
+  function set(next: number) {
     setValue(next)
     pending.current = next
     if (timer.current === null) {
@@ -72,7 +72,7 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
       flush()
       timer.current = setTimeout(flush, WRITE_MS)
     }
-  }, [flush])
+  }
 
   // One place owns the podcast's gain, so it also corrects itself if the server
   // turns out not to support system volume after the first write.

@@ -46,7 +46,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
 
   useEffect(() => clearTimers, [clearTimers])
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
+  function onPointerDown(e: React.PointerEvent) {
     if (disabled) return
     origin.current = { x: e.clientX, y: e.clientY }
     cancelled.current = false
@@ -63,7 +63,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
       }
       timers.current.push(setTimeout(tick, REPEAT_DELAY))
     }
-  }, [disabled, repeat, activate])
+  }
 
   // Move and release are watched on the window, not on the button. A press that
   // travels off the control — scrolling a list, sliding away from a key you
@@ -95,11 +95,11 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
   // Activation still runs off click, so keyboard and assistive tech work when
   // the app is opened from a desktop browser on the LAN. The handlers above
   // only decide whether that click is allowed to count.
-  const onClick = useCallback(() => {
+  function onClick() {
     if (disabled || cancelled.current) return
     if (repeated.current) { repeated.current = false; return }
     activate()
-  }, [disabled, activate])
+  }
 
   return { pressed, handlers: { onPointerDown, onClick } }
 }
