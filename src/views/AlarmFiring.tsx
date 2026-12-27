@@ -14,8 +14,9 @@ const { width, height, edge, gap } = STAGE
 const KEY = { y: edge, w: 280, h: height - 2 * edge }
 const SNOOZE = { ...KEY, x: edge }
 const DISMISS = { ...KEY, x: width - edge - KEY.w }
-const TIME_X = SNOOZE.x + KEY.w + gap
-const BOXES = twoByTwo({ x: TIME_X, y: edge, w: DISMISS.x - gap - TIME_X, h: KEY.h })
+const APART = 2 * gap  // so that Dismiss, as solid as the numbers, is not read as one
+const TIME_X = SNOOZE.x + KEY.w + APART
+const BOXES = twoByTwo({ x: TIME_X, y: edge, w: DISMISS.x - APART - TIME_X, h: KEY.h })
 const MARK = 72  // the moon and the cross
 
 interface Props {
