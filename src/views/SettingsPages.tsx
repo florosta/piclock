@@ -98,5 +98,5 @@ function TimeLine({ label, time, setTime }: { label: string; time: string; setTi
 const s: Record<string, React.CSSProperties> = {
   timeLine: { height: u(204) },
   label: { flex: 1 },
-  nightOff: { ...sheet.status, paddingBlock: 0 },
+  nightOff: { ...sheet.status, minHeight: 0, lineHeight: u(33) },
 }

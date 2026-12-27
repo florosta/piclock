@@ -90,5 +90,5 @@ const s: Record<string, React.CSSProperties> = {
   snooze: { background: `color-mix(in srgb, var(--ground), var(--ink) ${KEY_STEP * 100}%)`, color: 'var(--ink)' },
   dismiss: { background: 'var(--ink)', color: 'var(--ground)' },
   mark: { width: u(MARK), height: u(MARK), fill: 'currentColor' },
-  words: { whiteSpace: 'nowrap' },
+  words: { whiteSpace: 'nowrap', lineHeight: 0.7 },
 }

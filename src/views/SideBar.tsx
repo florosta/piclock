@@ -98,8 +98,8 @@ export const SideBarFace = memo(function SideBarFace({
         <path d={NAME_SHAPE} {...block('episodes')} />
         {place !== null && (
           <g fill="currentColor">
-            <text x={LEFT + INSET} y={168} fontSize={88}>{placeText(place)}</text>
-            <text x={LEFT + INSET} y={220} fontSize={28}>{placeText(duration)}</text>
+            <text x={LEFT + INSET} y={168} fontSize={88} style={s.figures}>{placeText(place)}</text>
+            <text x={LEFT + INSET} y={220} fontSize={28} style={s.figures}>{placeText(duration)}</text>
           </g>
         )}
 
@@ -121,8 +121,8 @@ export const SideBarFace = memo(function SideBarFace({
         <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} {...block('alarms')} />
         <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} rx={CORNER} {...block('house')} />
         <g fill={onBlock('alarms')}>
-          {alarmDay && <text x={alarm.cx} y={584} fontSize={26} textAnchor="middle">{alarmDay}</text>}
-          <text x={alarm.cx} y={636} fontSize={51} textAnchor="middle">{alarmTime}</text>
+          {alarmDay && <text x={alarm.cx} y={601} fontSize={26} textAnchor="middle">{alarmDay}</text>}
+          <text x={alarm.cx} y={alarmDay ? 653 : 636} fontSize={51} textAnchor="middle" style={s.figures}>{alarmTime}</text>
         </g>
         <g fill={onBlock('house')}><Mark name="house" {...house} /></g>
       </svg>
@@ -253,6 +253,7 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', left: u(INSET), maxWidth: u(WIDE - 2 * INSET),
     display: 'flex', alignItems: 'baseline',
   },
+  figures: { fontVariantNumeric: 'tabular-nums' },
   mark: { position: 'relative', flexShrink: 0 },
   title: {
     position: 'absolute', left: u(INSET), width: u(WIDE - 2 * INSET), ...lineAt(168, 38, 42),

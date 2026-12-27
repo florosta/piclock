@@ -88,7 +88,7 @@ const s: Record<string, React.CSSProperties> = {
   // that a finger never gets its neighbour.
   key: {
     width: u(96), height: '100%', paddingTop: u(12),
-    background: 'none', borderRadius: 0,
+    background: 'none', borderRadius: 0, overflow: 'visible',
   },
   // No block, so no grey box: what is on the key dims.
   pressed: { opacity: 'var(--o-pressed)' },

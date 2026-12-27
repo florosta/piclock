@@ -94,8 +94,8 @@ const tile: React.CSSProperties = {
 
 const s: Record<string, React.CSSProperties> = {
   row: { display: 'flex', gap: u(STAGE.gap) },
-  scene: { ...tile, height: u(ROW), padding: `0 ${u(30)}`, fontSize: u(32), lineHeight: u(36) },
+  scene: { ...tile, height: u(ROW), padding: `0 ${u(24)} 0 ${u(STAGE.inset)}`, fontSize: u(32), lineHeight: u(36) },
   thing: { ...tile, height: u(96), gap: u(18), padding: `0 ${u(24)} 0 ${u(30)}`, fontSize: u(28), lineHeight: u(32) },
   // Level with the words in the tiles, clear of their corners.
-  room: { padding: `${u(18)} ${u(STAGE.inset)} 0`, fontSize: u(26), lineHeight: u(32), fontWeight: 'inherit', color: 'var(--quiet)' },
+  room: { padding: `${u(16)} ${u(STAGE.inset)} 0`, fontSize: u(26), lineHeight: u(32), fontWeight: 'inherit', color: 'var(--quiet)' },
 }

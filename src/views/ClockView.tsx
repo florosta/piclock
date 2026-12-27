@@ -162,7 +162,7 @@ function Face({ now, still, open, inColour, children }: {
 
 /** The stage in one pair of colours, from a line down. */
 function Layer({ pair, from = 0, children }: { pair: Pair; from?: number; children: React.ReactNode }) {
-  const clip = from > 0 ? { clipPath: `inset(${u(from)} 0 0 0)` } : {}
+  const clip = from > 0 ? { clipPath: `inset(${u(from)} -1px -1px -1px)` } : {}
   return <div style={{ ...s.layer, ...inPair(pair), ...clip }}>{children}</div>
 }
 

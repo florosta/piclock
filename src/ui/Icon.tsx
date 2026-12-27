@@ -31,7 +31,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
 
   // ── controls ───────────────────────────────────────────────────────────
   close: <path d="m5 1.5 7 7 7-7L22.5 5l-7 7 7 7-3.5 3.5-7-7-7 7L1.5 19l7-7-7-7z" />,
-  moon: <path d="M20.4 14.6A8.8 8.8 0 0 1 9.4 3.6 9 9 0 1 0 20.4 14.6z" />,
+  moon: <path transform="translate(.5 -.5)" d="M20.4 14.6A8.8 8.8 0 0 1 9.4 3.6 9 9 0 1 0 20.4 14.6z" />,
   check: <path d="m9.5 18.8-5.9-5.9 2.2-2.2 3.7 3.7 8.7-8.7 2.2 2.2z" />,
   plus: <path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z" />,
   minus: <path d="M3 9.5h18v5H3z" />,
