@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { LIMITS } from '../config/settings'
 import type { SettingsState } from '../hooks/useSettings'
+import NumberColumn from '../ui/NumberColumn'
 import Slider from '../ui/Slider'
-import Stepper from '../ui/Stepper'
+import { u } from '../ui/stage'
 import { s as sheet } from '../ui/styles'
 import Switch from '../ui/Switch'
 import Touchable from '../ui/Touchable'
@@ -13,9 +14,11 @@ export function DisplayPage({ settings: { values, change } }: PageProps) {
   const { nightFrom, nightTo } = values
   return (
     <>
-      <HourLine label="Night from" hour={nightFrom} setHour={hour => change({ nightFrom: hour })} />
-      <HourLine label="Night to" hour={nightTo} setHour={hour => change({ nightTo: hour })} />
-      {nightFrom === nightTo && <div style={{ ...sheet.line, color: 'var(--quiet)' }}>Night off</div>}
+      <div style={sheet.pairs}>
+        <HourColumn label="Night from" hour={nightFrom} setHour={hour => change({ nightFrom: hour })} />
+        <HourColumn label="Night to" hour={nightTo} setHour={hour => change({ nightTo: hour })} />
+      </div>
+      {nightFrom === nightTo && <div style={s.words}>Night off</div>}
     </>
   )
 }
@@ -65,10 +68,11 @@ export function SystemPage({ settings, onOpenDesktop }: PageProps & { onOpenDesk
     <>
       {onOpenDesktop && <ActionLine name="Desktop" onClick={onOpenDesktop} />}
       {asking
-        ? <div style={sheet.pairs}>
+        // Cancel is where Power off was, so that a double tap there does not switch the clock off.
+        ? <>
             <ActionLine name="Cancel" onClick={() => setAsking(false)} />
             <ActionLine name="Power off" main onClick={settings.shutdown} />
-          </div>
+          </>
         : <ActionLine name="Power off" onClick={() => setAsking(true)} />}
     </>
   )
@@ -80,16 +84,21 @@ export function ActionLine({ name, main, onClick }: { name: string; main?: boole
 }
 
 /** Goes round midnight. */
-function HourLine({ label, hour, setHour }: { label: string; hour: number; setHour: (hour: number) => void }) {
+function HourColumn({ label, hour, setHour }: { label: string; hour: number; setHour: (hour: number) => void }) {
   return (
-    <div style={{ ...sheet.line, justifyContent: 'space-between' }}>
-      <span>{label}</span>
-      <Stepper
+    <div>
+      <div style={s.words}>{label}</div>
+      <NumberColumn
         label={label}
         value={`${String(hour).padStart(2, '0')}:00`}
-        onDown={() => setHour((hour + 23) % 24)}
+        size={132}
         onUp={() => setHour((hour + 1) % 24)}
+        onDown={() => setHour((hour + 23) % 24)}
       />
     </div>
   )
+}
+
+const s: Record<string, React.CSSProperties> = {
+  words: { fontSize: u(36), lineHeight: u(72), textAlign: 'center', color: 'var(--quiet)' },
 }
