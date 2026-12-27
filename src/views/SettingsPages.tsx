@@ -12,12 +12,15 @@ import Touchable from '../ui/Touchable'
 interface PageProps { settings: SettingsState }
 
 export function DisplayPage({ settings: { values, change } }: PageProps) {
-  const { nightFrom, nightTo, sideBarColour } = values
+  const { nightFrom, nightTo, sideBarColour, panelColour } = values
   return (
     <>
       <TimeLine label="Night from" time={nightFrom} setTime={time => change({ nightFrom: time })} />
       <TimeLine label="Night to" time={nightTo} setTime={time => change({ nightTo: time })} />
-      <Switch label="Side bar in colour" on={sideBarColour} onChange={sideBarColour => change({ sideBarColour })} />
+      <div style={sheet.pairs}>
+        <Switch label="Side bar in colour" on={sideBarColour} onChange={sideBarColour => change({ sideBarColour })} />
+        <Switch label="Panels in colour" on={panelColour} onChange={panelColour => change({ panelColour })} />
+      </div>
       {nightFrom === nightTo && <div style={s.nightOff}>Night off</div>}
     </>
   )

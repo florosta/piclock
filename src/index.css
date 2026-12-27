@@ -15,10 +15,6 @@
      also NEAR_BLACK and WARM_WHITE in config/colours.ts. No strokes: a gap keeps two pieces apart. */
   --ground: #0a0a0a;
   --ink: #f6eedd;
-  --row: color-mix(in srgb, var(--ground) 86%, var(--ink));     /* a panel's pieces */
-  --row-key: color-mix(in srgb, var(--ground) 73%, var(--ink)); /* a key on one of them */
-  --quiet: color-mix(in srgb, var(--ink) 88%, var(--ground));   /* the lesser text on them */
-  --quiet-on: color-mix(in srgb, var(--ground) 85%, var(--ink));  /* and on a piece that is lit */
   --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */
   --press: rgba(128, 128, 128, 0.35);  /* over what is pressed: shows on black and on white */
   --font: 'Space Grotesk', system-ui, sans-serif;
@@ -32,6 +28,15 @@
   /* One unit of the clock's stage (config/clock.ts), which is 1280 by 720: the most that
      shows all of it, whatever the window's shape. */
   --u: calc(min(100vw, 177.78vh) / 1280);
+}
+
+/* The shades between the two, worked out again for a panel in colour, which has an --ink and a
+   --ground of its own (ui/PanelColour). colours.test.ts reads them from here. */
+:root, .shades {
+  --row: color-mix(in srgb, var(--ink) 14%, var(--ground));       /* a panel's pieces */
+  --row-key: color-mix(in srgb, var(--ink) 27%, var(--ground));   /* a key on one of them */
+  --quiet: color-mix(in srgb, var(--ink) 93%, var(--ground));     /* the lesser text on them */
+  --quiet-on: color-mix(in srgb, var(--ink) 15%, var(--ground));  /* and on a piece that is lit */
 }
 
 html, body, #root {

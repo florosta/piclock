@@ -95,6 +95,10 @@ src/
                          evenodd. No strokes, no emoji
     Touchable.tsx      — every pressable thing: press feedback on pointerdown,
                          drag past 12px cancels the tap, optional hold-to-repeat
+    PanelColour.tsx    — the panels in the clock's colours, if Settings says so: a panel is drawn
+                         once, white on black, and an SVG filter makes it the ink's mask. The
+                         filter is in pixels: Chromium's box for it is as long as what scrolls
+                         Dimmed at night as the clock is; black and white is not
     Sheet.tsx          — the one bottom sheet + IconButton; optional back arrow
                          left of the title (onBack); closes itself after 1 min
                          untouched (useIdle)

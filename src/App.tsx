@@ -27,7 +27,7 @@ export default function App() {
   const house = useHouse()
   const volume = useVolume(player.speech.setGain)
   const settings = useSettings()
-  const { speechLevelling, sleepTimerMinutes, snoozeMinutes, sideBarColour } = settings.values
+  const { speechLevelling, sleepTimerMinutes, snoozeMinutes, sideBarColour, panelColour } = settings.values
   const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
   // Asleep at night: the face holds still.
   const still = backlight.night && backlight.asleep
@@ -83,7 +83,7 @@ export default function App() {
         onPanel={panel.press}
       />
 
-      <PanelField open={panel.open !== null} visit={panel.visit}>
+      <PanelField open={panel.open !== null} visit={panel.visit} inColour={panelColour} night={backlight.night} still={still}>
         {panel.drawn === 'episodes' && (
           <EpisodePicker
             episodes={episodes}

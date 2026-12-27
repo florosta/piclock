@@ -31,10 +31,13 @@ test('settings saved by the old clock load, without its face, colour and colon',
   assert.deepEqual(parseSettings(old), { snoozeMinutes: 5 })
 })
 
-test('the side bar in colour: off unless asked, and on or off', () => {
+test('the side bar and the panels in colour: off unless asked, and on or off', () => {
   assert.equal(DEFAULT_SETTINGS.sideBarColour, false)
   assert.deepEqual(parseSettings({ sideBarColour: true }), { sideBarColour: true })
   assert.equal(parseSettings({ sideBarColour: 'on' }), null)
+  assert.equal(DEFAULT_SETTINGS.panelColour, false)
+  assert.deepEqual(parseSettings({ panelColour: true }), { panelColour: true })
+  assert.equal(parseSettings({ panelColour: 'on' }), null)
 })
 
 test('every default is allowed', () => assert.deepEqual(parseSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS))
