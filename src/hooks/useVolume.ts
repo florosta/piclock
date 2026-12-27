@@ -47,8 +47,8 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
       .then(okJson)
       .then(({ value, supported }: { value: number; supported: boolean }) => {
         if (sent.current !== null) return  // moved meanwhile
-        setValue(value)
         setSystemVolume(supported)
+        if (supported) setValue(value)  // or it is the podcast's own, which the server does not know
       })
       .catch(() => {})
   }
