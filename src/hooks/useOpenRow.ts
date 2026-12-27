@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIRM_TIMEOUT_MS } from '../config/library'
-import { notASwipe } from './useSwipe'
+import { notASwipe } from '../lib/press'
 
 /** Which row of a list is swiped open (ui/SwipeRow), if any. `list` is what the rows are drawn from. */
 export function useOpenRow(list: unknown) {

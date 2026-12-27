@@ -56,13 +56,19 @@ test('pointer-up: an open row snaps closed once dragged back past half the revea
 })
 
 test('swipedWay: the way it went, once it has gone far enough', () => {
-  assert.equal(swipedWay(96, 'horizontal', 96), 'right')
-  assert.equal(swipedWay(-96, 'horizontal', 96), 'left')
-  assert.equal(swipedWay(95, 'horizontal', 96), null)
-  assert.equal(swipedWay(-95, 'horizontal', 96), null)
+  assert.equal(swipedWay(96, 0, 'horizontal', 96), 'right')
+  assert.equal(swipedWay(-96, 0, 'horizontal', 96), 'left')
+  assert.equal(swipedWay(95, 0, 'horizontal', 96), null)
+  assert.equal(swipedWay(-95, 0, 'horizontal', 96), null)
 })
 
 test('swipedWay: a tap or a scroll is not a swipe, however far it ends', () => {
-  assert.equal(swipedWay(0, 'undecided', 96), null)
-  assert.equal(swipedWay(300, 'vertical', 96), null)
+  assert.equal(swipedWay(0, 0, 'undecided', 96), null)
+  assert.equal(swipedWay(300, 0, 'vertical', 96), null)
+})
+
+test('swipedWay: it must end further sideways than up or down', () => {
+  assert.equal(swipedWay(100, 300, 'horizontal', 96), null)
+  assert.equal(swipedWay(-100, -100, 'horizontal', 96), null)
+  assert.equal(swipedWay(100, -99, 'horizontal', 96), 'right')
 })

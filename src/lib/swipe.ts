@@ -23,8 +23,11 @@ export function snapsOpen(offset: number, width: number): boolean {
 
 export type Way = 'left' | 'right'
 
-/** Which way a finger that lifts `dx` from where it went down has swiped, if that is at least `least`. */
-export function swipedWay(dx: number, axis: SwipeAxis, least: number): Way | null {
-  if (axis !== 'horizontal' || Math.abs(dx) < least) return null
+/**
+ * Which way a finger that lifts `dx` and `dy` from where it went down has swiped: at least `least`, and
+ * further sideways than up or down.
+ */
+export function swipedWay(dx: number, dy: number, axis: SwipeAxis, least: number): Way | null {
+  if (axis !== 'horizontal' || Math.abs(dx) < least || Math.abs(dx) <= Math.abs(dy)) return null
   return dx > 0 ? 'right' : 'left'
 }
