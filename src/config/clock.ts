@@ -21,3 +21,6 @@ export const BAR_CLOSE_MS = 6000     // untouched, with nothing playing
 // what will not. No more than PALE, or the ink on it loses its contrast of 4.5 on some colours.
 export const PALE = 0.2
 export const FAINT = 0.07
+// In black and white all that will not play is a block's --row, and this stands in for PALE: enough
+// ink to be told from --row (1.5 to 1), with its own ink still easy to read on it.
+export const PALE_ON_BLACK = 0.28

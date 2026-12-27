@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { FAINT, PALE, STAGE } from '../config/clock'
+import { FAINT, PALE, PALE_ON_BLACK, STAGE } from '../config/clock'
 import type { useHoldDrag } from '../hooks/useHoldDrag'
 import { CORNER } from '../lib/slab'
 import type { Box } from '../lib/slab'
@@ -78,6 +78,9 @@ export const SideBarFace = memo(function SideBarFace({
     ? { opacity: key === panel ? PALE : 1 }
     : { fill: key === panel ? 'var(--ink)' : 'var(--row)' }
   const onBlock = (key: Panel) => (key === panel) === inColour ? 'var(--ink)' : 'var(--ground)'
+  // Past the place in the controls. With nothing chosen none of it is going to play.
+  const unheard = inColour ? { opacity: FAINT } : { fill: 'var(--row)' }
+  const willPlay = inColour ? { opacity: PALE } : show === null ? unheard : { opacity: PALE_ON_BLACK }
   const controls = place === null && <>
     <Mark name="rewind" cx={LEFT + HALF / 2} cy={low.cy} />
     <Mark name={playing ? 'pause' : 'play'} cx={LEFT + WIDE - HALF / 2} cy={low.cy} />
@@ -105,10 +108,10 @@ export const SideBarFace = memo(function SideBarFace({
           <g fill="var(--ground)">{controls}</g>
         </Slice>
         <Slice from={full} to={paleEnd}>
-          <path d={LOW_SHAPE} opacity={PALE} />
+          <path d={LOW_SHAPE} {...willPlay} />
         </Slice>
         <Slice from={paleEnd} to={WIDE}>
-          <path d={LOW_SHAPE} opacity={FAINT} />
+          <path d={LOW_SHAPE} {...unheard} />
         </Slice>
         {/* Cut only where the solid part ends, so no edge of the fainter one runs through a symbol. */}
         <Slice from={full} to={WIDE}>
