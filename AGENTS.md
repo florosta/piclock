@@ -127,7 +127,7 @@ src/
     PanelField.tsx     — what the panels lie on: slides in from the right, beside the side bar
     PanelColour.tsx    — the panels in the clock's colours, if Settings says so: a panel is drawn
                          once, white on black, and an SVG filter makes it the ink's mask. The
-                         filter is in pixels: Chromium's box for it is as long as what scrolls
+                         filter is in pixels: Chromium's box for it is as long as what scrolls.
                          Dimmed at night as the clock is; black and white is not
     Sheet.tsx          — the one panel: its header and what is under it; optional back arrow
                          left of the title (onBack); closes itself after 1 min
@@ -487,7 +487,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 | POST | `/api/alarm/dismiss` | Stop audio, clear firing state |
 | POST | `/api/alarm/snooze` | Stop audio, re-fire after the snooze in Settings, or in `{minutes}` if given |
 | PATCH | `/api/settings` | Change any settings; refused whole (400) if one is not allowed |
-| GET | `/api/events` | SSE stream (`settings`, `alarm`, `alarm-dismissed`, `snooze`); where things stand is sent on connecting |
+| GET | `/api/events` | SSE stream (`settings`, `alarms` (the list changed), `alarm`, `alarm-dismissed`, `snooze`); where things stand is sent on connecting |
 | GET | `/api/ha/states?ids=` | Fetch HA entity states; one that cannot be read is left out |
 | GET | `/api/ha/house` | What the house panel draws, grouped by HA area; 502 if HA is down |
 | POST | `/api/ha/service` | Call HA service; 502 if HA is down |

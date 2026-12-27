@@ -34,6 +34,7 @@ export function useAlarms() {
     return listenToServer({
       // Re-fetch on reconnect so alarms stay current after server restarts
       open: fetchAlarms,
+      alarms: fetchAlarms,  // changed, here or on another page
       alarm: ({ alarm }: { alarm: Alarm }) => {
         setFiringAlarm(alarm)
         fetchAlarms()  // a one-off has just turned itself off

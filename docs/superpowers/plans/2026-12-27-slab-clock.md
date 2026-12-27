@@ -12,7 +12,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-27-slab-clock-design.md`
 
-**Mockup** (untracked, in the main checkout, still being edited by another session: read only): `/Users/florencestanley/Developer/piclock/prototypes/flux/`. `chunk.js` is the numbers, `template.html` the layout and side bar, `colours.json` the colours. Take them as they are when Task 1 starts.
+**Mockup** (never committed): `prototypes/flux/`. `chunk.js` is the numbers, `template.html` the layout and side bar, `colours.json` the colours. Take them as they are when Task 1 starts.
 
 ## Global Constraints
 

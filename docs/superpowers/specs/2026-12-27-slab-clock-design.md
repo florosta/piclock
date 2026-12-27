@@ -17,7 +17,7 @@ seconds shown as numbers; keeping the old clock as an option.
 **Would make it a failure:** the time misread half asleep; a bedroom lit up at night; an alarm harder
 to stop than today; a clock that stutters on the Pi.
 
-The working mockup is `prototypes/flux/index.html` (source: `template.html` and `chunk.js`). It is
+The working mockup, `prototypes/flux`, was never committed. It is
 throwaway: a reference for look and behaviour, not code to move over as it is.
 
 ## What Flo decided
@@ -67,8 +67,7 @@ or half a row from it.
 next minute starts from that pair, so nothing flashes back to empty. On the minute the digits move to
 their new boxes in about 0.4 s.
 
-**Colours.** 24, chosen in OKLCH by `prototypes/flux/colours.py`, which also draws them (`colours.html`) and
-lists them in order (`colours.json`). Black and white numbers take turns, minute by minute, so there are 12
+**Colours.** 24, chosen in OKLCH, and in their order in `src/config/colours.ts`. Black and white numbers take turns, minute by minute, so there are 12
 colours for each:
 
 | Tone | Colours | Lightness | Numbers on it | Contrast with its numbers |

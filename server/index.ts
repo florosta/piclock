@@ -102,10 +102,14 @@ const alarmClock = createAlarmClock({
 
 app.get('/api/alarms', (_req, res) => res.json(alarmClock.list()))
 
+/** Every page shows the next alarm, whichever one changed it. */
+const alarmsChanged = () => broadcast('alarms', {})
+
 app.post('/api/alarms', (req, res) => {
   const input = parseAlarmInput(req.body)
   if (!input?.time) return res.status(400).json({ error: 'time must be HH:MM' })
   res.json(alarmClock.add({ time: input.time, days: input.days ?? [], enabled: input.enabled ?? true }))
+  alarmsChanged()
 })
 
 app.patch('/api/alarms/:id', (req, res) => {
@@ -114,11 +118,13 @@ app.patch('/api/alarms/:id', (req, res) => {
   const alarm = alarmClock.update(req.params.id, input)
   if (!alarm) return res.status(404).json({ error: 'not found' })
   res.json(alarm)
+  alarmsChanged()
 })
 
 app.delete('/api/alarms/:id', (req, res) => {
   alarmClock.remove(req.params.id)
   res.json({ ok: true })
+  alarmsChanged()
 })
 
 // ---------------------------------------------------------------------------

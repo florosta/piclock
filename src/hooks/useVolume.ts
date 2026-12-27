@@ -30,6 +30,8 @@ export interface VolumeState {
   /** False when the server found no volume control — the control is then local. */
   systemVolume: boolean
   set: (value: number) => void
+  /** Reads it again: it can change without this page, as while an alarm rings. */
+  refresh: () => void
 }
 
 export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
@@ -39,14 +41,20 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
   const sent = useRef<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
+  function refresh() {
+    sent.current = null
     fetch('/api/volume')
       .then(okJson)
       .then(({ value, supported }: { value: number; supported: boolean }) => {
+        if (sent.current !== null) return  // moved meanwhile
         setValue(value)
         setSystemVolume(supported)
       })
       .catch(() => {})
+  }
+
+  useEffect(() => {
+    refresh()
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [])
 
@@ -80,5 +88,5 @@ export function useVolume(setPodcastGain: (gain: number) => void): VolumeState {
     setPodcastGain(systemVolume ? 1 : value / 100)
   }, [setPodcastGain, systemVolume, value])
 
-  return { value, systemVolume, set }
+  return { value, systemVolume, set, refresh }
 }

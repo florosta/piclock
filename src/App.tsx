@@ -54,6 +54,7 @@ export default function App() {
     if (opened === 'episodes') episodes.refresh()
     if (opened === 'alarms') alarms.refresh()
     if (opened === 'house') house.refresh()
+    if (opened === 'settings') volume.refresh()
   })
 
   // When a list arrives and nothing is selected (first load, or the selected episode
