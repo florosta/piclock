@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Built, and changed on the way:** the spec and `AGENTS.md` say what was built. A ticked step was done, though not always as it is written here.
+
 **Goal:** Replace piclock's clock with full-screen Slab numbers that restack each minute and fill with colour, controls in a side bar.
 
 **Architecture:** Every decision (stacks, colours, fill, side bar) is a pure function in `src/lib`, tested over the whole day. The stage is drawn twice, once in each of the two colours, each copy clipped at the rising line; one layer of real `Touchable`s lies over both. Colours reach the styles through CSS variables.
@@ -72,7 +74,7 @@ export function boxesAt(minute: number, width: number): Box[]   // width: 1280 o
 export function twoByTwo(area: Box): Box[]                  // four equal boxes, for the alarm
 ```
 
-- [ ] **Step 1: Write the failing tests.** `slab.test.ts`: for every digit, at `leastSize`, 304×330 and 600×400 rounded to rows: every `y` in the path's straight horizontal segments is a multiple of 12, no coordinate is outside the box, and all four sides are touched. `stacks.test.ts`:
+- [x] **Step 1: Write the failing tests.** `slab.test.ts`: for every digit, at `leastSize`, 304×330 and 600×400 rounded to rows: every `y` in the path's straight horizontal segments is a multiple of 12, no coordinate is outside the box, and all four sides are touched. `stacks.test.ts`:
 
 ```ts
 const WIDTHS = [1280, 884]
@@ -94,10 +96,10 @@ test('a minute always looks the same', () => assert.deepEqual(boxesAt(754, 1280)
 ```
 Write the commented bodies out as those assertions.
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL, modules not found.
-- [ ] **Step 3: Port the mockup.** `slabPath` from `chunk()` (path data only), `flatness` from `strain`/`WIDEST`, `stackAt` and `boxesAt` from `STACKS`, `choose`, `place`, `rand`. The mockup leaves ten boxes a little off the rows: snap each vertical stop, not only the inner ones. Midnight: 23:59 must also differ from 00:00.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: Commit** "Slab: the numbers, and where they go each minute".
+- [x] **Step 2: Run `npm test`.** Expected: FAIL, modules not found.
+- [x] **Step 3: Port the mockup.** `slabPath` from `chunk()` (path data only), `flatness` from `strain`/`WIDEST`, `stackAt` and `boxesAt` from `STACKS`, `choose`, `place`, `rand`. The mockup leaves ten boxes a little off the rows: snap each vertical stop, not only the inner ones. Midnight: 23:59 must also differ from 00:00.
+- [x] **Step 4: Run `npm test`.** Expected: PASS.
+- [x] **Step 5: Commit** "Slab: the numbers, and where they go each minute".
 
 ### Task 2: The colours and the fill
 
@@ -122,7 +124,7 @@ export interface Fill { below: Pair; above: Pair; rows: number }   // rows fille
 export function fillAt(at: Date, still: boolean): Fill
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```ts
 test('every colour reads: 7 on the clock, 4.5 for quiet text on a panel and its rows', () => {
@@ -148,10 +150,10 @@ test('still: one light colour, no rows', () => {
 test('darkBehind: the darker colour is the ground', () => { /* for all 32: contrast(ground,'#000000') <= contrast(ink,'#000000') */ })
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `above` is this minute's pair, `below` the next one's, rising from the foot.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: Commit** "Clock colours: 32 from OKLCH, and the fill".
+- [x] **Step 2: Run `npm test`.** Expected: FAIL.
+- [x] **Step 3: Implement.** `above` is this minute's pair, `below` the next one's, rising from the foot.
+- [x] **Step 4: Run `npm test`.** Expected: PASS.
+- [x] **Step 5: Commit** "Clock colours: 32 from OKLCH, and the fill".
 
 ### Task 3: The clock, full screen
 
@@ -165,17 +167,17 @@ export default function SlabTime(props: { digits: number[]; boxes: Box[] })  // 
 ```
 `ClockView` loses `face` and `colonPulse`, and gains `still: boolean` (`backlight.night && backlight.asleep`).
 
-- [ ] **Step 1: Build the stage.** `--u` in `index.css`. Two copies of the same layer, each setting `--ink` and `--ground`, clipped with `clip-path: inset()` at `720 - rows * 12`. The digits change to the new minute's at 0.35 of the glide. `--o-night` on the stage at night, as now. The page behind it is `--bg`.
-- [ ] **Step 2: Keep the controls, for now.** Move the present top line, keys, now-playing line and progress bar into a plain dark strip over the foot of the stage, shown by a tap on the numbers and hidden by another. Task 5 removes it.
-- [ ] **Step 3: Check in the browser** (`npm run dev`, 1280×720): digits right at five times of day, line rises each second, minute change glides, no console errors. At 375×812 and 1600×700 the whole stage shows. Force `still` and check one light colour with near-black numbers.
-- [ ] **Step 4: Run the full checks and commit** "The clock: Slab, full screen, filling with colour".
+- [x] **Step 1: Build the stage.** `--u` in `index.css`. Two copies of the same layer, each setting `--ink` and `--ground`, clipped with `clip-path: inset()` at `720 - rows * 12`. The digits change to the new minute's at 0.35 of the glide. `--o-night` on the stage at night, as now. The page behind it is `--bg`.
+- [x] **Step 2: Keep the controls, for now.** Move the present top line, keys, now-playing line and progress bar into a plain dark strip over the foot of the stage, shown by a tap on the numbers and hidden by another. Task 5 removes it.
+- [x] **Step 3: Check in the browser** (`npm run dev`, 1280×720): digits right at five times of day, line rises each second, minute change glides, no console errors. At 375×812 and 1600×700 the whole stage shows. Force `still` and check one light colour with near-black numbers.
+- [x] **Step 4: Run the full checks and commit** "The clock: Slab, full screen, filling with colour".
 
 ### Task 4: Try it on the Pi, and stop
 
-- [ ] **Step 1: Deploy**, once Task 3 is reviewed, following the notes in the memory `feedback-deploy-after-each-slice` (address, host key, no alarm due within 10 minutes).
-- [ ] **Step 2: Measure.** In the kiosk, over two minute changes: frames during the glide (aim for 50 a second or more) and Chromium's CPU between seconds, beside today's.
-- [ ] **Step 3: Ask Flo to look, by day and in the dark:** is it smooth, does it read from the pillow, and is the still face any brighter in the room than the old clock? Tune `--o-night`, `--night` or the light colours from the answer.
-- [ ] **Step 4: Wait for Flo's go-ahead.** If it stutters, fix that before Task 5.
+- [x] **Step 1: Deploy**, once Task 3 is reviewed, following the notes in the memory `feedback-deploy-after-each-slice` (address, host key, no alarm due within 10 minutes).
+- [x] **Step 2: Measure.** In the kiosk, over two minute changes: frames during the glide (aim for 50 a second or more) and Chromium's CPU between seconds, beside today's. (60 a second in the glide, 1.6% of one core between seconds. The old clock was not measured.)
+- [ ] **Step 3: Ask Flo to look, by day and in the dark:** is it smooth, does it read from the pillow, and is the still face any brighter in the room than the old clock? Tune `--o-night`, `--night` or the light colours from the answer. (By day, yes: "it looks GREAT". In the dark, not yet.)
+- [x] **Step 4: Wait for Flo's go-ahead.** If it stutters, fix that before Task 5.
 
 ### Task 5: The side bar
 
@@ -193,14 +195,14 @@ export function barCloses(bar: Bar): boolean                 // whether the 6 s 
 export function useSideBar(o: { playing: boolean; still: boolean; asleep: boolean }): { open: boolean; tapNumbers: () => void }
 ```
 
-- [ ] **Step 1: Write the failing tests:** a tap opens, a second closes; while playing a tap changes nothing and `barCloses` is false; `stop` leaves it open with the 6 s running; `held` stops the 6 s and `up` restarts it; `wake` opens; `still` hides it even while playing, and `wake` then shows it; `idle` closes only when not playing.
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL. Implement `sideBar.ts`. Expected: PASS.
-- [ ] **Step 3: `useSideBar`.** `wake` when `asleep` goes from true to false. `NightFace` already swallows that touch's tap, so it opens the bar and presses nothing. Pointer down and up are listened for on the document.
-- [ ] **Step 4: Draw the bar** in both colour layers, in stage units, from the mockup's `KEYS`, `COG`, `COG_AT`, `BX`, `BW` and `CORNER`. Top line: weather icon, temperature, "Sun 27", cog. Then show and title, one line each with an ellipsis; progress bar, with the sleep stretch at half strength; the five keys. The alarm key shows the next time, with its day above it if there is one. It slides in over `SLIDE_MS` as the boxes glide to `boxesAt(minute, 884)`.
-- [ ] **Step 5: Lay the touch layer over it:** one transparent `Touchable` per key and for the cog, and the scrub area (bar height plus 24 each side). Add `--press: rgba(128, 128, 128, 0.35)`, shown on `pointerdown`: it reads on both inks. Keep `repeat` on back 20 s, `disabled` with nothing selected (drawn at `--o-disabled`), and today's labels. Move the scrub handlers across unchanged.
-- [ ] **Step 6: Remove Task 3's strip.**
-- [ ] **Step 7: Check in the browser:** all five keys, the cog, seek by dragging, hold to rewind for 8 s while paused, a press held across a minute change, bar open through play and closed 6 s after pause.
-- [ ] **Step 8: Run the full checks, commit** "The side bar", review, deploy.
+- [x] **Step 1: Write the failing tests:** a tap opens, a second closes; while playing a tap changes nothing and `barCloses` is false; `stop` leaves it open with the 6 s running; `held` stops the 6 s and `up` restarts it; `wake` opens; `still` hides it even while playing, and `wake` then shows it; `idle` closes only when not playing.
+- [x] **Step 2: Run `npm test`.** Expected: FAIL. Implement `sideBar.ts`. Expected: PASS.
+- [x] **Step 3: `useSideBar`.** `wake` when `asleep` goes from true to false. `NightFace` already swallows that touch's tap, so it opens the bar and presses nothing. Pointer down and up are listened for on the document.
+- [x] **Step 4: Draw the bar** in both colour layers, in stage units, from the mockup's `KEYS`, `COG`, `COG_AT`, `BX`, `BW` and `CORNER`. Top line: weather icon, temperature, "Sun 27", cog. Then show and title, one line each with an ellipsis; progress bar, with the sleep stretch at half strength; the five keys. The alarm key shows the next time, with its day above it if there is one. It slides in over `SLIDE_MS` as the boxes glide to `boxesAt(minute, 884)`.
+- [x] **Step 5: Lay the touch layer over it:** one transparent `Touchable` per key and for the cog, and the scrub area (bar height plus 24 each side). Add `--press: rgba(128, 128, 128, 0.35)`, shown on `pointerdown`: it reads on both inks. Keep `repeat` on back 20 s, `disabled` with nothing selected (drawn at `--o-disabled`), and today's labels. Move the scrub handlers across unchanged.
+- [x] **Step 6: Remove Task 3's strip.**
+- [x] **Step 7: Check in the browser:** all five keys, the cog, seek by dragging, hold to rewind for 8 s while paused, a press held across a minute change, bar open through play and closed 6 s after pause.
+- [x] **Step 8: Run the full checks, commit** "The side bar", review, deploy.
 
 ### Task 6: The alarm screen
 
@@ -208,27 +210,27 @@ export function useSideBar(o: { playing: boolean; still: boolean; asleep: boolea
 
 **Consumes:** `twoByTwo`, `darkBehind`, `pairAt`, `useNow`, `SlabTime`. `AlarmFiring` loses `face`.
 
-- [ ] **Step 1: Lay it out in stage units:** Snooze from x 24, 280 wide; the time two by two in x 316 to 964; Dismiss from x 976, 280 wide; all from y 24 to 696. Colours are `darkBehind(pairAt(minute + 1))`. Dismiss is solid ink with ground text; Snooze is the ground stepped 18% towards the ink, with ink text. Each has its icon above its words.
-- [ ] **Step 2: Check in the browser** with a test alarm on the dev server: both keys work, each press shows at once, the minute turning moves neither key, and "Snooze 30m" fits.
-- [ ] **Step 3: Run the full checks, commit** "The alarm screen, in Slab", review, deploy. Ring one real alarm on the Pi with Flo's agreement before the next night.
+- [x] **Step 1: Lay it out in stage units:** Snooze from x 24, 280 wide; the time two by two in x 316 to 964; Dismiss from x 976, 280 wide; all from y 24 to 696. Colours are `darkBehind(pairAt(minute + 1))`. Dismiss is solid ink with ground text; Snooze is the ground stepped 18% towards the ink, with ink text. Each has its icon above its words.
+- [x] **Step 2: Check in the browser** with a test alarm on the dev server: both keys work, each press shows at once, the minute turning moves neither key, and "Snooze 30m" fits.
+- [x] **Step 3: Run the full checks, commit** "The alarm screen, in Slab", review, deploy. Ring one real alarm on the Pi with Flo's agreement before the next night.
 
 ### Task 7: The panels, and amber goes
 
 **Files:** Modify `src/index.css`, `src/ui/Sheet.tsx`, `src/ui/Touchable.tsx`, `src/ui/Slider.tsx`, `src/ui/styles.ts`, `src/views/EpisodePicker.tsx`, `AlarmManager.tsx`, `HADashboard.tsx`, `SettingsPages.tsx`, `src/hooks/useSettings.ts`, `public/clock.svg`
 
-- [ ] **Step 1: Tokens.** `--ink`, `--ground`; `--surface: var(--ground)`; `--surface-raised` and `--surface-track`: the ground 10% and 18% towards the ink, by `color-mix(in srgb)`; `--ink-dim` and `--ink-faint`: the ink at 40% and 12%. `--o-secondary: 0.85`. They must be declared on a class the sheet, stage and alarm all use, not on `:root`, or they would not follow a local `--ink`. Remove the four `--amber` tokens and `applyAccent`.
-- [ ] **Step 2: Radii.** `--r: 3.75vw` for sheets; `--r-small: calc(var(--tap) / 4)` for rows, tiles, buttons and covers; `--r-track: 0.6vw` for slider tracks. They replace `--r-sm`, `--r-md`, `--r-lg`, `999px` and `50%`. If `CORNER` is no longer 48, `--r` is `CORNER / 12.8` in vw.
-- [ ] **Step 3: `Sheet`** takes the rising pair, `pairAt(minute + 1)`, once, on opening, and holds it. The episode picker uses two `Sheet`s, one for each level: going between them must keep the first one's colours.
-- [ ] **Step 4: Lit things** (`Touchable`'s `active`) become solid ink with ground text, so they still stand out with two colours.
-- [ ] **Step 5: `public/clock.svg`:** amber to `#f373a4`. Show Flo.
-- [ ] **Step 6: Check in the browser:** all four panels in one light, one bright and one deep colour; the colours hold across a minute change; swipe to delete, sliders and toggles still read. `git grep -niE 'amber|e8c97a' src public` finds only the hex in `config/colours.ts`, if that.
-- [ ] **Step 7: Run the full checks, commit** "Panels in the clock's colours", review, deploy.
+- [x] **Step 1: Tokens.** `--ink`, `--ground`; `--surface: var(--ground)`; `--surface-raised` and `--surface-track`: the ground 10% and 18% towards the ink, by `color-mix(in srgb)`; `--ink-dim` and `--ink-faint`: the ink at 40% and 12%. `--o-secondary: 0.85`. They must be declared on a class the sheet, stage and alarm all use, not on `:root`, or they would not follow a local `--ink`. Remove the four `--amber` tokens and `applyAccent`.
+- [x] **Step 2: Radii.** `--r: 3.75vw` for sheets; `--r-small: calc(var(--tap) / 4)` for rows, tiles, buttons and covers; `--r-track: 0.6vw` for slider tracks. They replace `--r-sm`, `--r-md`, `--r-lg`, `999px` and `50%`. If `CORNER` is no longer 48, `--r` is `CORNER / 12.8` in vw.
+- [x] **Step 3: `Sheet`** takes the rising pair, `pairAt(minute + 1)`, once, on opening, and holds it. The episode picker uses two `Sheet`s, one for each level: going between them must keep the first one's colours.
+- [x] **Step 4: Lit things** (`Touchable`'s `active`) become solid ink with ground text, so they still stand out with two colours.
+- [ ] **Step 5: `public/clock.svg`:** amber to `#f373a4`. Show Flo. (Changed, to `#ff5eb1`. No record that Flo has seen it.)
+- [x] **Step 6: Check in the browser:** all four panels in one light, one bright and one deep colour; the colours hold across a minute change; swipe to delete, sliders and toggles still read. `git grep -niE 'amber|e8c97a' src public` finds only the hex in `config/colours.ts`, if that.
+- [x] **Step 7: Run the full checks, commit** "Panels in the clock's colours", review, deploy.
 
 ### Task 8: Settings and the clear-out
 
 **Files:** Modify `src/config/settings.ts`, `src/lib/settings.ts`, `src/lib/settings.test.ts`, `src/hooks/useSettings.ts`, `src/views/SettingsPages.tsx`, `src/App.tsx`, `src/index.css`, `package.json`, `CLAUDE.md`, `README.md`, `docs/screens/`. Delete `src/config/clockFaces.ts` and its test, `src/ui/ClockTime.tsx`, `src/hooks/useFittedText.ts`, `src/lib/fitInk.ts` and its test
 
-- [ ] **Step 1: Write the failing test.**
+- [x] **Step 1: Write the failing test.**
 
 ```ts
 test('settings saved by the old clock load, without its face, colour and colon', () => {
@@ -237,9 +239,9 @@ test('settings saved by the old clock load, without its face, colour and colon',
   assert.deepEqual(parseSettings(old), { snoozeMinutes: 5 })
 })
 ```
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
-- [ ] **Step 3: Remove** `accentColor`, `clockFace` and `colonPulse` from the type, defaults, checks and older tests, and the three controls from the Display page, which keeps the night hours. Expected: PASS.
-- [ ] **Step 4: Delete** the files above, the eight display fonts' `@font-face` rules and packages (`npm uninstall`), the colon styles, `--t-display`, `--t-jumbo`, `--o-colon`. Space Grotesk stays.
-- [ ] **Step 5: Docs.** `CLAUDE.md`: file list, design principles, night, settings. `README.md`: the same, briefly. New `docs/screens/` pictures at 1280×720 with invented data.
-- [ ] **Step 6: Run the full checks, commit** "Clear out the old clock", review. The lock file changed, so tell Flo to leave the Pi on, then deploy.
+- [x] **Step 2: Run `npm test`.** Expected: FAIL.
+- [x] **Step 3: Remove** `accentColor`, `clockFace` and `colonPulse` from the type, defaults, checks and older tests, and the three controls from the Display page, which keeps the night hours. Expected: PASS.
+- [x] **Step 4: Delete** the files above, the eight display fonts' `@font-face` rules and packages (`npm uninstall`), the colon styles, `--t-display`, `--t-jumbo`, `--o-colon`. Space Grotesk stays.
+- [x] **Step 5: Docs.** `CLAUDE.md`: file list, design principles, night, settings. `README.md`: the same, briefly. New `docs/screens/` pictures at 1280×720 with invented data.
+- [x] **Step 6: Run the full checks, commit** "Clear out the old clock", review. The lock file changed, so tell Flo to leave the Pi on, then deploy.
 - [ ] **Step 7: Open a pull request.** Flo merges.
