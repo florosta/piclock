@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build here, copy to the Pi, restart its services (systemd/).
+# Build here, copy to the Pi, install packages if they changed, restart its services (systemd/).
 set -e
 
 if [ -z "$1" ]; then
@@ -13,6 +13,25 @@ rsync -a --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude
 
 if ! ssh "$PI" 'systemctl --user is-enabled --quiet piclock'; then
   echo "copied, but not restarted: the Pi has no piclock service yet (README, step 3)" >&2
+  exit 1
+fi
+
+# Installed to one side and swapped in whole, so a failed or interrupted install leaves the old ones.
+# The lock file they came from is kept with them, to tell when they are out of date.
+if ! ssh "$PI" 'set -e
+  cd piclock-app
+  if cmp -s package-lock.json node_modules/.deployed-lock.json; then exit 0; fi
+  echo "installing packages: leave the Pi switched on"
+  rm -rf .install
+  mkdir .install
+  cp package.json package-lock.json .install/
+  (cd .install && NODE_VERSION=22 ~/.nvm/nvm-exec npm ci)
+  cp package-lock.json .install/node_modules/.deployed-lock.json
+  sync
+  if [ -e node_modules ]; then mv node_modules .install/old; fi
+  mv .install/node_modules node_modules
+  rm -rf .install'; then
+  echo "copied, but not restarted: the packages did not install. Deploy again before the Pi restarts" >&2
   exit 1
 fi
 ssh "$PI" 'systemctl --user daemon-reload && systemctl --user restart piclock && systemctl --user try-restart piclock-kiosk'
