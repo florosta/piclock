@@ -1,0 +1,19 @@
+// The colour rising up the face, one row a second.
+import type { Pair } from '../config/colours.ts'
+import { pairAt, stillPairAt } from './colours.ts'
+
+export interface Fill {
+  below: Pair
+  above: Pair
+  rows: number  // filled from the bottom, 0–59
+}
+
+/** The fill at a moment: the next minute's colours rising over this one's, or one still pair. */
+export function fillAt(at: Date, still: boolean): Fill {
+  const minute = at.getHours() * 60 + at.getMinutes()
+  if (still) {
+    const pair = stillPairAt(minute)
+    return { below: pair, above: pair, rows: 0 }
+  }
+  return { below: pairAt(minute + 1), above: pairAt(minute), rows: at.getSeconds() }
+}

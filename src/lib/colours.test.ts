@@ -1,0 +1,48 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { COLOURS, LIGHT_COLOURS, NEAR_BLACK, QUIET, ROW_STEP, WARM_WHITE } from '../config/colours.ts'
+import { contrast, darkBehind, mix, pairAt, stillPairAt } from './colours.ts'
+
+test('contrast: the WCAG ratio, either way round', () => {
+  assert.equal(contrast('#000000', '#ffffff'), 21)
+  assert.equal(contrast('#ffffff', '#000000'), 21)
+  assert.equal(contrast('#777777', '#777777'), 1)
+  assert.equal(contrast('#777777', '#ffffff').toFixed(2), '4.48')
+})
+
+test('mix: that much of the second colour, in sRGB', () => {
+  assert.equal(mix('#000000', '#ffffff', 0), '#000000')
+  assert.equal(mix('#000000', '#ffffff', 1), '#ffffff')
+  assert.equal(mix('#000000', '#ff8000', 0.25), '#402000')
+})
+
+test('every colour reads: 7 on the clock, 4.5 for quiet text on a panel and its rows', () => {
+  for (const { ground, ink } of COLOURS) {
+    assert.ok(contrast(ground, ink) >= 7, ground)
+    for (const under of [ground, mix(ground, ink, ROW_STEP)])
+      assert.ok(contrast(mix(under, ink, QUIET), under) >= 4.5, ground)
+  }
+})
+
+test('the loop runs through midnight', () => {
+  assert.equal(COLOURS.length, 32)
+  assert.equal(LIGHT_COLOURS.length, 12)
+  assert.deepEqual(pairAt(1439), COLOURS[31])
+  assert.deepEqual(pairAt(1440), pairAt(0))
+  assert.deepEqual(stillPairAt(1440), stillPairAt(0))
+})
+
+test('the still colours: near-black ink, the light ones in turn', () => {
+  assert.ok(LIGHT_COLOURS.every(pair => pair.ink === NEAR_BLACK && COLOURS.includes(pair)))
+  assert.deepEqual([0, 1, 11, 12].map(stillPairAt), [0, 1, 11, 0].map(i => LIGHT_COLOURS[i]))
+})
+
+test('darkBehind: the darker colour is the ground', () => {
+  for (const pair of COLOURS) {
+    const { ground, ink } = darkBehind(pair)
+    assert.ok(contrast(ground, '#000000') <= contrast(ink, '#000000'), pair.ground)
+    assert.deepEqual([ground, ink].sort(), [pair.ground, pair.ink].sort())
+  }
+  const light = { ground: WARM_WHITE, ink: NEAR_BLACK }
+  assert.deepEqual(darkBehind(light), { ground: NEAR_BLACK, ink: WARM_WHITE })
+})

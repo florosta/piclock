@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { NEAR_BLACK } from '../config/colours.ts'
+import { pairAt, stillPairAt } from './colours.ts'
+import { fillAt } from './fill.ts'
+
+test('fills a row a second, and the next minute starts from the colour it ended in', () => {
+  const at = (s: number, m = 0) => fillAt(new Date(2026, 0, 1, 12, m, s), false)
+  assert.deepEqual([at(0).rows, at(30).rows, at(59).rows], [0, 30, 59])
+  assert.deepEqual(at(0).above, pairAt(720))
+  assert.deepEqual(at(0).below, pairAt(721))
+  assert.deepEqual(at(59).below, at(0, 1).above)
+})
+
+test('the fill runs on through midnight', () => {
+  const before = fillAt(new Date(2026, 0, 1, 23, 59, 59), false)
+  const after = fillAt(new Date(2026, 0, 2, 0, 0, 0), false)
+  assert.deepEqual([before.rows, after.rows], [59, 0])
+  assert.deepEqual(before.below, after.above)
+})
+
+test('still: one light colour, no rows', () => {
+  const f = fillAt(new Date(2026, 0, 1, 3, 5, 40), true)
+  assert.equal(f.rows, 0)
+  assert.deepEqual(f.above, stillPairAt(185))
+  assert.deepEqual(f.below, f.above)
+  assert.equal(f.above.ink, NEAR_BLACK)
+})
