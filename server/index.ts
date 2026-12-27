@@ -16,6 +16,8 @@ import { readDay } from './alarm/day.ts'
 import { createAlarmSound, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { createSay } from './voice/say.ts'
+import { errorText } from './errorText.ts'
+import { askHA } from './ha.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
 import { createSettings } from './settings.ts'
 
@@ -24,8 +26,8 @@ const app = express()
 const PORT = 3000
 const ABS = `http://localhost:13378`
 const TOKEN = process.env.ABS_TOKEN!
-const HA_URL = process.env.HA_URL
-const HA_TOKEN = process.env.HA_TOKEN
+const ha = { url: process.env.HA_URL, token: process.env.HA_TOKEN }
+const haConfigured = Boolean(ha.url && ha.token)
 const HA_SCENE = process.env.HA_SCENE
 
 app.use(express.json())
@@ -73,7 +75,7 @@ app.patch('/api/settings', (req, res) => {
   try {
     saved = settings.update(change)
   } catch (e) {
-    console.error('settings.json not saved:', e instanceof Error ? e.message : e)
+    console.error('settings.json not saved:', errorText(e))
     return res.status(500).json({ error: 'not saved' })
   }
   broadcast('settings', saved)
@@ -130,9 +132,9 @@ const alarmSound = createAlarmSound({
   sounds: path.join(__dirname, '../sounds'),
   override: process.env.ALARM_SOUND,
   volume: () => settings.get().alarmVolume,
-  setVolume: setAlarmVolume,
-  readDay: at => readDay(at, { url: HA_URL, token: HA_TOKEN }),
-  say: createSay(alarmCache, { url: HA_URL, token: HA_TOKEN }),
+  setVolume,
+  readDay: at => readDay(at, ha),
+  say: createSay(alarmCache, ha),
   voice: () => settings.get().alarmVoice,
 })
 if (process.env.ALARM_SOUND) console.log(`alarm: ALARM_SOUND is set, so nothing is composed: ${process.env.ALARM_SOUND}`)
@@ -155,17 +157,21 @@ function readVolume(): string | null {
   return null
 }
 
-/** Percent on the volume slider's scale. */
-function setAlarmVolume(percent: number) {
+/** Percent on the volume slider's scale. False if it could not be set. */
+function setVolume(percent: number): boolean {
   try {
     if (volumeBackend.kind === 'wpctl') {
       run(`wpctl set-volume @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(percent)}`)
       run('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
     } else if (volumeBackend.kind === 'amixer') {
       const { card, control } = volumeBackend
+      // -M: mapped (perceptual) scale; unmute so a muted control doesn't swallow the change
       run(`amixer -M -c ${card} set "${control}" ${percent}% unmute`)
     }
-  } catch {}
+    return volumeBackend.kind !== 'unsupported'
+  } catch {
+    return false
+  }
 }
 
 function restoreVolume(volume: string) {
@@ -192,22 +198,15 @@ function stopAlarmAudio(volume: string | null) {
 }
 
 function activateScene() {
-  if (!HA_URL || !HA_TOKEN || !HA_SCENE) return
+  if (!haConfigured || !HA_SCENE) return
   const domain = HA_SCENE.split('.')[0]
-  fetch(`${HA_URL}/api/services/${domain}/turn_on`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entity_id: HA_SCENE }),
-  }).catch(e => console.warn('HA scene call failed:', e.message))
+  askHA(ha, `services/${domain}/turn_on`, { body: { entity_id: HA_SCENE } })
+    .catch(e => console.warn('HA scene call failed:', e.message))
 }
 
 // ---------------------------------------------------------------------------
 // Home Assistant proxy
 // ---------------------------------------------------------------------------
-
-function haHeaders() {
-  return { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' }
-}
 
 interface HAState {
   entity_id: string
@@ -216,13 +215,13 @@ interface HAState {
 }
 
 app.get('/api/ha/states', async (req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.json([])
+  if (!haConfigured) return res.json([])
   const ids = String(req.query.ids || '').split(',').map(s => s.trim()).filter(Boolean)
   if (ids.length === 0) return res.json([])
   const results = await Promise.all(
     ids.map(id =>
-      fetch(`${HA_URL}/api/states/${id}`, { headers: haHeaders() })
-        .then(r => r.json())
+      askHA(ha, `states/${id}`)
+        .then(r => (r.ok ? r.json() : null))
         .catch(() => null)
     )
   )
@@ -242,20 +241,16 @@ app.get('/api/ha/states', async (req, res) => {
  * checkers, diagnostics — and a bedside panel wants none of them.
  */
 app.get('/api/ha/house', async (_req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.json({ areas: [], configured: false })
+  if (!haConfigured) return res.json({ areas: [], configured: false })
 
   const template = `{% for s in states %}{{ s.entity_id }}\t{{ area_name(s.entity_id) or '' }}\t{{ s.name }}
 {% endfor %}`
 
   const [states, areaText] = await Promise.all([
-    fetch(`${HA_URL}/api/states`, { headers: haHeaders() })
+    askHA(ha, 'states')
       .then(r => (r.ok ? r.json() as Promise<HAState[]> : null))
       .catch(() => null),
-    fetch(`${HA_URL}/api/template`, {
-      method: 'POST',
-      headers: haHeaders(),
-      body: JSON.stringify({ template }),
-    })
+    askHA(ha, 'template', { body: { template } })
       .then(r => (r.ok ? r.text() : ''))
       .catch(() => ''),
   ])
@@ -297,13 +292,9 @@ app.get('/api/ha/house', async (_req, res) => {
 })
 
 app.post('/api/ha/service', async (req, res) => {
-  if (!HA_URL || !HA_TOKEN) return res.status(503).json({ error: 'HA not configured' })
+  if (!haConfigured) return res.status(503).json({ error: 'HA not configured' })
   const { domain, service, entity_id } = req.body
-  const r = await fetch(`${HA_URL}/api/services/${domain}/${service}`, {
-    method: 'POST',
-    headers: haHeaders(),
-    body: JSON.stringify({ entity_id }),
-  }).catch(() => null)
+  const r = await askHA(ha, `services/${domain}/${service}`, { body: { entity_id } }).catch(() => null)
   res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
 
@@ -422,17 +413,17 @@ const volumeBackend: VolumeBackend = (() => {
   // 1. wpctl — correct layer for PipeWire; one control covers both Chromium
   //    and mpv because they share the same default sink.
   try {
-    const out = execSync('wpctl get-volume @DEFAULT_AUDIO_SINK@', { timeout: 2000 }).toString()
+    const out = run('wpctl get-volume @DEFAULT_AUDIO_SINK@')
     if (/^Volume:\s+[\d.]+/.test(out)) return { kind: 'wpctl' }
   } catch {}
 
   // 2. amixer — scan every card; card 0 is often HDMI with no controls.
   try {
-    const cardNums = [...execSync('cat /proc/asound/cards').toString()
+    const cardNums = [...run('cat /proc/asound/cards')
       .matchAll(/^\s*(\d+)\s/gm)].map(m => parseInt(m[1]))
     for (const card of cardNums) {
       try {
-        const names = [...execSync(`amixer -c ${card} scontrols`).toString()
+        const names = [...run(`amixer -c ${card} scontrols`)
           .matchAll(/'([^']+)'/g)].map(m => m[1])
         const control = ALSA_CONTROLS.find(c => names.includes(c)) ?? names[0] ?? null
         if (control) return { kind: 'amixer', card, control }
@@ -449,50 +440,21 @@ console.log(
                                       'volume: no backend found — clients will fall back to player gain'
 )
 
-// wpctl's range for the volume slider. wpctl cubes the number it is given to get the
-// amplitude, and sliderToWpctl squares the percent first, so low percents are very quiet.
-// MAX is where the Pi's output saturates; MIN is 0 (full silence at 0%).
-const WPCTL_MIN = 0
+// wpctl cubes the number it is given to get the amplitude, and the percent is squared first, so low
+// percents are very quiet. WPCTL_MAX is where the Pi's output saturates.
 const WPCTL_MAX = 0.25
-
-const sliderToWpctl = (percent: number) => (WPCTL_MIN + ((percent / 100) ** 2) * (WPCTL_MAX - WPCTL_MIN)).toFixed(4)
+const sliderToWpctl = (percent: number) => ((percent / 100) ** 2 * WPCTL_MAX).toFixed(4)
+const wpctlToSlider = (level: number) => Math.round(Math.min(100, Math.sqrt(level / WPCTL_MAX) * 100))
 
 app.get('/api/volume', (_req, res) => {
-  if (volumeBackend.kind === 'unsupported') return res.json({ value: 50, supported: false })
-  try {
-    if (volumeBackend.kind === 'wpctl') {
-      const out = execSync('wpctl get-volume @DEFAULT_AUDIO_SINK@').toString()
-      const match = out.match(/Volume:\s+([\d.]+)/)
-      const raw = match ? parseFloat(match[1]) : WPCTL_MIN
-      const ui = Math.round(Math.max(0, Math.min(100, Math.sqrt((raw - WPCTL_MIN) / (WPCTL_MAX - WPCTL_MIN)) * 100)))
-      return res.json({ value: ui, supported: true })
-    }
-    const { card, control } = volumeBackend
-    const out = execSync(`amixer -M -c ${card} get "${control}"`).toString()
-    const match = out.match(/\[(\d+)%\]/)
-    return res.json({ value: match ? parseInt(match[1]) : 50, supported: true })
-  } catch {
-    return res.json({ value: 50, supported: false })
-  }
+  const level = readVolume()
+  if (level === null) return res.json({ value: 50, supported: false })
+  res.json({ value: volumeBackend.kind === 'wpctl' ? wpctlToSlider(Number(level)) : parseInt(level), supported: true })
 })
 
 app.post('/api/volume', (req, res) => {
   const { value } = req.body as { value: number }
-  const clamped = Math.round(Math.max(0, Math.min(100, value)))
-  if (volumeBackend.kind === 'unsupported') return res.json({ ok: false })
-  try {
-    if (volumeBackend.kind === 'wpctl') {
-      execSync(`wpctl set-volume -l ${WPCTL_MAX} @DEFAULT_AUDIO_SINK@ ${sliderToWpctl(clamped)}`)
-      execSync('wpctl set-mute @DEFAULT_AUDIO_SINK@ 0')
-      return res.json({ ok: true })
-    }
-    const { card, control } = volumeBackend
-    // -M: mapped (perceptual) scale; unmute so a muted control doesn't swallow the change
-    execSync(`amixer -M -c ${card} set "${control}" ${clamped}% unmute`)
-    return res.json({ ok: true })
-  } catch {
-    return res.json({ ok: false })
-  }
+  res.json({ ok: setVolume(Math.round(Math.max(0, Math.min(100, value)))) })
 })
 
 // ---------------------------------------------------------------------------

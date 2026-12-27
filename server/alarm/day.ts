@@ -1,7 +1,7 @@
 import { SUN_ENTITY, TEMPERATURE_ENTITY, WEATHER_ENTITY, WEATHER_TIMEOUT_MS } from '../../src/config/alarmSound.ts'
+import { askHA, type HA } from '../ha.ts'
 import type { Day } from './compose.ts'
 
-export interface HA { url?: string; token?: string }
 interface State { state?: string; attributes?: Record<string, unknown> }
 
 /** The local calendar date: what the piece is written from. */
@@ -11,15 +11,12 @@ export function localDate(at: Date): string {
 }
 
 /** What the piece needs to know about the morning. Anything HA cannot say is left out. */
-export async function readDay(at: Date, { url, token }: HA, request: typeof fetch = fetch): Promise<Day> {
+export async function readDay(at: Date, ha: HA, request: typeof fetch = fetch): Promise<Day> {
   const day: Day = { date: localDate(at) }
-  if (!url || !token) return day
+  if (!ha.url || !ha.token) return day
   const read = async (id: string): Promise<State | null> => {
     try {
-      const r = await request(`${url}/api/states/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
-      })
+      const r = await askHA(ha, `states/${id}`, { signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS), request })
       return r.ok ? await r.json() as State : null
     } catch {
       return null

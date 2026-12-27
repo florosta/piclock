@@ -1,5 +1,6 @@
 import path from 'path'
-import { readDay, type HA } from '../alarm/day.ts'
+import { readDay } from '../alarm/day.ts'
+import type { HA } from '../ha.ts'
 import { makeVoiceClip } from './clip.ts'
 import { readForecast } from './forecast.ts'
 import { morningLine, snoozeLine } from './words.ts'

@@ -3,6 +3,7 @@ import path from 'path'
 import { DEFAULT_SETTINGS } from '../src/config/settings.ts'
 import type { SavedSettings, Settings } from '../src/config/settings.ts'
 import { readSaved } from '../src/lib/settings.ts'
+import { errorText } from './errorText.ts'
 import { writeJson } from './jsonFile.ts'
 
 /**
@@ -17,7 +18,7 @@ export function createSettings(dir: string) {
     try {
       return readSaved(JSON.parse(readFileSync(file, 'utf8')))
     } catch (e) {
-      console.error('settings.json could not be read:', e instanceof Error ? e.message : e)
+      console.error('settings.json could not be read:', errorText(e))
       return {}
     }
   }
