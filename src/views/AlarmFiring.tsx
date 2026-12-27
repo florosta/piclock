@@ -7,7 +7,7 @@ import { minuteOf } from '../lib/fill'
 import { digitsAt, twoByTwo } from '../lib/stacks'
 import Mark from '../ui/Mark'
 import SlabTime from '../ui/SlabTime'
-import { centred, stageBox, u } from '../ui/stage'
+import { centred, inPair, stageBox, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 
 // In the stage's units: a tall key at each side, and the time two by two between them.
@@ -32,11 +32,10 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
   const minute = minuteOf(useNow())
   const digits = digitsAt(minute)
   // The colours about to rise on the clock, the darker one behind so as not to flood the room.
-  const { ground, ink } = darkBehind(pairAt(minute + 1))
-  const colours = { '--ink': ink, '--ground': ground } as React.CSSProperties
+  const pair = darkBehind(pairAt(minute + 1))
 
   return (
-    <div style={{ ...s.root, ...colours }}>
+    <div style={{ ...s.root, ...inPair(pair) }}>
       <div style={s.stage}>
         <div role="img" aria-label={timeText(Math.floor(minute / 60), minute % 60)} style={s.time}>
           <SlabTime digits={digits} boxes={BOXES} />
@@ -73,10 +72,7 @@ function Key({ mark, box, style, onClick, children }: {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root: {
-    ...centred, position: 'fixed', inset: 0, zIndex: 20,
-    background: 'var(--ground)', color: 'var(--ink)',
-  },
+  root: { ...centred, position: 'fixed', inset: 0, zIndex: 20 },
   stage: stageBox,
   time: { position: 'absolute', inset: 0 },
   key: {

@@ -1,4 +1,5 @@
 import { SLIDE_MS, STAGE } from '../config/clock'
+import type { Pair } from '../config/colours'
 
 /** A length in the stage's own units (config/clock.ts). */
 export function u(units: number) { return `calc(var(--u) * ${units})` }
@@ -13,6 +14,11 @@ export const centred = { display: 'flex', alignItems: 'center', justifyContent: 
 export const stageBox = {
   position: 'relative', flexShrink: 0, width: u(STAGE.width), height: u(STAGE.height),
 } as const
+
+/** What is drawn in two colours of its own, from its background up. */
+export function inPair({ ground, ink }: Pair) {
+  return { '--ground': ground, '--ink': ink, background: 'var(--ground)', color: 'var(--ink)' } as React.CSSProperties
+}
 
 /** How the side bar, the numbers and the panels slide, together. With the class `slides`. */
 export const SLIDING = `transform ${SLIDE_MS}ms cubic-bezier(0.215, 0.61, 0.355, 1)`

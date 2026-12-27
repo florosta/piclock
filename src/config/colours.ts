@@ -24,12 +24,3 @@ export const LIGHT_COLOURS: readonly Pair[] = toned.filter(({ tone }) => tone ==
 
 /** The alarm's Snooze key: its step from the ground towards the ink. */
 export const KEY_STEP = 0.18
-
-/** A panel in colour: each tone's share of the ink, the rest of it ground. In black and white they
- *  are in index.css; here the lesser text needs more ink to read on a row in every colour. */
-export const PANEL_TONES = {
-  row: 0.14,
-  rowKey: 0.27,
-  quiet: 0.93,
-  quietOn: 0.15,  // on a piece that is lit
-}

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { COLOURS, KEY_STEP, LIGHT_COLOURS, NEAR_BLACK, PANEL_TONES, WARM_WHITE } from '../config/colours.ts'
+import { readFileSync } from 'node:fs'
+import { COLOURS, KEY_STEP, LIGHT_COLOURS, NEAR_BLACK, WARM_WHITE } from '../config/colours.ts'
 import { contrast, darkBehind, mix, pairAt, stillPairAt } from './colours.ts'
 
 test('contrast: the WCAG ratio, either way round', () => {
@@ -28,7 +29,10 @@ test('the alarm\'s Snooze key, a step from its ground, keeps its words at 4.5', 
 })
 
 test('a panel in colour: its words read at 4.5 in every pair, the marks on its keys at 3', () => {
-  const { row, rowKey, quiet, quietOn } = PANEL_TONES
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+  const share = (shade: string) =>
+    Number(css.match(`${shade}: color-mix\\(in srgb, var\\(--ink\\) (\\d+)%, var\\(--ground\\)\\)`)?.[1]) / 100
+  const [row, rowKey, quiet, quietOn] = ['--row', '--row-key', '--quiet', '--quiet-on'].map(share)
   for (const { ground, ink } of COLOURS) {
     const tone = (inkShare: number) => mix(ground, ink, inkShare)
     const reads = (on: number, words: number, least = 4.5) =>

@@ -16,7 +16,7 @@ import { alarmText, controlsFill } from '../lib/sideBar'
 import type { Panel } from '../lib/sideBar'
 import { boxesAt, digitsAt } from '../lib/stacks'
 import SlabTime from '../ui/SlabTime'
-import { SLIDING, u } from '../ui/stage'
+import { SLIDING, inPair, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 import { SideBar, SideBarFace } from './SideBar'
 import type { BarKey } from './SideBar'
@@ -152,7 +152,7 @@ function Face({ now, still, open, inColour, children }: {
   const boxes = useGlide(useMemo(() => boxesAt(minute, width), [minute, width]), last.ms)
   const digitsMinute = useLate(minute, SWAP_MS)
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
-  const { above, below, rows } = fillAt(now, still)
+  const { above, below, line } = fillAt(now, still)
   const time = <SlabTime digits={digits} boxes={boxes} />
   const [h1, h2, m1, m2] = digitsAt(minute)
 
@@ -162,7 +162,7 @@ function Face({ now, still, open, inColour, children }: {
       <Layer pair={above}>{time}{inColour && children}</Layer>
       {/* With nothing filled it has only a side bar in colour, which has to be there to join in a
           slide: the numbers are then drawn once, as they glide on the minute. */}
-      <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{rows > 0 && time}{inColour && children}</Layer>
+      <Layer pair={below} from={line}>{line < STAGE.height && time}{inColour && children}</Layer>
       {!inColour && children}
     </div>
   )
@@ -170,9 +170,8 @@ function Face({ now, still, open, inColour, children }: {
 
 /** The stage in one pair of colours, from a line down. */
 function Layer({ pair, from = 0, children }: { pair: Pair; from?: number; children: React.ReactNode }) {
-  const colours = { '--ink': pair.ink, '--ground': pair.ground } as React.CSSProperties
   const clip = from > 0 ? { clipPath: `inset(${u(from)} 0 0 0)` } : {}
-  return <div style={{ ...s.layer, ...colours, ...clip }}>{children}</div>
+  return <div style={{ ...s.layer, ...inPair(pair), ...clip }}>{children}</div>
 }
 
 const s: Record<string, React.CSSProperties> = {
@@ -187,6 +186,6 @@ const s: Record<string, React.CSSProperties> = {
   pushed: { position: 'absolute', inset: 0, transition: SLIDING },
   tapArea: { position: 'absolute', inset: 0, touchAction: 'pan-y' },
   face: { position: 'absolute', inset: 0, pointerEvents: 'none' },
-  layer: { position: 'absolute', inset: 0, background: 'var(--ground)', color: 'var(--ink)' },
+  layer: { position: 'absolute', inset: 0 },
   night: { opacity: 'var(--o-night)' },
 }

@@ -83,7 +83,7 @@ export default function App() {
         onPanel={panel.press}
       />
 
-      <PanelField open={panel.open !== null} visit={panel.visit} inColour={panelColour} still={still}>
+      <PanelField open={panel.open !== null} visit={panel.visit} inColour={panelColour} night={backlight.night} still={still}>
         {panel.drawn === 'episodes' && (
           <EpisodePicker
             episodes={episodes}
