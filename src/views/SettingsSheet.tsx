@@ -254,7 +254,6 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
     fontSize: 'var(--t-md)',
-    opacity: 'var(--o-secondary)',
     width: '100%',
   },
 
@@ -266,7 +265,7 @@ const s: Record<string, React.CSSProperties> = {
   },
   colourLabel: {
     fontSize: 'var(--t-xs)',
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
     letterSpacing: 'var(--track-label)',
   },
   swatches: {

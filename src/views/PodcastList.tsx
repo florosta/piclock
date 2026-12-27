@@ -30,11 +30,13 @@ export default function PodcastList({ rows, loading, error, onOpen }: Props) {
             key={row.itemId}
             onClick={() => onOpen(row.itemId)}
             active={row.hasSelected}
-            style={{ ...s.row, opacity: row.unplayed > 0 ? 'var(--o-full)' : 'var(--o-secondary)' }}
+            style={s.row}
           >
             <Cover src={row.coverUrl} />
             <div style={sheet.info}>
-              <div style={sheet.epTitle}>{row.title}</div>
+              <div style={{ ...sheet.epTitle, opacity: row.unplayed > 0 ? 'var(--o-full)' : 'var(--o-secondary)' }}>
+                {row.title}
+              </div>
               <div style={sheet.epMeta}>
                 {row.unplayed === 0 ? 'Nothing on the device' : `${row.unplayed} unplayed`}
               </div>

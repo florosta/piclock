@@ -148,9 +148,9 @@ echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/picloc
 
 ![The clock face at night, drawn fainter](docs/screens/night.png)
 
-After 30 seconds without a touch, the time gives way to a faint glow. The next touch only wakes
-the screen. By day, the screen dims after 2 minutes and stays a clock. Settings keeps separate
-day and night brightness; the hours and delays are in `src/config/screen.ts`.
+After 30 seconds without a touch, everything fades to a much lower contrast, with the time still
+showing. The next touch only wakes the screen. By day, the screen dims after 2 minutes. Settings
+keeps separate day and night brightness; the hours and delays are in `src/config/screen.ts`.
 
 ### House panel
 

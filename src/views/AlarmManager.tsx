@@ -85,7 +85,7 @@ export default function AlarmManager({ alarms, onAdd, onEdit, onToggle, onDelete
               <div key={alarm.id} style={s.row}>
                 <Touchable onClick={() => startEdit(alarm)} style={s.editOverlay}>{null}</Touchable>
                 <div style={s.rowLeft}>
-                  <div style={{ ...s.alarmTime, opacity: alarm.enabled ? 1 : 'var(--o-tertiary)' }}>
+                  <div style={{ ...s.alarmTime, opacity: alarm.enabled ? 1 : 'var(--o-secondary)' }}>
                     {alarm.time}
                   </div>
                   <div style={sheet.label}>
@@ -96,14 +96,14 @@ export default function AlarmManager({ alarms, onAdd, onEdit, onToggle, onDelete
                   <Touchable
                     aria-label={alarm.enabled ? 'Disable alarm' : 'Enable alarm'}
                     onClick={() => onToggle(alarm.id)}
-                    style={{ ...s.bareBtn, opacity: alarm.enabled ? 1 : 'var(--o-tertiary)' }}
+                    style={{ ...s.bareBtn, opacity: alarm.enabled ? 1 : 'var(--o-secondary)' }}
                   >
                     <Icon name={alarm.enabled ? 'toggleOn' : 'toggleOff'} />
                   </Touchable>
                   <Touchable
                     aria-label="Delete alarm"
                     onClick={() => onDelete(alarm.id)}
-                    style={{ ...s.bareBtn, fontSize: 'var(--t-md)', opacity: 'var(--o-tertiary)' }}
+                    style={{ ...s.bareBtn, fontSize: 'var(--t-md)', opacity: 'var(--o-secondary)' }}
                   >
                     <Icon name="trash" />
                   </Touchable>
@@ -238,7 +238,7 @@ const s: Record<string, React.CSSProperties> = {
   },
   colon: {
     fontSize: 'var(--t-lg)', fontWeight: 200,
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
     padding: '0 var(--s-1)',
   },
 
@@ -264,7 +264,6 @@ const s: Record<string, React.CSSProperties> = {
     gap: 'var(--s-2)',
     fontSize: 'var(--t-md)',
     minHeight: 'var(--tap)',
-    opacity: 'var(--o-secondary)',
     letterSpacing: 'var(--track-label)',
   },
 }

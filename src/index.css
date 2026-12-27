@@ -59,7 +59,7 @@
   /* Depth comes from stacked fills, never from strokes. There is deliberately
      no --border token: if an element needs separating, raise it a step. */
   --bg: #0a0a0a;         /* the page */
-  --night: #000;         /* the night face: as little light as the panel allows */
+  --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */
   --surface: #151515;    /* sheets and panels sitting on the page */
   --surface-raised: #202020;  /* buttons, tiles, rows sitting on a sheet */
   --surface-track: #262626;   /* progress tracks, grips — a fill, not a rule */
@@ -68,11 +68,12 @@
   --amber-faint: rgba(232, 201, 122, 0.12);
   --font: 'Space Grotesk', system-ui, sans-serif;
 
-  /* Opacity scale — one ladder for every de-emphasised element */
+  /* Opacity scale — one ladder for every de-emphasised element. Text is never below
+     --o-secondary, the least that reads clearly (about 5:1 in the default amber), and
+     never dimmed twice: not itself and its row too. Night goes lower on purpose. */
   --o-full: 1;
   --o-primary: 0.8;
-  --o-secondary: 0.5;
-  --o-tertiary: 0.35;
+  --o-secondary: 0.65;
   --o-disabled: 0.18;
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 

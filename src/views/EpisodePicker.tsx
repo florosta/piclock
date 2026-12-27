@@ -406,7 +406,7 @@ const s: Record<string, React.CSSProperties> = {
     padding: 'var(--s-1) var(--s-2)',
     borderRadius: 'var(--r-md)',
     background: 'var(--surface-raised)',
-    opacity: 'var(--o-tertiary)',
+    opacity: 'var(--o-secondary)',
   },
   historyMeta: meta,
   historyMark: {
