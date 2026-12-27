@@ -110,9 +110,8 @@ npm install
 npm run deploy -- <pi-ip>
 ```
 
-This builds the app, copies it to the Pi, restarts the server and the browser.
-Repeat the last command for every update. It does not install packages, so when the
-dependencies change, run `install.sh` on the Pi again.
+This builds the app, copies it to the Pi, installs packages there if they have changed, then
+restarts the server and the browser. Repeat the last command for every update.
 
 Then restart the Pi once, and the clock comes up on its screen.
 
