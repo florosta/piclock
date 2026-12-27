@@ -61,6 +61,7 @@ export default function App() {
       <ClockView
         player={player}
         volume={volume}
+        face={settings.clockFace}
         night={backlight.night}
         nextAlarm={alarms.nextAlarm}
         clockEntities={CLOCK_ENTITIES.map(config => ({
@@ -138,6 +139,7 @@ export default function App() {
 
       {alarms.firingAlarm && (
         <AlarmFiring
+          face={settings.clockFace}
           onDismiss={alarms.dismiss}
           onSnooze={() => alarms.snooze()}
         />

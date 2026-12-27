@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ClockFace } from '../config/clockFaces'
 import { iconFor, valueFor } from '../config/ha'
 import type { EntityConfig } from '../config/ha'
 import type { HAState } from '../hooks/useHA'
 import type { PlayerState } from '../hooks/usePlayer'
 import type { VolumeState } from '../hooks/useVolume'
+import ClockTime from '../ui/ClockTime'
 import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
 import Touchable from '../ui/Touchable'
@@ -11,7 +13,6 @@ import Touchable from '../ui/Touchable'
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
-function pad(n: number) { return String(n).padStart(2, '0') }
 function fmtTimer(s: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
@@ -24,6 +25,7 @@ export interface ClockEntity {
 interface Props {
   player: PlayerState
   volume: VolumeState
+  face: ClockFace
   /** After dark the whole face is drawn fainter. The sheets are not: they are for reading. */
   night: boolean
   /** When the next alarm rings: "07:30", with its day if that is over 24 hours off. */
@@ -38,7 +40,7 @@ interface Props {
 }
 
 export default function ClockView({
-  player, volume, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowVolume, onShowSettings,
+  player, volume, face, night, nextAlarm, clockEntities, onShowPicker, onShowAlarms, onShowHA, onShowVolume, onShowSettings,
 }: Props) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
@@ -108,7 +110,7 @@ export default function ClockView({
           </Touchable>
         </div>
 
-        <div style={s.time}>{pad(now.getHours())}:{pad(now.getMinutes())}</div>
+        <ClockTime face={face} at={now} size="var(--t-display)" style={s.time} />
       </div>
 
       {/* What is playing, read before the keys that act on it. Nothing selected,
@@ -262,14 +264,6 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   time: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'var(--t-display)', fontWeight: 200,
-    letterSpacing: 'var(--track-display)',
-    marginRight: 'calc(var(--track-display) * -1)',
-    // Alien Block's ink sits well inside its em box; at 1 the box takes a line
-    // of empty space above and below the numerals that the now-playing block
-    // needs. 0.8 still clears the ink.
-    lineHeight: 0.8,
     textShadow: '0 0 60px rgba(232,201,122,0.2)',
   },
   strip: {

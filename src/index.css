@@ -1,14 +1,55 @@
-/* Self-hosted: the kiosk must be able to draw its own clock with no network.
-   font-display:block avoids a flash of fallback digits on boot. */
+/* Fonts come from npm (Fontsource) and are built into the app: the kiosk must be able
+   to draw its own clock with no network. font-display:block avoids a flash of fallback
+   digits on boot. */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700; font-style: normal; font-display: block;
+}
+
+/* The clock faces: config/clockFaces.ts sizes them. A face is fetched only once drawn. */
 @font-face {
   font-family: 'Alien Block';
-  src: url('/fonts/alienblock.woff2') format('woff2');
+  src: url('@fontsource/alien-block/files/alien-block-latin-400-normal.woff2') format('woff2');
   font-weight: 400; font-style: normal; font-display: block;
 }
 @font-face {
-  font-family: 'Space Grotesk';
-  src: url('/fonts/spacegrotesk.woff2') format('woff2');
-  font-weight: 300 700; font-style: normal; font-display: block;
+  font-family: 'Danfo';
+  src: url('@fontsource/danfo/files/danfo-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Modak';
+  src: url('@fontsource/modak/files/modak-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'LavenderWaffles';
+  src: url('@fontsource/lavender-waffles/files/lavender-waffles-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Confu';
+  src: url('@fontsource/confu/files/confu-latin-700-normal.woff2') format('woff2');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Qesper Display';
+  src: url('@fontsource/qesper-display/files/qesper-display-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+  /* The file gives two heights that disagree, and macOS and Linux each pick a different
+     one: named here, it sits the same on both. */
+  ascent-override: 106.4%; descent-override: 13.6%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'x5y8pxNegaClip';
+  src: url('@fontsource/x5y8px-nega-clip/files/x5y8px-nega-clip-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Kalem Kesik';
+  src: url('@fontsource/kalem-kesik/files/kalem-kesik-latin-400-normal.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,13 +67,6 @@
   --amber-dim: rgba(232, 201, 122, 0.4);
   --amber-faint: rgba(232, 201, 122, 0.12);
   --font: 'Space Grotesk', system-ui, sans-serif;
-  /* The big numerals only — clock face and firing alarm. Alien Block's glyphs
-     are drawn wider than their advance width, so at this tracking they fuse
-     into one slab: that is the look, not a bug. It also means the painted ink
-     is wider than the text box, so --t-display below is measured against the
-     rendered pixels rather than calculated from the advance width. */
-  --font-display: 'Alien Block', var(--font);
-  --track-display: 0.05em;
 
   /* Opacity scale — one ladder for every de-emphasised element */
   --o-full: 1;
@@ -43,7 +77,7 @@
   --o-night: 0.55;       /* the clock face after dark: the backlight stops at 1 */
 
   /* Type scale — every font-size in the app comes from here */
-  --t-display: 28vw;   /* the clock — measured: fills 1280px edge to edge */
+  --t-display: 28vw;   /* the clock, in Alien Block — measured: fills 1280px edge to edge */
   --t-jumbo: 20vw;     /* alarm-firing time */
   --t-xl: 6vw;         /* alarm rows, big numerals */
   --t-lg: 4vw;         /* sheet values */

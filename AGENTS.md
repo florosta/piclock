@@ -22,6 +22,8 @@ src/
                          compose, the HA entities read
     voice.ts           — what the alarm's voice mentions (when the day ends, how windy is
                          windy), and Alba's pace
+    clockFaces.ts      — the fonts the clock and the alarm can be drawn in, with each
+                         one's measured size and position; findClockFace (+ test)
     screen.ts          — backlight levels, idle times, the hours that count as night
                          (NIGHT_FROM, NIGHT_TO), WAKE_SHIELD_MS
     audio.ts           — the speech chain's numbers (HIGH_PASS_HZ, HIGH_PASS_Q_DB,
@@ -64,7 +66,7 @@ src/
     useIdle.ts         — calls back after N ms with no touch anywhere on the page
     useVolume.ts       — system volume; throttled writes, falls back to the podcast's
                          output gain (useSpeechChain) when the server finds no control
-    useSettings.ts     — brightness (from useBacklight), accent colour, Speech levelling (localStorage), power off,
+    useSettings.ts     — brightness (from useBacklight), accent colour, clock face, Speech levelling (localStorage), power off,
                          openDesktop
     useHA.ts           — the two entities above the clock (CLOCK_ENTITIES); polls
                          every 10 min because the clock face shows weather
@@ -84,6 +86,7 @@ src/
     Scroller.tsx       — scroll container; native panning for touch pointers,
                          manual drag + momentum for mouse pointers (see Touch)
     ListStatus.tsx     — a list's loading, error or empty line
+    ClockTime.tsx      — the time in a clock face: the clock, the alarm, the picker's tiles
     Cover.tsx          — a list row's cover art
     styles.ts          — style fragments shared across sheets (header, label, status,
                          list rows)
@@ -106,7 +109,7 @@ src/
     PodcastList.tsx    — the picker's podcast level: one row per show, unplayed
                          count, the selected episode's show first
     VolumeSheet.tsx    — big −/+ steppers (hold to repeat) either side of the level
-    SettingsSheet.tsx  — brightness, colour, Speech levelling toggle, Desktop (on the Pi's own
+    SettingsSheet.tsx  — brightness, colour, clock face, Speech levelling toggle, Desktop (on the Pi's own
                          screen only), power off
     AlarmManager.tsx   — bottom-sheet alarm CRUD (add/toggle/delete, recurring/one-off)
     AlarmFiring.tsx    — full-screen alarm overlay (dismiss / snooze 9m); shows the time
@@ -164,12 +167,13 @@ deploy.sh              — build → rsync → restart both services
   fills (`--bg` → `--surface` → `--surface-raised`), and separation between rows or
   tiles comes from the gap between them. Icons are solid silhouettes for the same
   reason. If something needs to stand apart, raise it a step or space it
-- Two faces, self-hosted in `public/fonts` (the kiosk must never need the network
-  to draw its own clock): `--font-display` (Alien Block) for the clock face and
-  the firing alarm only, `--font` (Space Grotesk) for everything else.
-  Alien Block's glyphs are drawn wider than their advance width, so `--t-display`
-  is measured against rendered pixels, not calculated — re-measure if either the
-  face or `--track-display` changes
+- **Fonts come from npm** (Fontsource), and the build puts them in the app: none are in git, and
+  the kiosk never needs the network to draw its own clock. `--font` (Space Grotesk) is for
+  everything but the big time, which the clock and the firing alarm draw in the chosen face
+- **Clock faces** are in `config/clockFaces.ts`, their `@font-face` rules in `src/index.css`. Each
+  has a scale and a nudge measured from its glyphs over every time of day, so a face fits at its
+  widest and changing it moves nothing else. To add one, measure it the same way. Draw the
+  time only through `ui/ClockTime`
 - Anything pressable goes through `ui/Touchable` — never a bare `<button onClick>`,
   or it will behave like a cursor target rather than a touch target
 - Anything symbolic goes through `ui/Icon` — never a glyph or an emoji in a string
