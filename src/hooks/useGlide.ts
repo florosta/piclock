@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { glideAt, sameBoxes } from '../lib/stacks'
 import type { Box } from '../lib/slab'
 
-const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * The boxes, easing to each new set over `ms` from wherever they are now. The first set is
@@ -19,7 +19,7 @@ export function useGlide(boxes: Box[], ms: number): Box[] {
   useEffect(() => {
     const from = current.current
     if (from === target) return
-    const lasts = prefersStill() ? 0 : ms
+    const lasts = prefersReducedMotion() ? 0 : ms
     const start = performance.now()
     let frame = requestAnimationFrame(function move(at) {
       // A frame's time can be from just before the start.
@@ -39,7 +39,7 @@ export function useGlide(boxes: Box[], ms: number): Box[] {
 export function useLate<T>(value: T, ms: number): T {
   const [late, setLate] = useState(value)
   useEffect(() => {
-    const timer = setTimeout(() => setLate(value), prefersStill() ? 0 : ms)
+    const timer = setTimeout(() => setLate(value), prefersReducedMotion() ? 0 : ms)
     return () => clearTimeout(timer)
   }, [value, ms])
   return late

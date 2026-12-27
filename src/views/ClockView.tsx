@@ -6,8 +6,9 @@ import type { EntityConfig } from '../config/ha'
 import { useGlide, useLate } from '../hooks/useGlide'
 import type { HAState } from '../hooks/useHA'
 import { useNow } from '../hooks/useNow'
+import { useSideBar } from '../hooks/useSideBar'
 import type { PlayerState } from '../hooks/usePlayer'
-import { fillAt } from '../lib/fill'
+import { fillAt, minuteOf } from '../lib/fill'
 import { boxesAt, digitsAt } from '../lib/stacks'
 import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
@@ -27,6 +28,8 @@ interface Props extends ControlsProps {
   night: boolean
   /** Asleep at night: nothing fills, and there is only the time. */
   still: boolean
+  /** Untouched for a while, day or night. */
+  asleep: boolean
 }
 
 interface ControlsProps {
@@ -43,18 +46,18 @@ interface ControlsProps {
   onShowSettings: () => void
 }
 
-export default function ClockView({ night, still, ...controls }: Props) {
-  const [showControls, setShowControls] = useState(false)
+export default function ClockView({ night, still, asleep, ...controls }: Props) {
+  const bar = useSideBar({ playing: controls.player.playing, still, asleep })
 
   return (
     <div style={s.root}>
       <div style={{ ...s.stage, ...(night ? s.night : {}) }}>
         {/* Under the face, which lets touches through: its press would shrink the numbers. */}
-        <Touchable style={s.tapArea} onClick={() => setShowControls(shown => !shown)} aria-label="Controls">
+        <Touchable style={s.tapArea} onClick={bar.tapNumbers} aria-label="Controls">
           {null}
         </Touchable>
         <Face still={still} />
-        {showControls && !still && <Controls {...controls} />}
+        {bar.open && <Controls {...controls} />}
       </div>
     </div>
   )
@@ -63,15 +66,16 @@ export default function ClockView({ night, still, ...controls }: Props) {
 /** The time over the whole stage, the next minute's colours rising up it. */
 const Face = memo(function Face({ still }: { still: boolean }) {
   const now = useNow()
-  const minute = now.getHours() * 60 + now.getMinutes()
+  const minute = minuteOf(now)
   const boxes = useGlide(useMemo(() => boxesAt(minute, STAGE.width), [minute]), GLIDE_MS)
   const digitsMinute = useLate(minute, SWAP_MS)
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
   const { above, below, rows } = fillAt(now, still)
   const time = <SlabTime digits={digits} boxes={boxes} />
+  const [h1, h2, m1, m2] = digitsAt(minute)
 
   return (
-    <div style={s.face}>
+    <div style={s.face} role="img" aria-label={`${h1}${h2}:${m1}${m2}`}>
       {/* Whole, not clipped at the line: two clipped edges would let the page show between them. */}
       <Layer pair={above}>{time}</Layer>
       {rows > 0 && <Layer pair={below} from={STAGE.height - rows * STAGE.row}>{time}</Layer>}

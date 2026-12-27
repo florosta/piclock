@@ -27,6 +27,8 @@ export default function App() {
   const settings = useSettings()
   const { speechLevelling, sleepTimerMinutes, snoozeMinutes } = settings.values
   const backlight = useBacklight(alarms.firingAlarm !== null, settings.values)
+  // Asleep at night: the face holds still.
+  const still = backlight.night && backlight.asleep
   useEffect(() => {
     player.speech.setLevelling(speechLevelling)
   }, [player.speech, speechLevelling])
@@ -66,7 +68,8 @@ export default function App() {
       <ClockView
         player={player}
         night={backlight.night}
-        still={backlight.night && backlight.asleep}
+        still={still}
+        asleep={backlight.asleep}
         nextAlarm={alarms.nextAlarm}
         clockEntities={CLOCK_ENTITIES.map(config => ({
           config,
@@ -137,7 +140,7 @@ export default function App() {
         />
       )}
 
-      {backlight.shielded && <NightFace dark={backlight.night && backlight.asleep} />}
+      {backlight.shielded && <NightFace dark={still} />}
 
       {alarms.firingAlarm && (
         <AlarmFiring

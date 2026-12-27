@@ -8,9 +8,13 @@ export interface Fill {
   rows: number  // filled from the bottom, 0–59
 }
 
+export function minuteOf(at: Date): number {
+  return at.getHours() * 60 + at.getMinutes()
+}
+
 /** The fill at a moment: the next minute's colours rising over this one's, or one still pair. */
 export function fillAt(at: Date, still: boolean): Fill {
-  const minute = at.getHours() * 60 + at.getMinutes()
+  const minute = minuteOf(at)
   if (still) {
     const pair = stillPairAt(minute)
     return { below: pair, above: pair, rows: 0 }

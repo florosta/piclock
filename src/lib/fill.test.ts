@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { NEAR_BLACK } from '../config/colours.ts'
 import { pairAt, stillPairAt } from './colours.ts'
-import { fillAt, msToNextSecond } from './fill.ts'
+import { fillAt, minuteOf, msToNextSecond } from './fill.ts'
 
 test('fills a row a second, and the next minute starts from the colour it ended in', () => {
   const at = (s: number, m = 0) => fillAt(new Date(2026, 0, 1, 12, m, s), false)
@@ -34,4 +34,9 @@ test('msToNextSecond: lands just after the second turns, wherever it is asked fr
     assert.ok(past > 0 && past < 20, `from ${ms}: ${past} past`)
     assert.ok(wait > 0 && wait < 1020, `from ${ms}: waits ${wait}`)
   }
+})
+
+test('minuteOf: the minute of the day', () => {
+  assert.equal(minuteOf(new Date(2026, 0, 1, 0, 0, 59)), 0)
+  assert.equal(minuteOf(new Date(2026, 0, 1, 23, 59)), 1439)
 })

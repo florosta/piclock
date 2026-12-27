@@ -22,9 +22,10 @@ const PIN = 96    // how far a pinned hole's middle is from its side
 const WIDEST: Record<number, number> = { 0: Infinity, 1: 2.1, 4: 2.4, 7: 2.5 }
 const WIDEST_ELSE = 4
 
-// The smallest box each digit still reads in, where it is more than the rest need. 120 wide is a
-// slit and a corner side by side; 156 high is where a bar is first as deep as a corner. 3 and 8
-// need 192 for the nick at their waist to be full size, the 1 204 for a flag deeper than its bite.
+// The smallest box each digit still reads in, where it differs from the rest's 120 by 156. 120
+// wide is a slit and a corner side by side; 156 high is where a bar is first as deep as a corner,
+// and the 0, which has no bars, reads lower. 3 and 8 need 192 for the nick at their waist to be
+// full size, the 1 204 for a flag deeper than its bite.
 const LEAST_WIDTH: Record<number, number> = { 1: 144, 4: 168, 7: 144 }
 const LEAST_HEIGHT: Record<number, number> = { 0: 132, 1: 204, 3: 192, 4: 180, 8: 192 }
 
