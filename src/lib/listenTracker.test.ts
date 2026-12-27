@@ -264,3 +264,11 @@ test('a failed close still ends the session: a later sync posts nothing', async 
   await tracker.sync(1, 2)
   assert.deepEqual(calls.map(c => c.path), ['/api/listen/open', '/api/listen/close'])
 })
+
+test('a close with no place sends only the session id', async () => {
+  const { calls, tracker, advance } = setup()
+  await tracker.open('item', 'ep')
+  advance(5_000)
+  await tracker.close()
+  assert.deepEqual(calls[1], { path: '/api/listen/close', body: { sessionId: 's1' } })
+})

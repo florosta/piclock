@@ -232,6 +232,21 @@ test('close: forwards duration with position and time listened', async () => {
   }])
 })
 
+// ABS saves the place of a close that carries data, and none for an empty body.
+test('close without a place sends ABS an empty body', async () => {
+  const { find } = stubLibrary()
+  const sent: { url: string; body: unknown }[] = []
+  await withFetch(async (url, init) => {
+    sent.push({ url: String(url), body: init?.body })
+    return new Response('{}')
+  }, async () => {
+    const res = stubRes()
+    await find('post', '/api/listen/close')({ body: { sessionId: 's1' } }, res, () => {})
+    assert.equal(res.statusCode, 200)
+  })
+  assert.deepEqual(sent, [{ url: 'http://abs.test/api/session/s1/close', body: '{}' }])
+})
+
 test('seg: a hostile id becomes one segment', () => {
   assert.equal(seg('../../api/me/x'), '..%2F..%2Fapi%2Fme%2Fx')
   assert.equal(seg('a/b?c#d'), 'a%2Fb%3Fc%23d')

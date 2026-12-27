@@ -7,3 +7,4 @@ export const CONFIRM_TIMEOUT_MS = 4000
 export const TRACKER_TIMEOUT_MS = 10_000
 export const SAVE_TIMEOUT_MS = 10_000
 export const EPISODES_RETRY_MS = 5000
+export const MOVE_SAVE_DELAY_MS = 1000
