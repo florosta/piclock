@@ -25,7 +25,8 @@ interface Props {
   actions?: React.ReactNode
   /** Up a level within the panel: the title and an arrow before it are then the key for it. */
   onBack?: () => void
-  /** Names what is in the panel, where a tap can put something else under the finger. */
+  /** Names what is in the panel, where a tap can put something else under the finger and the title
+   *  stays the same. */
   shown?: string
   children: React.ReactNode
 }
@@ -33,7 +34,7 @@ interface Props {
 export default function Sheet({ title, onClose, actions, onBack, shown, children }: Props) {
   useIdle(IDLE_CLOSE_MS, onClose)
   const panel = useRef<HTMLDivElement>(null)
-  useNewContentShield(panel, shown)
+  useNewContentShield(panel, `${title} ${shown}`)
   const name = <span style={s.nameText}>{title}</span>
 
   return (
@@ -48,7 +49,7 @@ export default function Sheet({ title, onClose, actions, onBack, shown, children
             : <div style={s.name}>{name}</div>}
         </div>
         {actions}
-        <Touchable aria-label="Close" onClick={onClose} style={{ ...s.key, ...s.close }}>
+        <Touchable data-cross aria-label="Close" onClick={onClose} style={{ ...s.key, ...s.close }}>
           <Icon name="close" style={s.cross} />
         </Touchable>
       </div>
