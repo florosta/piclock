@@ -77,48 +77,46 @@ function AlarmList({ alarms, loading, onNew, onOpen, onToggle, onDelete }: {
   const { openId, setOpen, onTap } = useOpenRow(alarms)
 
   return (
-    <Scroller style={sheet.list}>
-      <div style={sheet.rows}>
-        {alarms.map(alarm => (
-          <SwipeRow
-            key={alarm.id}
-            id={alarm.id}
-            open={openId === alarm.id}
-            onOpenChange={isOpen => setOpen(alarm.id, isOpen)}
-            revealed={
-              <Bin
-                label={`Delete ${alarm.time}`}
-                onClick={() => { setOpen(alarm.id, false); onDelete(alarm.id) }}
-              />
-            }
-          >
-            <div style={s.row}>
-              <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>
-                <span style={{ ...s.time, ...(alarm.enabled ? {} : s.quiet) }}>{alarm.time}</span>
-                <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
-              </Touchable>
-              <Touchable
-                aria-label={`Alarm ${alarm.time}`}
-                aria-pressed={alarm.enabled}
-                onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
-                active={alarm.enabled}
-                style={s.state}
-              >
-                {alarm.enabled ? 'On' : 'Off'}
-              </Touchable>
-            </div>
-          </SwipeRow>
-        ))}
-
-        {loading
-          ? <ListStatus loading error={null} empty="" />
-          : (
-            <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
-              <Icon name="plus" style={s.plus} />
-              New alarm
+    <Scroller>
+      {alarms.map(alarm => (
+        <SwipeRow
+          key={alarm.id}
+          id={alarm.id}
+          open={openId === alarm.id}
+          onOpenChange={isOpen => setOpen(alarm.id, isOpen)}
+          revealed={
+            <Bin
+              label={`Delete ${alarm.time}`}
+              onClick={() => { setOpen(alarm.id, false); onDelete(alarm.id) }}
+            />
+          }
+        >
+          <div style={s.row}>
+            <Touchable onClick={() => onTap(alarm.id, () => onOpen(alarm))} style={s.alarm}>
+              <span style={{ ...s.time, ...(alarm.enabled ? {} : s.quiet) }}>{alarm.time}</span>
+              <span style={{ ...s.days, ...s.quiet }}>{daysText(alarm.days)}</span>
             </Touchable>
-          )}
-      </div>
+            <Touchable
+              aria-label={`Alarm ${alarm.time}`}
+              aria-pressed={alarm.enabled}
+              onClick={() => onTap(alarm.id, () => onToggle(alarm.id))}
+              active={alarm.enabled}
+              style={s.state}
+            >
+              {alarm.enabled ? 'On' : 'Off'}
+            </Touchable>
+          </div>
+        </SwipeRow>
+      ))}
+
+      {loading
+        ? <ListStatus loading error={null} empty="" />
+        : (
+          <Touchable onClick={onNew} style={{ ...s.alarm, ...s.new }}>
+            <Icon name="plus" style={s.plus} />
+            New alarm
+          </Touchable>
+        )}
     </Scroller>
   )
 }

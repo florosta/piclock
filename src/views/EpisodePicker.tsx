@@ -112,49 +112,47 @@ const EpisodeList = memo(function EpisodeList({
 }) {
   const { openId, setOpen, onTap } = useOpenRow(list)
   return (
-    <Scroller style={sheet.list}>
-      <div style={sheet.rows}>
-        {list.map((ep: Episode) => {
-          const current = currentId === ep.id
-          return (
-            <SwipeRow
-              key={ep.id}
-              id={ep.id}
-              open={openId === ep.id}
-              onOpenChange={isOpen => setOpen(ep.id, isOpen)}
-              revealed={<Bin label={`Delete ${ep.title}`} onClick={() => onDelete(ep)} />}
+    <Scroller>
+      {list.map((ep: Episode) => {
+        const current = currentId === ep.id
+        return (
+          <SwipeRow
+            key={ep.id}
+            id={ep.id}
+            open={openId === ep.id}
+            onOpenChange={isOpen => setOpen(ep.id, isOpen)}
+            revealed={<Bin label={`Delete ${ep.title}`} onClick={() => onDelete(ep)} />}
+          >
+            <Touchable
+              onClick={() => onTap(ep.id, () => onSelect(ep))}
+              active={current}
+              style={s.episode}
             >
-              <Touchable
-                onClick={() => onTap(ep.id, () => onSelect(ep))}
-                active={current}
-                style={s.episode}
-              >
-                <span style={s.what}>
-                  <span style={sheet.title}>{ep.title}</span>
-                  <span style={s.date}>{formatDate(ep.publishedAt)}</span>
-                </span>
-                <span style={s.length}>{current ? currentLength : lengthText(ep.duration, ep.startTime)}</span>
-              </Touchable>
-            </SwipeRow>
-          )
-        })}
+              <span style={s.what}>
+                <span style={sheet.title}>{ep.title}</span>
+                <span style={s.date}>{formatDate(ep.publishedAt)}</span>
+              </span>
+              <span style={s.length}>{current ? currentLength : lengthText(ep.duration, ep.startTime)}</span>
+            </Touchable>
+          </SwipeRow>
+        )
+      })}
 
-        {/* Listened to and gone: not pressed, so not a block. */}
-        {history.map(h => (
-          <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.gone}>
-            <span style={s.goneTitle}>{h.title}</span>
-            <span>{formatDate(h.listenedAt)}</span>
-            {h.outcome === 'played'
-              ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} /></span>
-              : <span>{Math.round(h.fraction * 100)}%</span>}
-          </div>
-        ))}
-        <ListStatus
-          loading={loading}
-          error={error}
-          empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
-        />
-      </div>
+      {/* Listened to and gone: not pressed, so not a block. */}
+      {history.map(h => (
+        <div key={`${h.itemId}:${h.episodeId}:${h.listenedAt}`} style={s.gone}>
+          <span style={s.goneTitle}>{h.title}</span>
+          <span>{formatDate(h.listenedAt)}</span>
+          {h.outcome === 'played'
+            ? <span role="img" aria-label="Played"><Icon name="check" size={u(30)} /></span>
+            : <span>{Math.round(h.fraction * 100)}%</span>}
+        </div>
+      ))}
+      <ListStatus
+        loading={loading}
+        error={error}
+        empty={list.length === 0 && history.length === 0 ? 'No episodes' : null}
+      />
     </Scroller>
   )
 })

@@ -22,25 +22,23 @@ interface Props {
  */
 export default memo(function PodcastList({ rows, loading, error, onOpen }: Props) {
   return (
-    <Scroller style={sheet.list}>
-      <div style={sheet.rows}>
-        {rows.map(({ itemId, title, coverUrl, unplayed, hasSelected }) => (
-          <Touchable
-            key={itemId}
-            onClick={() => onOpen(itemId)}
-            active={hasSelected}
-            aria-label={`${title}, ${unplayed} unplayed`}
-            style={s.row}
-          >
-            <Cover src={coverUrl} />
-            <span style={s.text}>
-              <span style={{ ...sheet.title, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
-            </span>
-            {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
-          </Touchable>
-        ))}
-        <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts' : null} />
-      </div>
+    <Scroller>
+      {rows.map(({ itemId, title, coverUrl, unplayed, hasSelected }) => (
+        <Touchable
+          key={itemId}
+          onClick={() => onOpen(itemId)}
+          active={hasSelected}
+          aria-label={`${title}, ${unplayed} unplayed`}
+          style={s.row}
+        >
+          <Cover src={coverUrl} />
+          <span style={s.text}>
+            <span style={{ ...sheet.title, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
+          </span>
+          {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
+        </Touchable>
+      ))}
+      <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts' : null} />
     </Scroller>
   )
 })

@@ -27,8 +27,6 @@ export const lines = (most: number): React.CSSProperties => ({
 })
 
 export const s: Record<string, React.CSSProperties> = {
-  // What scrolls under the header: off the bottom of the screen, with the edge's space after the last.
-  list: { flex: '0 1 auto', minHeight: 0, paddingBottom: u(STAGE.edge) },
   rows: { display: 'flex', flexDirection: 'column', gap: u(STAGE.gap) },
   // A line in place of a list. No block: it cannot be pressed.
   status: { padding: u(STAGE.inset), fontSize: u(34), color: 'var(--quiet)' },

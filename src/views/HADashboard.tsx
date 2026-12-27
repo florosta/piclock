@@ -36,49 +36,47 @@ export default function HADashboard({ house, onClose }: Props) {
       shown={String([...scenes, ...rooms.flatMap(({ things }) => things.map(({ entity }) => entity))].map(e => e.entity_id))}
       onClose={onClose}
     >
-      <Scroller style={sheet.list}>
-        <div style={sheet.rows}>
-          {/* A scene's own state goes straight back to idle: lit is the hook's brief answer to the tap. */}
-          <Tiles
-            of={scenes}
-            draw={entity => (
-              <Touchable
-                key={entity.entity_id}
-                onClick={() => activate(entity)}
-                active={activated === entity.entity_id}
-                style={s.scene}
-              >
-                <span style={lines(2)}>{configFor(entity).label}</span>
-              </Touchable>
-            )}
-          />
+      <Scroller>
+        {/* A scene's own state goes straight back to idle: lit is the hook's brief answer to the tap. */}
+        <Tiles
+          of={scenes}
+          draw={entity => (
+            <Touchable
+              key={entity.entity_id}
+              onClick={() => activate(entity)}
+              active={activated === entity.entity_id}
+              style={s.scene}
+            >
+              <span style={lines(2)}>{configFor(entity).label}</span>
+            </Touchable>
+          )}
+        />
 
-          {rooms.map(({ area, things }) => (
-            <section key={area} style={sheet.rows}>
-              <h3 style={s.room}>{area}</h3>
-              <Tiles
-                of={things}
-                draw={({ entity, label, icon }) => (
-                  <Touchable
-                    key={entity.entity_id}
-                    onClick={() => toggle(entity)}
-                    active={entity.state === 'on'}
-                    aria-pressed={entity.state === 'on'}
-                    style={s.thing}
-                  >
-                    <Icon name={icon} size={u(34)} />
-                    <span style={lines(2)}>{label}</span>
-                  </Touchable>
-                )}
-              />
-            </section>
-          ))}
-          <ListStatus
-            loading={loading}
-            error={!configured ? 'Home Assistant is not configured' : failed ? NO_ANSWER : null}
-            empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
-          />
-        </div>
+        {rooms.map(({ area, things }) => (
+          <section key={area} style={sheet.rows}>
+            <h3 style={s.room}>{area}</h3>
+            <Tiles
+              of={things}
+              draw={({ entity, label, icon }) => (
+                <Touchable
+                  key={entity.entity_id}
+                  onClick={() => toggle(entity)}
+                  active={entity.state === 'on'}
+                  aria-pressed={entity.state === 'on'}
+                  style={s.thing}
+                >
+                  <Icon name={icon} size={u(34)} />
+                  <span style={lines(2)}>{label}</span>
+                </Touchable>
+              )}
+            />
+          </section>
+        ))}
+        <ListStatus
+          loading={loading}
+          error={!configured ? 'Home Assistant is not configured' : failed ? NO_ANSWER : null}
+          empty={rooms.length === 0 && scenes.length === 0 ? 'No lights or scenes' : null}
+        />
       </Scroller>
     </Sheet>
   )
