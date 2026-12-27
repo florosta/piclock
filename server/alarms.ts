@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto'
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { ALARM_GRACE_MS, ALARM_RING_MS } from '../src/config/alarms.ts'
 import { isDue } from '../src/lib/alarms.ts'
 import type { Alarm } from '../src/types.ts'
+import { writeJson } from './jsonFile.ts'
 
 /** An alarm as alarms.json holds it. */
 export interface StoredAlarm extends Alarm {
@@ -48,20 +49,6 @@ export function parseAlarmInput(body: unknown): Partial<AlarmInput> | null {
     input.enabled = enabled
   }
   return input
-}
-
-// Written beside the real file, then renamed over it: a power cut leaves the old
-// file or the new one, never half of one.
-function writeJson(file: string, data: unknown) {
-  const tmp = `${file}.tmp`
-  const fd = openSync(tmp, 'w')
-  try {
-    writeFileSync(fd, JSON.stringify(data, null, 2))
-    fsyncSync(fd)
-  } finally {
-    closeSync(fd)
-  }
-  renameSync(tmp, file)
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))

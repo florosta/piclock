@@ -9,11 +9,13 @@ import { tmpdir } from 'os'
 import { execFile, spawn, execSync } from 'child_process'
 import { ALARM_TICK_MS, SNOOZE_MINUTES } from '../src/config/alarms.ts'
 import { findNextAlarm } from '../src/lib/alarms.ts'
+import { parseSettings } from '../src/lib/settings.ts'
 import { readDay } from './alarm/day.ts'
 import { createAlarmSound, parseVolume, stopStrayPlayers } from './alarm/sound.ts'
 import { createAlarmClock, parseAlarmInput } from './alarms.ts'
 import { createSay } from './voice/say.ts'
 import { isSafeId, loadEpisodes, registerLibrary, seg } from './library.ts'
+import { createSettings } from './settings.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -37,6 +39,8 @@ function broadcast(event: string, data: unknown) {
   for (const send of sseClients) send(event, data)
 }
 
+const settings = createSettings(path.join(__dirname, '..'))
+
 app.get('/api/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache')
@@ -47,11 +51,30 @@ app.get('/api/events', (req, res) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
   sseClients.add(send)
+  send('settings', settings.get())
   // Where things stand, so a page that loads or reconnects mid-alarm can stop it.
   const ringing = alarmClock.ringing()
   if (ringing) send('alarm', { alarm: ringing })
   else send('alarm-dismissed', {})
   req.on('close', () => sseClients.delete(send))
+})
+
+// ---------------------------------------------------------------------------
+// Settings — every page hears of a change, whichever one made it
+// ---------------------------------------------------------------------------
+
+app.patch('/api/settings', (req, res) => {
+  const change = parseSettings(req.body)
+  if (!change) return res.status(400).json({ error: 'invalid settings' })
+  let saved
+  try {
+    saved = settings.update(change)
+  } catch (e) {
+    console.error('settings.json not saved:', e instanceof Error ? e.message : e)
+    return res.status(500).json({ error: 'not saved' })
+  }
+  broadcast('settings', saved)
+  res.json(saved)
 })
 
 // ---------------------------------------------------------------------------

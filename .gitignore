@@ -27,3 +27,4 @@ dist-ssr
 # Written by the server as it runs
 alarms.json*
 alarm-state.json*
+/settings.json*
