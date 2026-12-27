@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { STAGE } from '../config/clock'
 import { useIdle } from '../hooks/useIdle'
+import { useNewContentShield } from '../hooks/useNewContentShield'
 import { CORNER } from '../lib/slab'
 import Icon from './Icon'
 import { u } from './stage'
@@ -23,15 +25,19 @@ interface Props {
   actions?: React.ReactNode
   /** Up a level within the panel: the title and an arrow before it are then the key for it. */
   onBack?: () => void
+  /** Names what is in the panel, where a tap can put something else under the finger. */
+  shown?: string
   children: React.ReactNode
 }
 
-export default function Sheet({ title, onClose, actions, onBack, children }: Props) {
+export default function Sheet({ title, onClose, actions, onBack, shown, children }: Props) {
   useIdle(IDLE_CLOSE_MS, onClose)
+  const panel = useRef<HTMLDivElement>(null)
+  useNewContentShield(panel, shown)
   const name = <span style={s.nameText}>{title}</span>
 
   return (
-    <div data-panel style={s.panel}>
+    <div ref={panel} data-panel style={s.panel}>
       <div style={s.head}>
         <div style={s.left}>
           {onBack

@@ -32,23 +32,31 @@ interface Props {
 export default function AlarmManager({ alarms, loading, onAdd, onEdit, onToggle, onDelete, onClose }: Props) {
   const [form, setForm] = useState<'new' | Alarm | null>(null)
   const back = () => setForm(null)
+  // Its row stays until the server has answered, but slides shut at once: that is new under a finger too.
+  const [deletedId, setDeletedId] = useState<string | null>(null)
+  const remove = (id: string) => { setDeletedId(id); onDelete(id) }
 
   if (form === null) {
     return (
-      <Sheet title="Alarms" onClose={onClose} actions={<HeadPlus label="New alarm" onClick={() => setForm('new')} />}>
-        <AlarmList alarms={alarms} loading={loading} onOpen={setForm} onToggle={onToggle} onDelete={onDelete} />
+      <Sheet
+        title="Alarms"
+        shown={`list ${alarms.map(a => a.id)} ${deletedId}`}
+        onClose={onClose}
+        actions={<HeadPlus label="New alarm" onClick={() => setForm('new')} />}
+      >
+        <AlarmList alarms={alarms} loading={loading} onOpen={setForm} onToggle={onToggle} onDelete={remove} />
       </Sheet>
     )
   }
   if (form === 'new') {
     return (
-      <Sheet title="New alarm" onBack={back} onClose={onClose}>
+      <Sheet title="New alarm" shown="new" onBack={back} onClose={onClose}>
         <AlarmForm alarm={NEW_ALARM} onSave={data => { onAdd(data); back() }} />
       </Sheet>
     )
   }
   return (
-    <Sheet title="Edit alarm" onBack={back} onClose={onClose}>
+    <Sheet title="Edit alarm" shown="edit" onBack={back} onClose={onClose}>
       <AlarmForm
         alarm={form}
         onSave={data => { onEdit(form.id, data); back() }}
