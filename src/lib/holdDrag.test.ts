@@ -45,6 +45,22 @@ test('held, it is counted from where the finger was then, however far it goes', 
   assert.equal(place(after(down, long, move(-900), move(110))), 700)
 })
 
+test('held, 4 px either way is a finger that trembles: the place holds, and letting go seeks nowhere', () => {
+  for (const x of [104, 96]) {
+    const hold = after(down, long, move(x))
+    assert.equal(place(hold), 600)
+    assert.equal(dropOf(hold, 372, 3720), null)
+  }
+  assert.equal(dropOf(after(down, move(110), long, move(114)), 372, 3720), null)
+})
+
+test('held, past 4 px it follows the finger from then on, however close it comes back', () => {
+  assert.equal(place(after(down, long, move(105))), 650)
+  assert.equal(place(after(down, long, move(95))), 550)
+  assert.equal(place(after(down, long, move(105), move(102))), 620)
+  assert.equal(dropOf(after(down, long, move(105), move(102)), 372, 3720), 620)
+})
+
 test('let go, it seeks to its place once the finger has moved, even back to where it began', () => {
   const drop = (hold: Hold | null) => dropOf(hold, 372, 3720)
   assert.equal(drop(after(down)), null)

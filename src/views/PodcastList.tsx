@@ -1,9 +1,10 @@
+import { memo } from 'react'
 import type { PodcastRow } from '../types'
 import Cover from '../ui/Cover'
-import Icon from '../ui/Icon'
 import ListStatus from '../ui/ListStatus'
 import Scroller from '../ui/Scroller'
-import { s as sheet } from '../ui/styles'
+import { u } from '../ui/stage'
+import { lines, s as sheet } from '../ui/styles'
 import Touchable from '../ui/Touchable'
 
 interface Props {
@@ -14,50 +15,41 @@ interface Props {
 }
 
 /**
- * The picker's podcast level: one row per show, drawn like an episode row so the
- * two levels read as one list, the in-progress bar included. The show holding the selected episode is lit and
- * carries the same play mark the episode does. A show with nothing on the device
- * stays listed, quieter, so it can still be opened for its history.
+ * The picker's podcast level: one row per show, with how many are unplayed. The show holding the
+ * selected episode is lit. A show with nothing on the device stays listed, quieter, so it can
+ * still be opened for its history.
  */
-export default function PodcastList({ rows, loading, error, onOpen }: Props) {
+export default memo(function PodcastList({ rows, loading, error, onOpen }: Props) {
   return (
     <Scroller style={sheet.list}>
       <div style={sheet.rows}>
-        <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts yet' : null} />
+        <ListStatus loading={loading} error={error} empty={rows.length === 0 ? 'No podcasts' : null} />
 
-        {rows.map(row => (
+        {rows.map(({ itemId, title, coverUrl, unplayed, hasSelected }) => (
           <Touchable
-            key={row.itemId}
-            onClick={() => onOpen(row.itemId)}
-            active={row.hasSelected}
+            key={itemId}
+            onClick={() => onOpen(itemId)}
+            active={hasSelected}
+            aria-label={`${title}, ${unplayed} unplayed`}
             style={s.row}
           >
-            <Cover src={row.coverUrl} />
-            <div style={sheet.info}>
-              <div style={{ ...sheet.epTitle, opacity: row.unplayed > 0 ? 'var(--o-full)' : 'var(--o-secondary)' }}>
-                {row.title}
-              </div>
-              <div style={sheet.epMeta}>
-                {row.unplayed === 0 ? 'Nothing on the device' : `${row.unplayed} unplayed`}
-              </div>
-              {/* The episode rows' in-progress bar, at the show's latest started episode. */}
-              {row.progress > 0 && (
-                <div style={sheet.epProgress}>
-                  <div style={{ ...sheet.epProgressFill, width: `${row.progress * 100}%` }} />
-                </div>
-              )}
-            </div>
-            <span style={sheet.mark}>
-              {row.hasSelected && <Icon name="play" />}
+            <Cover src={coverUrl} />
+            <span style={s.text}>
+              <span style={{ ...s.name, ...(unplayed === 0 ? s.none : {}) }}>{title}</span>
             </span>
+            {unplayed > 0 && <span style={s.count}>{unplayed}</span>}
           </Touchable>
         ))}
       </div>
     </Scroller>
   )
-}
+})
 
 const s: Record<string, React.CSSProperties> = {
   // Not in a swipe box like an episode row: it sizes to its content in the list.
-  row: { ...sheet.row, flex: 'none' },
+  row: { ...sheet.row, flex: 'none', gap: u(30), paddingRight: u(36) },
+  text: { flex: 1, minWidth: 0 },
+  name: { fontSize: u(28), lineHeight: u(34), ...lines(2) },
+  none: { color: 'var(--quiet)' },
+  count: { fontSize: u(28), fontVariantNumeric: 'tabular-nums' },
 }

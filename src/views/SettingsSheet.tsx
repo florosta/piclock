@@ -33,7 +33,7 @@ export default function SettingsSheet({ settings, night, volume, onOpenDesktop, 
 
   return (
     <Sheet title={page ?? 'Settings'} onBack={page ? () => setPage(null) : undefined} onClose={onClose}>
-      <Scroller style={s.body}>
+      <Scroller style={sheet.body}>
         {page === null && (
           <>
             <VolumeSlider volume={volume} />
@@ -83,11 +83,6 @@ function BrightnessSlider({ settings: { values, change }, night }: { settings: S
 }
 
 const s: Record<string, React.CSSProperties> = {
-  body: {
-    flex: 1, minHeight: 0,
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
-    padding: '0 var(--s-2) var(--s-2)',
-  },
   // Two by two, so the first level never needs scrolling.
   pages: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s-1)' },
 }

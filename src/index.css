@@ -55,26 +55,21 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  /* Palette */
-  /* Depth comes from stacked fills, never from strokes. There is deliberately
-     no --border token: if an element needs separating, raise it a step. */
-  --bg: #0a0a0a;         /* the page */
+  /* Black and white: the page and the panels. The clock and a ringing alarm have the minute's
+     own --ground and --ink, set where they are drawn. No strokes: a gap keeps two pieces apart. */
+  --ground: #0a0a0a;
+  --ink: #f6eedd;
+  --row: color-mix(in srgb, var(--ground) 86%, var(--ink));     /* a panel's pieces */
+  --quiet: color-mix(in srgb, var(--ink) 88%, var(--ground));   /* the lesser text on them */
+  --quiet-on: color-mix(in srgb, var(--ground) 85%, var(--ink));  /* and on a piece that is lit */
   --night: rgba(0,0,0,0.55);  /* laid over everything on an untouched screen at night */
-  --surface: #151515;    /* sheets and panels sitting on the page */
-  --surface-raised: #202020;  /* buttons, tiles, rows sitting on a sheet */
-  --press: rgba(128, 128, 128, 0.35);  /* over a key of the side bar: shows on black and on white */
-  --surface-track: #262626;   /* progress tracks, grips — a fill, not a rule */
-  --amber: #e8c97a;
-  --amber-dim: rgba(232, 201, 122, 0.4);
-  --amber-faint: rgba(232, 201, 122, 0.12);
-  --amber-glow: color-mix(in srgb, var(--amber) 20%, transparent);  /* around the time */
+  --press: rgba(128, 128, 128, 0.35);  /* over what is pressed: shows on black and on white */
   --font: 'Space Grotesk', system-ui, sans-serif;
 
   /* Opacity scale — one ladder for every de-emphasised element. Text is never below
-     --o-secondary, the least that reads clearly (about 5:1 in the default amber), and
+     --o-secondary, the least that reads clearly, and
      never dimmed twice: not itself and its row too. Night goes lower on purpose. */
   --o-full: 1;
-  --o-primary: 0.8;
   --o-secondary: 0.65;
   --o-disabled: 0.18;
   --o-colon: 0.4;        /* the time's colon at rest: the digits read without it */
@@ -104,14 +99,6 @@
      shows all of it, whatever the window's shape. */
   --u: calc(min(100vw, 177.78vh) / 1280);
 
-  /* Radii */
-  --r-sm: 0.8vw;
-  --r-md: 1.4vw;
-  --r-lg: 2vw;
-
-  /* Motion — short enough to read as instant on a Pi */
-  --dur: 90ms;
-
   /* Tracking */
   --track-wide: 0.2em;
   --track-label: 0.05em;
@@ -119,8 +106,8 @@
 
 html, body, #root {
   width: 100%; height: 100%;
-  background: var(--bg);
-  color: var(--amber);
+  background: var(--ground);
+  color: var(--ink);
   font-family: var(--font);
   overflow: hidden;
   user-select: none;
@@ -141,7 +128,7 @@ html, body, #root {
 
 button {
   font-family: var(--font);
-  color: var(--amber);
+  color: inherit;
   touch-action: manipulation;
 }
 
@@ -165,9 +152,13 @@ button { -webkit-user-select: none; user-select: none; }
 .colon-pulse { animation: colon-pulse 2s ease-in-out infinite; }
 @keyframes colon-pulse { 50% { opacity: var(--o-secondary); } }
 
-/* The side bar's slide (views/SideBar) */
+/* Laid over all of a pressed thing, a cover included (ui/Touchable) */
+.pressed { position: relative; }
+.pressed::after { content: ''; position: absolute; inset: 0; background: var(--press); }
+
+/* The side bar, the panels and a swiped row */
 @media (prefers-reduced-motion: reduce) {
-  .side-bar { transition: none !important; }
+  .slides { transition: none !important; }
 }
 
 /* Never let a stray drag start a native text selection or image drag */

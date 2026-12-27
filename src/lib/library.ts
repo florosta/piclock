@@ -39,7 +39,7 @@ export function pickDefaultEpisode(candidates: Episode[], now: number): Episode 
   return oldestNew ?? maxBy(candidates, ep => ep.publishedAt) ?? null
 }
 
-// ABS can report a position past the end, or none at all: a bar wants 0..1.
+// ABS can report a position past the end, or none at all: a share is 0..1.
 function progressFraction(position: number, duration: number): number {
   const fraction = duration > 0 ? position / duration : 0
   return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction))
@@ -129,12 +129,9 @@ export function buildPodcastRows(
         ...own.map(ep => ep.lastUpdate),
         ...history.filter(h => h.itemId === summary.itemId).map(h => h.listenedAt),
       ]
-      const latest = maxBy(own.filter(ep => episodeState(ep) === 'inProgress'), ep => ep.lastUpdate)
       return {
         ...summary,
         unplayed: own.length,
-        inProgress: latest !== undefined,
-        progress: latest ? progressFraction(latest.startTime, latest.duration) : 0,
         lastActivity: Math.max(0, ...times),
         hasSelected: summary.itemId === selectedItemId,
       }
@@ -143,4 +140,16 @@ export function buildPodcastRows(
       Number(b.hasSelected) - Number(a.hasSelected)
       || b.lastActivity - a.lastActivity
       || a.title.localeCompare(b.title))
+}
+
+function minutesText(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+}
+
+/** "31m", or "23m left" once some of it has been heard. */
+export function lengthText(duration: number, heard: number): string {
+  return heard > 0 && duration > 0
+    ? `${minutesText(Math.max(60, duration - heard))} left`
+    : minutesText(duration)
 }

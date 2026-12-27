@@ -43,7 +43,7 @@ export default function HADashboard({ house, onClose }: Props) {
       ) : sections.length === 0 && scenes.length === 0 ? (
         <div style={sheet.status}>Nothing to show</div>
       ) : (
-        <Scroller style={{ ...sheet.body, minHeight: 0 }}>
+        <Scroller style={sheet.body}>
           {scenes.length > 0 && (
             <div style={s.section}>
               <div style={sheet.sectionLabel}>Scenes</div>
@@ -156,13 +156,11 @@ const s: Record<string, React.CSSProperties> = {
   },
   tile: {
     height: TILE_HEIGHT, width: '100%', minWidth: 0,
-    borderRadius: 'var(--r-md)',
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 'var(--s-1)',
     padding: '0 var(--s-2)',
     // A tile is a raised fill on the sheet — no outline.
-    background: 'var(--surface-raised)',
-    color: 'var(--amber)',
+    background: 'var(--row)',
   },
   // Anything pressed: the icon left of the label, and no taller than a tap needs,
   // so more of the house fits before it scrolls.

@@ -1,35 +1,46 @@
-// When the side bar is open: tapped or woken open until left alone, and always while playing.
+// When the side bar is open: tapped or woken open until left alone, and always while playing or
+// beside a panel.
+
+export type Panel = 'episodes' | 'alarms' | 'house' | 'settings'
+
+/** The panel to show once a panel's key is pressed: the open one's own key closes it. */
+export function panelAfter(open: Panel | null, key: Panel): Panel | null {
+  return key === open ? null : key
+}
 
 export interface Bar {
-  opened: boolean   // by a tap, waking, or playing having stopped
+  opened: boolean   // by a tap, waking, or playing having stopped or a panel closed
   playing: boolean
+  panel: boolean    // one is open beside it
   fingers: number   // on the screen
 }
 
 /** `down` is a first finger, and `join` each one more: a lift that was missed counts no longer. */
-export type BarEvent = 'tap' | 'wake' | 'down' | 'join' | 'up' | 'play' | 'stop' | 'idle'
+export type BarEvent = 'tap' | 'wake' | 'down' | 'join' | 'up' | 'play' | 'stop' | 'panel' | 'panelGone' | 'idle'
 
 export function barAfter(bar: Bar, event: BarEvent): Bar {
   switch (event) {
-    case 'tap': return bar.playing ? bar : { ...bar, opened: !bar.opened }
+    case 'tap': return bar.playing || bar.panel ? bar : { ...bar, opened: !bar.opened }
     case 'wake': return { ...bar, opened: true }
     case 'down': return { ...bar, fingers: 1 }
     case 'join': return { ...bar, fingers: bar.fingers + 1 }
     case 'up': return { ...bar, fingers: Math.max(0, bar.fingers - 1) }
     case 'play': return { ...bar, playing: true }
     case 'stop': return { ...bar, playing: false, opened: bar.opened || bar.playing }
+    case 'panel': return { ...bar, panel: true }
+    case 'panelGone': return { ...bar, panel: false, opened: true }
     case 'idle': return barCloses(bar) ? { ...bar, opened: false } : bar
   }
 }
 
-/** Still is the face asleep at night: the time is all there is, podcast or not. */
+/** Still is the face asleep at night: the time is all there is, podcast or not, once no panel is open. */
 export function barOpen(bar: Bar, still: boolean): boolean {
-  return !still && (bar.playing || bar.opened)
+  return bar.panel || (!still && (bar.playing || bar.opened))
 }
 
 /** Whether the time to close should be running. */
 export function barCloses(bar: Bar): boolean {
-  return bar.opened && !bar.playing && bar.fingers === 0
+  return bar.opened && !bar.playing && !bar.panel && bar.fingers === 0
 }
 
 /** How full the podcast's controls are, 0 to 1. Playing stops when they are full; paused, they are. */

@@ -1,13 +1,15 @@
 import { memo } from 'react'
-import { PALE, SLIDE_MS, STAGE } from '../config/clock'
+import { PALE, STAGE } from '../config/clock'
 import type { useHoldDrag } from '../hooks/useHoldDrag'
 import { CORNER } from '../lib/slab'
 import type { Box } from '../lib/slab'
 import { placeText } from '../lib/sideBar'
+import type { Panel } from '../lib/sideBar'
 import Mark from '../ui/Mark'
+import { slideIn, u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 
-export type BarKey = 'episodes' | 'rewind' | 'play' | 'alarms' | 'house' | 'settings'
+export type BarKey = Panel | 'rewind' | 'play'
 
 // Everything is placed in the stage's units, and on its rows. The podcast is one block, cut across:
 // its name, then its two controls. The alarm and the house are a pair of their own, further down.
@@ -38,8 +40,10 @@ const LOW_SHAPE = halfRound(LOW, 'bottom')
 
 interface FaceProps {
   open: boolean
-  /** "Cloudy 8°", or as much of it as is known. */
-  weather: string
+  /** The one beside it, whose key is pale. */
+  panel: Panel | null
+  /** The weather, "Cloudy 8°", or as much of it as is known; the time while a panel hides the numbers. */
+  corner: string
   date: string
   /** Null with nothing chosen. */
   show: string | null
@@ -57,25 +61,27 @@ interface FaceProps {
 
 /** The side bar as it looks, in the --ink and --ground around it. SideBar takes its touches. */
 export const SideBarFace = memo(function SideBarFace({
-  open, weather, date, show, title, duration, playing, fill, place, alarmTime, alarmDay,
+  open, panel, corner, date, show, title, duration, playing, fill, place, alarmTime, alarmDay,
 }: FaceProps) {
   const alarm = middle(ALARM), house = middle(HOUSE), low = middle(LOW)
   const full = WIDE * fill
+  const block = (key: Panel) => key === panel ? PALE : 1
+  const onBlock = (key: Panel) => key === panel ? 'var(--ink)' : 'var(--ground)'
   const controls = place === null && <>
     <Mark name="rewind" cx={LEFT + HALF / 2} cy={low.cy} />
     <Mark name={playing ? 'pause' : 'play'} cx={LEFT + WIDE - HALF / 2} cy={low.cy} />
   </>
 
   return (
-    <div className="side-bar" style={{ ...s.bar, ...slide(open) }}>
+    <div className="slides" style={{ ...s.bar, ...slideIn(open), color: onBlock('episodes') }}>
       <svg viewBox={`${LEFT} 0 ${STAGE.bar} ${STAGE.height}`} style={s.drawing}>
-        <text x={LEFT} y={52} fontSize={28}>{weather}</text>
+        <text x={LEFT} y={52} fontSize={28}>{corner}</text>
         <text x={COLUMN} y={52} fontSize={28}>{date}</text>
         <Mark name="settings" cx={1238} cy={42} />
 
-        <path d={NAME_SHAPE} />
+        <path d={NAME_SHAPE} opacity={block('episodes')} />
         {place !== null && (
-          <g fill="var(--ground)">
+          <g fill="currentColor">
             <text x={LEFT + INSET} y={168} fontSize={88}>{placeText(place)}</text>
             <text x={LEFT + INSET} y={220} fontSize={28}>{placeText(duration)}</text>
           </g>
@@ -90,20 +96,20 @@ export const SideBarFace = memo(function SideBarFace({
           <g opacity={show === null ? 0.35 : 1}>{controls}</g>
         </Slice>
 
-        <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} />
-        <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} rx={CORNER} />
-        <g fill="var(--ground)">
+        <rect x={ALARM.x} y={ALARM.y} width={ALARM.w} height={ALARM.h} rx={CORNER} opacity={block('alarms')} />
+        <rect x={HOUSE.x} y={HOUSE.y} width={HOUSE.w} height={HOUSE.h} rx={CORNER} opacity={block('house')} />
+        <g fill={onBlock('alarms')}>
           {alarmDay && <text x={alarm.cx} y={584} fontSize={26} textAnchor="middle">{alarmDay}</text>}
           <text x={alarm.cx} y={636} fontSize={51} textAnchor="middle">{alarmTime}</text>
-          <Mark name="house" {...house} />
         </g>
+        <g fill={onBlock('house')}><Mark name="house" {...house} /></g>
       </svg>
 
       {/* Not in the drawing, which can neither wrap text nor cut it off. */}
       {place === null && (show === null
-        ? <Opens text="Podcasts" size={38} baseline={132} space={18} mark={{ w: 24, h: 16, up: 6 }} />
+        ? <Opens text="Podcasts" size={38} baseline={132} space={18} mark={{ w: 16, h: 24, up: 2 }} />
         : <>
-          <Opens text={show} size={24} baseline={122} space={16} mark={{ w: 18, h: 12, up: 3 }} />
+          <Opens text={show} size={24} baseline={122} space={16} mark={{ w: 12, h: 18, up: 0 }} />
           <div style={s.title}>{title}</div>
         </>)}
     </div>
@@ -133,7 +139,7 @@ function Opens({ text, size, baseline, space, mark: { w, h, up } }: {
     <div style={{ ...s.opens, ...lineAt(baseline, size, size * 1.3), gap: u(space) }}>
       <span style={s.cutOff}>{text}</span>
       <svg viewBox={`0 0 ${w} ${h}`} style={{ ...s.mark, width: u(w), height: u(h), bottom: u(up) }}>
-        <path d={`M0 0H${w}L${w / 2} ${h}Z`} fill="currentColor" />
+        <path d={`M0 0V${h}L${w} ${h / 2}Z`} fill="currentColor" />
       </svg>
     </div>
   )
@@ -161,7 +167,7 @@ export const SideBar = memo(function SideBar({
   const half = { ...LOW, w: WIDE / 2 }
 
   return (
-    <div className="side-bar" style={{ ...s.bar, ...slide(open) }}>
+    <div className="slides" style={{ ...s.bar, ...slideIn(open) }}>
       {/* So that a tap between two keys is not one on the numbers. */}
       <div style={s.guard} />
       <Area label="Settings" box={COG} corners={`0 0 0 ${r}`} onClick={() => onPress('settings')} />
@@ -195,8 +201,6 @@ function Area({ label, box, within, corners, disabled, onClick }: {
   )
 }
 
-function u(units: number) { return `calc(var(--u) * ${units})` }
-
 /** Where a box is, inside another: the bar unless said. */
 function boxAt({ x, y, w, h }: Box, within = { x: LEFT, y: 0 }): React.CSSProperties {
   return { left: u(x - within.x), top: u(y - within.y), width: u(w), height: u(h) }
@@ -207,19 +211,10 @@ function lineAt(baseline: number, size: number, height: number): React.CSSProper
   return { top: u(baseline - height / 2 - size * 0.346), fontSize: u(size), lineHeight: u(height) }
 }
 
-/** Off the stage's right side or on, at the numbers' pace. Closed, it can be neither pressed nor read. */
-function slide(open: boolean): React.CSSProperties {
-  return {
-    transform: open ? 'translateX(0)' : 'translateX(100%)',
-    visibility: open ? 'visible' : 'hidden',
-    transition: `transform ${SLIDE_MS}ms cubic-bezier(0.215, 0.61, 0.355, 1), visibility 0s ${open ? 0 : SLIDE_MS}ms`,
-  }
-}
-
 const s: Record<string, React.CSSProperties> = {
   bar: {
     position: 'absolute', top: 0, left: u(LEFT), width: u(STAGE.bar), height: '100%',
-    fontWeight: 500, color: 'var(--ground)',
+    fontWeight: 500,
   },
   drawing: { display: 'block', width: '100%', height: '100%', fill: 'var(--ink)' },
   opens: {

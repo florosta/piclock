@@ -7,8 +7,7 @@ import { listenToServer } from '../lib/serverEvents'
 import { readSaved } from '../lib/settings'
 import { createSettingsSync } from '../lib/settingsSync'
 
-// The server keeps the settings. This copy only draws the right colour and face
-// before it has answered.
+// The server keeps the settings. This copy is only for the first draw, before it has answered.
 const COPY_KEY = 'piclock-settings'
 
 function readCopy(): Settings {
@@ -33,17 +32,6 @@ async function send(change: Partial<Settings>): Promise<SavedSettings> {
   })
   if (!res.ok) throw new Error(String(res.status))
   return res.json()
-}
-
-function applyAccent(hex: string) {
-  const n = parseInt(hex.slice(1), 16)
-  const r = (n >> 16) & 0xff
-  const g = (n >> 8) & 0xff
-  const b = n & 0xff
-  const root = document.documentElement.style
-  root.setProperty('--amber', hex)
-  root.setProperty('--amber-dim', `rgba(${r},${g},${b},0.4)`)
-  root.setProperty('--amber-faint', `rgba(${r},${g},${b},0.12)`)
 }
 
 export interface SettingsState {
@@ -77,7 +65,6 @@ export function useSettings(): SettingsState {
   }, [sync])
 
   useEffect(() => { writeCopy(values) }, [values])
-  useEffect(() => { applyAccent(values.accentColor) }, [values.accentColor])
 
   // Both of these close the page, so anything not yet saved goes first.
   async function shutdown() {

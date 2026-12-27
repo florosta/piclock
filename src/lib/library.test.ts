@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   isPlayed, episodeState, unplayed, pickDefaultEpisode,
   buildHistory, isLive, savedProgress, isSweepCandidate, hidePending, releasePending, withoutId,
-  buildPodcastRows,
+  buildPodcastRows, lengthText,
 } from './library.ts'
 import type { Episode, HistoryEntry, ListenSession, PodcastSummary } from '../types.ts'
 import { PLAYED_THRESHOLD } from '../config/library.ts'
@@ -208,7 +208,7 @@ test('buildPodcastRows: empty input lists nothing', () => {
   assert.deepEqual(buildPodcastRows([], [], [], null), [])
 })
 
-test('buildPodcastRows: counts, in progress and activity per show', () => {
+test('buildPodcastRows: counts and activity per show', () => {
   const rows = buildPodcastRows(
     [show('a', 'Alpha')],
     [onShow('1', 'a', { lastUpdate: 5 }), onShow('2', 'a', { startTime: 30, lastUpdate: 9 })],
@@ -217,7 +217,7 @@ test('buildPodcastRows: counts, in progress and activity per show', () => {
   )
   assert.deepEqual(rows, [{
     itemId: 'a', title: 'Alpha', coverUrl: 'cover-a',
-    unplayed: 2, inProgress: true, progress: 0.3, lastActivity: 9, hasSelected: false,
+    unplayed: 2, lastActivity: 9, hasSelected: false,
   }])
 })
 
@@ -238,7 +238,7 @@ test('buildPodcastRows: most recent activity first, then title', () => {
 
 test('buildPodcastRows: a show with nothing unplayed stays listed', () => {
   const rows = buildPodcastRows([show('a'), show('b')], [onShow('1', 'a')], [], null)
-  assert.deepEqual(rows.map(r => [r.itemId, r.unplayed, r.inProgress]), [['a', 1, false], ['b', 0, false]])
+  assert.deepEqual(rows.map(r => [r.itemId, r.unplayed]), [['a', 1], ['b', 0]])
 })
 
 test('buildPodcastRows: the selected episode\'s show comes first, whatever its activity', () => {
@@ -255,7 +255,7 @@ test('buildPodcastRows: a show known only from episodes is listed from them', ()
   const rows = buildPodcastRows([], [onShow('1', 'a', { lastUpdate: 3 })], [], null)
   assert.deepEqual(rows, [{
     itemId: 'a', title: 'a', coverUrl: 'cover-a',
-    unplayed: 1, inProgress: false, progress: 0, lastActivity: 3, hasSelected: false,
+    unplayed: 1, lastActivity: 3, hasSelected: false,
   }])
 })
 
@@ -263,7 +263,7 @@ test('buildPodcastRows: a show known only from history is listed from it, withou
   const rows = buildPodcastRows([], [], [heard('a', 4), heard('a', 8)], 'a')
   assert.deepEqual(rows, [{
     itemId: 'a', title: 'Show a', coverUrl: '',
-    unplayed: 0, inProgress: false, progress: 0, lastActivity: 8, hasSelected: true,
+    unplayed: 0, lastActivity: 8, hasSelected: true,
   }])
 })
 
@@ -271,28 +271,6 @@ test('buildPodcastRows: the summary wins over episode data for title and cover',
   const [row] = buildPodcastRows([show('a', 'From the library')], [onShow('1', 'a')], [heard('a', 1)], null)
   assert.equal(row.title, 'From the library')
   assert.equal(row.coverUrl, 'cover-a')
-})
-
-test('buildPodcastRows: progress is the most recently touched in-progress episode\'s', () => {
-  const [row] = buildPodcastRows([show('a')], [
-    onShow('1', 'a', { startTime: 80, lastUpdate: 5 }),
-    onShow('2', 'a', { startTime: 25, lastUpdate: 9 }),
-    onShow('3', 'a', { lastUpdate: 20 }),        // new: touched later, but not in progress
-  ], [], null)
-  assert.equal(row.progress, 0.25)
-})
-
-test('buildPodcastRows: progress is 0 with nothing in progress, or a duration of 0', () => {
-  const rows = buildPodcastRows([show('a'), show('b')], [
-    onShow('1', 'a'),
-    onShow('2', 'b', { startTime: 30, duration: 0 }),
-  ], [], null)
-  assert.deepEqual(rows.map(r => [r.itemId, r.progress]), [['a', 0], ['b', 0]])
-})
-
-test('buildPodcastRows: progress stays within 0..1', () => {
-  const [row] = buildPodcastRows([], [onShow('1', 'a', { startTime: 150, duration: 100 })], [], null)
-  assert.equal(row.progress, 1)
 })
 
 test('buildPodcastRows: an empty summary title gives way to the episode\'s', () => {
@@ -306,4 +284,22 @@ test('buildPodcastRows: an empty summary title gives way to the episode\'s', () 
 test('buildPodcastRows: an empty title gives way to history\'s when no episode names it', () => {
   const [row] = buildPodcastRows([{ itemId: 'a', title: '', coverUrl: '' }], [], [heard('a', 1)], null)
   assert.equal(row.title, 'Show a')
+})
+
+test('lengthText: how long an episode is, in whole minutes, and in hours past one', () => {
+  const lengths = [[31, '31m'], [59, '59m'], [60, '1h 0m'], [92, '1h 32m']] as const
+  for (const [minutes, text] of lengths) assert.equal(lengthText(minutes * 60, 0), text)
+  assert.equal(lengthText(59.6 * 60, 0), '1h 0m')
+})
+
+test('lengthText: what is left of one that has been started, never less than a minute', () => {
+  assert.equal(lengthText(38 * 60, 14.9 * 60), '23m left')
+  assert.equal(lengthText(92 * 60, 10 * 60), '1h 22m left')
+  assert.equal(lengthText(600, 595), '1m left')
+  assert.equal(lengthText(600, 700), '1m left')
+})
+
+test('lengthText: a length that is not known has nothing left to show', () => {
+  assert.equal(lengthText(0, 0), '0m')
+  assert.equal(lengthText(0, 30), '0m')
 })

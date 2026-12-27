@@ -8,7 +8,7 @@ import Icon from '../ui/Icon'
 import type { IconName } from '../ui/Icon'
 import Slider from '../ui/Slider'
 import Stepper from '../ui/Stepper'
-import { s as sheet } from '../ui/styles'
+import { piece, s as sheet } from '../ui/styles'
 import Touchable from '../ui/Touchable'
 
 // What the clock face tiles show.
@@ -148,7 +148,7 @@ function ColourPicker({ accent, setAccent }: { accent: string; setAccent: (hex: 
           return (
             <Touchable
               key={hex}
-              style={{ ...s.swatchOuter, background: active ? 'var(--surface-track)' : 'transparent' }}
+              style={{ ...s.swatchOuter, background: active ? 'var(--ink)' : 'transparent' }}
               onClick={() => setAccent(hex)}
               aria-label={label}
             >
@@ -169,7 +169,8 @@ function FacePicker({ current, setFace }: { current: ClockFace; setFace: (face: 
         {CLOCK_FACES.map(face => (
           <Touchable
             key={face.id}
-            style={{ ...s.face, background: face.id === current.id ? 'var(--surface-track)' : 'transparent' }}
+            active={face.id === current.id}
+            style={{ ...s.face, background: 'transparent' }}
             onClick={() => setFace(face)}
             aria-label={face.label}
           >
@@ -186,37 +187,30 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
     minHeight: 'var(--tap)',
     padding: '0 var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
     fontSize: 'var(--t-md)',
     width: '100%',
   },
   stepRow: {
+    ...piece, ...sheet.inset,
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
     fontSize: 'var(--t-md)',
   },
   hours: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    display: 'grid', gridTemplateColumns: 'auto auto', alignItems: 'center', justifyContent: 'space-between',
     fontSize: 'var(--t-md)',
   },
   block: {
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
+    ...piece, ...sheet.inset,
     display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
   },
   swatches: {
-    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+    display: 'grid', gridTemplateColumns: 'repeat(5, auto)', justifyContent: 'space-between',
   },
   faces: {
     display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--s-1)',
   },
   face: {
     height: 'var(--tap)',
-    borderRadius: 'var(--r-md)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   swatchOuter: {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import Icon from './Icon'
 import type { IconName } from './Icon'
-import { s as sheet } from './styles'
+import { piece, s as sheet } from './styles'
 
 /** `ratio` is how full the track is, 0 to 1; `onRatio` gets the same from a touch or drag. */
 export default function Slider({ icon, label, percent, ratio, onRatio, children }: {
@@ -59,9 +59,7 @@ export default function Slider({ icon, label, percent, ratio, onRatio, children 
 
 const s: Record<string, React.CSSProperties> = {
   sliderBlock: {
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
+    ...piece, ...sheet.inset,
     display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
   },
   // One width whatever the value, so the tracks line up and none moves mid-drag.
@@ -86,7 +84,7 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', inset: 'auto 0', top: '50%',
     transform: 'translateY(-50%)',
     height: '2.4vw',
-    background: 'var(--surface-track)',
+    background: 'var(--ground)',
     borderRadius: '999px',
     pointerEvents: 'none',
   },
@@ -94,7 +92,7 @@ const s: Record<string, React.CSSProperties> = {
     position: 'absolute', left: 0, top: '50%',
     transform: 'translateY(-50%)',
     height: '2.4vw',
-    background: 'var(--amber-dim)',
+    background: 'var(--ink)',
     borderRadius: '999px',
     pointerEvents: 'none',
   },

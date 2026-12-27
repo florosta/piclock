@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { PALE } from '../config/clock.ts'
 import { COLOURS } from '../config/colours.ts'
 import { contrast, mix } from './colours.ts'
-import { alarmText, barAfter, barCloses, barOpen, placeText, stopFill, type Bar, type BarEvent } from './sideBar.ts'
+import { alarmText, barAfter, barCloses, barOpen, panelAfter, placeText, stopFill, type Bar, type BarEvent } from './sideBar.ts'
 
-const shut: Bar = { opened: false, playing: false, fingers: 0 }
+const shut: Bar = { opened: false, playing: false, panel: false, fingers: 0 }
 const after = (...events: BarEvent[]) => events.reduce(barAfter, shut)
 const open = (bar: Bar) => barOpen(bar, false)
 
@@ -66,6 +66,33 @@ test('still hides it, even while playing, and waking then shows it', () => {
   assert.equal(barOpen(bar, true), false)
   assert.equal(barOpen(after('tap'), true), false)
   assert.equal(barOpen(barAfter(bar, 'wake'), false), true)
+})
+
+test('while a panel is open it stays open, whatever else happens', () => {
+  const bar = after('tap', 'panel')
+  assert.equal(barCloses(bar), false)
+  for (const event of ['tap', 'idle', 'stop', 'down', 'up', 'wake'] as const)
+    assert.equal(open(barAfter(bar, event)), true, event)
+  assert.equal(open(after('play', 'panel', 'stop', 'tap', 'idle')), true)
+  assert.equal(barOpen(bar, true), true)
+})
+
+test('when a panel closes it stays open, with the time to close running', () => {
+  for (const bar of [after('tap', 'panel', 'panelGone'), after('play', 'panel', 'stop', 'panelGone')]) {
+    assert.equal(open(bar), true)
+    assert.equal(barCloses(bar), true)
+    assert.equal(open(barAfter(bar, 'idle')), false)
+  }
+})
+
+test('a panel that closes while the face is still leaves only the time', () => {
+  assert.equal(barOpen(after('tap', 'panel', 'panelGone'), true), false)
+})
+
+test('a panel\'s key opens it, closes it if it is open, and swaps it for another', () => {
+  assert.equal(panelAfter(null, 'house'), 'house')
+  assert.equal(panelAfter('house', 'house'), null)
+  assert.equal(panelAfter('house', 'alarms'), 'alarms')
 })
 
 const playing = { playing: true, sleepTimer: 900, timerLength: 900, elapsed: 300, duration: 1200 }

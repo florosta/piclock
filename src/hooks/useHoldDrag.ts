@@ -24,7 +24,8 @@ export function useHoldDrag({ id, elapsed, duration, onDrop }: Options) {
   const wasHold = useRef(false)
 
   const onPointerDown = useStable((e: React.PointerEvent) => {
-    if (letGo.current) return  // a second finger
+    if (letGo.current && !e.isPrimary) return  // a second finger
+    letGo.current?.()  // a hold whose lift never came
     wasHold.current = false
     if (!(duration > 0) || e.button !== 0) return
 

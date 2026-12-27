@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Alarm } from '../types'
 import Icon from '../ui/Icon'
 import Sheet from '../ui/Sheet'
-import { s as sheet } from '../ui/styles'
+import { piece, s as sheet } from '../ui/styles'
 import Scroller from '../ui/Scroller'
 import Stepper from '../ui/Stepper'
 import Touchable from '../ui/Touchable'
@@ -62,7 +62,7 @@ export default function AlarmManager({ alarms, onAdd, onEdit, onToggle, onDelete
     // On a 720px-tall screen the add form would sit below the list and need
     // scrolling to reach, so it takes the sheet over instead of appending to it.
     <Sheet title={title} onClose={onClose}>
-      <Scroller style={s.list}>
+      <Scroller style={sheet.body}>
 
         {inForm ? (
           <div style={s.addForm}>
@@ -167,23 +167,13 @@ function Chip({ on, onClick, children }: {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  list: {
-    flex: 1, minHeight: 0,
-    padding: '0 var(--s-2) var(--s-2)',
-    display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
-  },
-  // Rows are separated by the gap between raised fills, not by rules.
   row: {
+    ...piece, ...sheet.inset,
     position: 'relative',
-    flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: 'var(--s-1) var(--s-2)',
-    borderRadius: 'var(--r-md)',
-    background: 'var(--surface-raised)',
   },
   editOverlay: {
     position: 'absolute', inset: 0,
-    borderRadius: 'var(--r-md)',
   },
   // Above the edit overlay, whose fill would fade the time; taps still go through to it.
   rowLeft: { position: 'relative', zIndex: 1, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--s-1)' },
@@ -200,11 +190,10 @@ const s: Record<string, React.CSSProperties> = {
 
   addForm: {
     display: 'flex', flexDirection: 'column', gap: 'var(--s-1)',
-    padding: '0 var(--s-2) var(--s-2)',
     alignItems: 'center',
   },
   stepper: {
-    display: 'flex', alignItems: 'center', gap: 'var(--s-2)',
+    display: 'flex', alignItems: 'center', gap: 'var(--s-1)',
   },
   colon: {
     fontSize: 'var(--t-lg)', fontWeight: 200,
@@ -230,7 +219,7 @@ const s: Record<string, React.CSSProperties> = {
     letterSpacing: 'var(--track-label)',
   },
   addBtn: {
-    width: '100%', flexShrink: 0,
+    width: '100%',
     gap: 'var(--s-2)',
     fontSize: 'var(--t-md)',
     minHeight: 'var(--tap)',

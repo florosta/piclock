@@ -7,6 +7,7 @@ import { CORNER } from '../lib/slab'
 import { digitsAt, twoByTwo } from '../lib/stacks'
 import Mark from '../ui/Mark'
 import SlabTime from '../ui/SlabTime'
+import { u } from '../ui/stage'
 import Touchable from '../ui/Touchable'
 
 // In the stage's units: a tall key at each side, and the time two by two between them.
@@ -71,8 +72,6 @@ function Key({ mark, box, style, onClick, children }: {
     </Touchable>
   )
 }
-
-function u(units: number) { return `calc(var(--u) * ${units})` }
 
 const s: Record<string, React.CSSProperties> = {
   root: {

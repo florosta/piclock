@@ -4,10 +4,10 @@
  * Every icon is a filled silhouette in `currentColor` on one 24×24 grid. There
  * are no strokes anywhere: counters and cut-outs are real holes, punched with
  * `fill-rule: evenodd`, so an icon sits correctly on the page, on a raised
- * surface, or on the lit amber fill without carrying a background of its own.
+ * piece, or on a lit one without carrying a background of its own.
  *
  * Solid rather than outlined is a deliberate match to the clock face: the whole
- * interface is now blocks of amber on black, and hairline icons fought that.
+ * interface is now solid blocks, and hairline icons fought that.
  * It also survives the backlight dropping to 2/31, where thin strokes go muddy.
  *
  * Default size is `1em`, so an icon is sized by its container's font-size and
@@ -15,7 +15,7 @@
  */
 
 export type IconName =
-  | 'rewind' | 'play' | 'pause'
+  | 'rewind' | 'pause'
   | 'volumeDown' | 'volumeUp'
   | 'list' | 'alarm' | 'home'
   | 'close' | 'moon' | 'check' | 'plus' | 'minus' | 'trash'
@@ -35,7 +35,6 @@ const EVENODD = new Set<IconName>([
 const PATHS: Record<IconName, React.ReactNode> = {
   // ── transport ──────────────────────────────────────────────────────────
   rewind: <path d="M11.4 4.8v14.4L2.6 12zM21.4 4.8v14.4L12.6 12z" />,
-  play: <path d="M5.4 3.4 21.4 12 5.4 20.6z" />,
   pause: <path d="M5.2 3.6h4.6v16.8H5.2zM14.2 3.6h4.6v16.8h-4.6z" />,
 
   // ── volume: cone plus filled arc bands, computed as annulus sectors ────
@@ -59,14 +58,14 @@ const PATHS: Record<IconName, React.ReactNode> = {
   home: <path d="M12 2.6 1.6 11.3h3V21.4h14.8V11.3h3zm-2.2 12.2h4.4v6.6H9.8z" />,
 
   // ── controls ───────────────────────────────────────────────────────────
-  close: <path d="m6.6 4.6 5.4 5.4 5.4-5.4 2 2-5.4 5.4 5.4 5.4-2 2-5.4-5.4-5.4 5.4-2-2 5.4-5.4L4.6 6.6z" />,
+  close: <path d="m5 1.5 7 7 7-7L22.5 5l-7 7 7 7-3.5 3.5-7-7-7 7L1.5 19l7-7-7-7z" />,
   moon: <path d="M20.4 14.6A8.8 8.8 0 0 1 9.4 3.6 9 9 0 1 0 20.4 14.6z" />,
   check: <path d="m9.5 18.8-5.9-5.9 2.2-2.2 3.7 3.7 8.7-8.7 2.2 2.2z" />,
   plus: <path d="M10.4 4.4h3.2v5.9h5.9v3.4h-5.9v5.9h-3.2v-5.9H4.5v-3.4h5.9z" />,
   minus: <path d="M4.5 10.3h15v3.4h-15z" />,
-  trash: <path d="M9.4 3.4h5.2l.7 1.9h4.9v2.9H3.8V5.3h4.9zM5.6 9.6h12.8l-.9 10.4a1.2 1.2 0 0 1-1.2 1.1H7.7a1.2 1.2 0 0 1-1.2-1.1z" />,
-  // Up a level: an arrow pointing left. Head and shaft are both 3 units thick.
-  back: <path d="M10.2 4.2 2.4 12l7.8 7.8 2.1-2.1-4.2-4.2h13.5v-3H8.1l4.2-4.2z" />,
+  trash: <path d="M9 2h6v2h6v4H3V4h6zM4.5 10h15v12h-15z" />,
+  // Up a level: a triangle pointing left.
+  back: <path d="M14 2v20L3 12z" />,
 
   toggleOn: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm8 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,
   toggleOff: <path d="M8 5.6h8a6.4 6.4 0 0 1 0 12.8H8A6.4 6.4 0 0 1 8 5.6zm0 3.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />,

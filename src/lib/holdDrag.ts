@@ -1,6 +1,7 @@
 // Hold the podcast, then drag, to move in the episode.
 
 export const HOLD_MS = 400
+const TREMBLE = 4  // px a held finger may stray before it is dragging: a still one is never quite still
 
 /** A finger that is down: a press at first, and a hold once it has stayed for HOLD_MS. */
 export interface Hold {
@@ -8,7 +9,7 @@ export interface Hold {
   y: number
   at: number      // where it is now, sideways
   from: number | null  // the place in the episode when the hold began, in seconds; null until then
-  moved: boolean  // sideways, since the hold began
+  moved: boolean  // sideways, by more than TREMBLE, since the hold began
 }
 
 export type HoldEvent =
@@ -21,7 +22,7 @@ export function holdAfter(hold: Hold | null, event: HoldEvent, slop: number): Ho
   if (!hold) return null
   if (event.type === 'long') return { ...hold, x: hold.at, from: event.from }
   const strayed = hold.from === null && Math.hypot(event.x - hold.x, event.y - hold.y) > slop
-  const moved = hold.moved || (hold.from !== null && event.x !== hold.at)
+  const moved = hold.moved || (hold.from !== null && Math.abs(event.x - hold.x) > TREMBLE)
   return strayed ? null : { ...hold, at: event.x, moved }
 }
 
@@ -32,11 +33,11 @@ export function dragTo({ from, dx, width, duration }: {
   return Math.max(0, Math.min(duration, from + dx / width * duration))
 }
 
-/** The place a hold has reached; null while it is only a press. */
+/** The place a hold has reached: where it began until it moves; null while it is only a press. */
 export function placeOf(hold: Hold | null, width: number, duration: number): number | null {
   return hold === null || hold.from === null
     ? null
-    : dragTo({ from: hold.from, dx: hold.at - hold.x, width, duration })
+    : dragTo({ from: hold.from, dx: hold.moved ? hold.at - hold.x : 0, width, duration })
 }
 
 /** Where to seek when it is let go: nowhere if it never moved, as a hold to read the time must not rewind. */

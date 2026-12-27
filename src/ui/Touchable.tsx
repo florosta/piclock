@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { piece } from './styles'
 
 /**
  * Touch behaviour shared by everything pressable.
@@ -6,8 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * The screen is a finger, not a mouse, so three things differ from a plain
  * <button>:
  *
- *  1. Feedback lands on pointerdown, not on release — the control dims and
- *     shrinks the instant it is touched, which is what makes a touchscreen
+ *  1. Feedback lands on pointerdown, not on release — the control greys
+ *     the instant it is touched, which is what makes a touchscreen
  *     feel direct rather than like a remote cursor.
  *  2. A press that travels turns into a scroll, not a tap. Dragging a finger
  *     across a list to scroll it must never fire the row it started on, so any
@@ -117,19 +118,21 @@ interface ButtonProps {
   active?: boolean
   repeat?: boolean
   style?: React.CSSProperties
-  /** In place of the usual press state. */
+  /** In place of the grey usually laid over it. */
   pressStyle?: React.CSSProperties
   'aria-label'?: string
+  'aria-pressed'?: boolean
 }
 
 export default function Touchable({
-  children, onClick, disabled, active, repeat, style, pressStyle = press, ...rest
+  children, onClick, disabled, active, repeat, style, pressStyle, ...rest
 }: ButtonProps) {
   const { pressed, handlers } = useTouchable({ onActivate: onClick, disabled, repeat })
 
   return (
     <button
       type="button"
+      className={pressed && !disabled && !pressStyle ? 'pressed' : undefined}
       disabled={disabled}
       {...handlers}
       {...rest}
@@ -147,29 +150,20 @@ export default function Touchable({
 }
 
 const base: React.CSSProperties = {
-  // No stroke anywhere: a control is a raised fill, and pressing it lights up.
-  border: 'none',
-  background: 'var(--surface-raised)',
-  color: 'var(--amber)',
-  borderRadius: 'var(--r-md)',
+  ...piece,
+  border: 'none',  // no stroke anywhere
+  color: 'inherit',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  opacity: 'var(--o-primary)',
-  transition: 'transform var(--dur) ease-out, opacity var(--dur) ease-out, background var(--dur) ease-out',
   padding: 0,
 }
 
-const on: React.CSSProperties = {
-  background: 'var(--amber-faint)',
+const on = {
+  background: 'var(--ink)',
+  color: 'var(--ground)',
+  '--quiet': 'var(--quiet-on)',
   opacity: 1,
-}
+} as React.CSSProperties
 
 const off: React.CSSProperties = {
   opacity: 'var(--o-disabled)',
-}
-
-/** The press state: shrink and brighten together, so the touch reads as contact. */
-const press: React.CSSProperties = {
-  transform: 'scale(0.94)',
-  background: 'var(--amber-faint)',
-  opacity: 1,
 }
