@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notASwipe } from '../lib/press'
 import { piece } from './styles'
 
 /**
@@ -57,6 +58,7 @@ function useTouchable({ onActivate, disabled, repeat }: Options) {
       const tick = () => {
         if (cancelled.current) return
         repeated.current = true
+        notASwipe(e.nativeEvent)
         activate.current()
         timers.current.push(setTimeout(tick, REPEAT_RATE))
       }
