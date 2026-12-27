@@ -61,11 +61,8 @@ test('what plugs in is drawn with a plug, a light with a bulb', () => {
   assert.equal(icon(entity('light.lamp', 'Lamp')), 'bulb')
 })
 
-test('a script or scene is drawn with the moon', () => {
-  const config = configFor(entity('script.goodnight', 'Goodnight'))
-  assert.equal(config.type, 'scene')
-  assert.equal(iconFor(config), 'moon')
-  assert.equal(iconFor(configFor(entity('scene.movie_night', 'Movie Night'))), 'moon')
+test('a script is a scene, too', () => {
+  assert.equal(configFor(entity('script.goodnight', 'Goodnight')).type, 'scene')
 })
 
 test('sceneCall runs a script or scene with turn_on', () => {

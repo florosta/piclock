@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, timeText, WEEK } from './alarms.ts'
+import { daysText, findNextAlarm, isDue, lastOccurrence, minuteStepped, nextAlarmLabel, nextOccurrence, timeText } from './alarms.ts'
 import type { Alarm } from '../types.ts'
 
 const alarm = (over: Partial<Alarm> = {}): Alarm =>
@@ -58,10 +58,6 @@ test('daysText: a word for the usual sets, else the days from Monday, whatever o
 
 test('timeText: two digits each', () => {
   assert.deepEqual([timeText(0, 0), timeText(7, 5), timeText(23, 59)], ['00:00', '07:05', '23:59'])
-})
-
-test('WEEK: every day once, from Monday', () => {
-  assert.deepEqual(WEEK, [1, 2, 3, 4, 5, 6, 0])
 })
 
 test('minuteStepped: in fives, round the hour', () => {

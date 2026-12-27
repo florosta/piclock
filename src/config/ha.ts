@@ -10,12 +10,12 @@ export interface EntityConfig {
   type: EntityType
   unit?: string
   format?: SensorFormat
-  /** Optional override; otherwise the icon is derived from type + format. */
+  /** From OVERRIDES or the device class. Without one, iconFor goes by the type. */
   icon?: IconName
 }
 
 /**
- * The two readings shown above the clock. These stay explicit: the clock face
+ * The two readings at the top of the side bar. These stay explicit: the clock face
  * is not the place for whatever HA happens to return. Everything in the house
  * panel is discovered — see /api/ha/house and `configFor` below.
  */
@@ -198,8 +198,7 @@ const SENSOR_ICON: Record<string, IconName> = {
   temp: 'thermometer', humidity: 'droplet', rate_gbp: 'bolt', cost_gbp: 'coin',
 }
 
-/** Derived from the entity's own type and format, so config/ha.ts stays one
- *  line per entity. Set `icon` on the entity to override. */
+/** The entity's own icon if it has one, else its type's, or for a sensor its format's. */
 export function iconFor(config: EntityConfig): IconName {
   if (config.icon) return config.icon
   switch (config.type) {

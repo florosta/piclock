@@ -6,12 +6,10 @@
  * `fill-rule: evenodd`, so an icon sits correctly on the page, on a raised
  * piece, or on a lit one without carrying a background of its own.
  *
- * Solid rather than outlined is a deliberate match to the clock face: the whole
- * interface is now solid blocks, and hairline icons fought that.
- * It also survives the backlight dropping to 2/31, where thin strokes go muddy.
+ * Solid rather than outlined, as the numbers and blocks around them are. It also
+ * survives the backlight at night, 1 of 31, where thin strokes go muddy.
  *
- * Default size is `1em`, so an icon is sized by its container's font-size and
- * every icon dimension in the app comes from the type scale in index.css.
+ * Default size is `1em`, so without a `size` an icon is as big as the text it is with.
  */
 
 export type IconName =
@@ -54,8 +52,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   plug: <path d="M7 1.5h3V7h4V1.5h3V7h2.5v5.5A6 6 0 0 1 14 18.2V22.5h-4v-4.3a6 6 0 0 1-5.5-5.7V7H7z" />,
   thermometer: <path d="M12 1.6a3 3 0 0 0-3 3v9.1a5.4 5.4 0 1 0 6 0V4.6a3 3 0 0 0-3-3z" />,
   droplet: <path d="M12 2.4c3.7 4.4 6 7.3 6 10.2a6 6 0 1 1-12 0c0-2.9 2.3-5.8 6-10.2z" />,
-  // A radiator, not a flame: the flame silhouette was a near-twin of the
-  // humidity droplet, and the two sit side by side in the Bedroom section.
+  // A radiator, not a flame, whose silhouette was a near-twin of the droplet.
   radiator: <path d="M2.6 3.8h18.8v14.4H2.6zm3.1 2.9v8.6h1.9V6.7zm4.4 0v8.6h1.9V6.7zm4.4 0v8.6h1.9V6.7zM4.6 19.4h2.2v2.8H4.6zm12.6 0h2.2v2.8h-2.2z" />,
   bolt: <path d="M14.2 1.8 4.6 14.2h5.6l-.6 8 9.8-12.8h-5.8z" />,
   // Openings — door, window, garage. A frame with a handle punched out.
@@ -74,7 +71,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
 
 interface Props {
   name: IconName
-  /** Any CSS length. Defaults to 1em so the type scale drives icon size. */
+  /** Any CSS length. */
   size?: string | number
   style?: React.CSSProperties
 }
