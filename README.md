@@ -89,8 +89,9 @@ It is safe to run again. It installs:
 - three systemd services: `piclock` is the server, `piclock-kiosk` is the browser on the Pi's screen,
   and `piclock-desktop` stands in for it while you use the desktop
 - a Clock button in the taskbar and on the desktop, which brings the clock back
-- `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate the screen and start the
-  browser. The taskbar's `~/.config/wf-panel-pi/wf-panel-pi.ini` too. If you already have a file, it is left alone, and you add the lines from `install.sh`
+- `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate and scale the screen and
+  start the browser, and `~/.config/wf-panel-pi/wf-panel-pi.ini`, which sets the taskbar's buttons.
+  If you already have one of them, it is left alone, and you add the lines from `install.sh`
 - the alarm's voice, Piper and Alba, about 260 MB. If that fails, the alarm plays music alone
 
 The screen is taken to be `DSI-2`. `wlr-randr` lists the name of yours; if it differs, change it in
