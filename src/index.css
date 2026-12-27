@@ -10,8 +10,8 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  /* Black and white: the page and the panels. The clock and a ringing alarm have the minute's
-     own --ground and --ink, set where they are drawn. No strokes: a gap keeps two pieces apart. */
+  /* Black and white: the page, the panels and, unless set to colour, the side bar. The clock and a
+     ringing alarm have the minute's own --ground and --ink, set where they are drawn. No strokes: a gap keeps two pieces apart. */
   --ground: #0a0a0a;
   --ink: #f6eedd;
   --row: color-mix(in srgb, var(--ground) 86%, var(--ink));     /* a panel's pieces */
@@ -102,8 +102,8 @@ button { -webkit-user-select: none; user-select: none; }
 .pressed { position: relative; }
 .pressed::after { content: ''; position: absolute; inset: 0; background: var(--press); }
 
-/* The side bar's cog is drawn apart from its touch, and in both colour layers (views/SideBar): its
-   press reaches the drawings from here, with nothing drawn again. */
+/* The side bar's cog is drawn apart from its touch, and in colour once in each of the two colour
+   layers (views/SideBar): its press reaches the drawings from here, with nothing drawn again. */
 body:has([data-cog-key] > .pressed) [data-cog] { opacity: var(--o-pressed); }
 
 /* The side bar, the panels and a swiped row */

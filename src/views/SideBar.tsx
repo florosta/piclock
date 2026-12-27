@@ -42,7 +42,7 @@ interface FaceProps {
   open: boolean
   /** In the --ink and --ground around it, the minute's. If not, those are black and white. */
   inColour: boolean
-  /** The one beside it, whose key is pale. */
+  /** The one beside it, whose key is pale in colour, lit in black and white. */
   panel: Panel | null
   /** The weather, "Cloudy 8°", or as much of it as is known; the time while a panel hides the numbers. */
   corner: string
@@ -258,7 +258,7 @@ const s: Record<string, React.CSSProperties> = {
     display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4, overflow: 'hidden',
     overflowWrap: 'anywhere',
   },
-  guard: { position: 'absolute', inset: `0 0 0 ${u(-GAP)}` },
+  guard: { position: 'absolute', inset: `0 0 0 ${u(-EDGE)}` },  // as far as the black reaches
   // A drag is ours, not a scroll that the browser takes over.
   podcast: { position: 'absolute', ...boxAt(PODCAST), touchAction: 'none' },
   held: { '--press': 'transparent' } as React.CSSProperties,
