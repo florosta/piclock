@@ -15,8 +15,8 @@ export function DisplayPage({ settings: { values, change } }: PageProps) {
   return (
     <>
       <div style={sheet.pairs}>
-        <HourColumn label="Night from" hour={nightFrom} setHour={hour => change({ nightFrom: hour })} />
-        <HourColumn label="Night to" hour={nightTo} setHour={hour => change({ nightTo: hour })} />
+        <HourColumn label="Night from" time={nightFrom} setTime={time => change({ nightFrom: time })} />
+        <HourColumn label="Night to" time={nightTo} setTime={time => change({ nightTo: time })} />
       </div>
       {nightFrom === nightTo && <div style={s.words}>Night off</div>}
     </>
@@ -83,17 +83,19 @@ export function ActionLine({ name, main, onClick }: { name: string; main?: boole
   return <Touchable active={main} onClick={onClick} style={sheet.line}>{name}</Touchable>
 }
 
-/** Goes round midnight. */
-function HourColumn({ label, hour, setHour }: { label: string; hour: number; setHour: (hour: number) => void }) {
+/** Changes the hour, round midnight, and leaves the minutes. */
+function HourColumn({ label, time, setTime }: { label: string; time: string; setTime: (time: string) => void }) {
+  const [hour, minutes] = time.split(':')
+  const step = (by: number) => setTime(`${String((Number(hour) + by + 24) % 24).padStart(2, '0')}:${minutes}`)
   return (
     <div>
       <div style={s.words}>{label}</div>
       <NumberColumn
         label={label}
-        value={`${String(hour).padStart(2, '0')}:00`}
+        value={time}
         size={132}
-        onUp={() => setHour((hour + 1) % 24)}
-        onDown={() => setHour((hour + 23) % 24)}
+        onUp={() => step(1)}
+        onDown={() => step(-1)}
       />
     </div>
   )

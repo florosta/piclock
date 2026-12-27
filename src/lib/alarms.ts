@@ -4,6 +4,10 @@ import type { Alarm } from '../types.ts'
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** A time of day as "HH:MM", in 24 hours. */
+export const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
 type Schedule = Pick<Alarm, 'time' | 'days'>
 
 // Built from local calendar parts, so an alarm keeps its wall-clock time across
