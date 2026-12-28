@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build here, copy to the Pi, install packages if they changed, restart its services (systemd/).
+# Build here, copy to the Pi, install Node and packages if they changed, restart its services (systemd/).
 set -e
 
 if [ -z "$1" ]; then
@@ -9,6 +9,12 @@ fi
 PI=$1
 
 npm run build
+# Before anything is copied: the new piclock.service runs only on this Node, and without it there is no
+# alarm. The older Node stays, and the server runs on it until the restart.
+if ! ssh "$PI" 'NODE_VERSION=24 ~/.nvm/nvm-exec node --version > /dev/null 2>&1 || bash -c ". ~/.nvm/nvm.sh && nvm install 24"'; then
+  echo "nothing copied: Node 24 did not install on the Pi. The clock is as it was" >&2
+  exit 1
+fi
 # --delete: a file dropped here would stay there, and break the build that install.sh runs. What is
 # excluded is never deleted: the Pi's own settings and alarms are among it.
 rsync -a --delete --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude='.env' --exclude='alarms.json*' --exclude='alarm-state.json*' --exclude='settings.json*' ./ "$PI:piclock-app/"
@@ -27,7 +33,7 @@ if ! ssh "$PI" 'set -e
   rm -rf .install
   mkdir .install
   cp package.json package-lock.json .install/
-  (cd .install && NODE_VERSION=22 ~/.nvm/nvm-exec npm ci)
+  (cd .install && NODE_VERSION=24 ~/.nvm/nvm-exec npm ci)
   cp package-lock.json .install/node_modules/.deployed-lock.json
   sync
   if [ -e node_modules ]; then mv node_modules .install/old; fi
