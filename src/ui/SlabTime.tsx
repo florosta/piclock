@@ -8,14 +8,16 @@ interface Props {
   digits: number[]
   /** Where each is, in the stage's units. */
   boxes: Box[]
+  /** How thick their cuts are. */
+  gap: number
 }
 
 /** The time in Slab, over the whole stage, in the colour of the text around it. */
-function SlabTime({ digits, boxes }: Props) {
+function SlabTime({ digits, boxes, gap }: Props) {
   return (
     <svg viewBox={`0 0 ${STAGE.width} ${STAGE.height}`} style={s.root} aria-hidden>
       {boxes.map((box, place) => (
-        <path key={place} d={slabPath(digits[place], box)} fill="currentColor" fillRule="evenodd" />
+        <path key={place} d={slabPath(digits[place], box, gap)} fill="currentColor" fillRule="evenodd" />
       ))}
     </svg>
   )

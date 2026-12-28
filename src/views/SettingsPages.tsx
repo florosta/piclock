@@ -8,14 +8,25 @@ import Switch from '../ui/Switch'
 import TimePicker from '../ui/TimePicker'
 import Touchable from '../ui/Touchable'
 
+// By LIMITS.digitGap's steps, from none up.
+const CUTS = ['None', 'Thin', 'Medium', 'Thick']
+
 interface PageProps { settings: SettingsState }
 
 export function DisplayPage({ settings: { values, change } }: PageProps) {
-  const { nightFrom, nightTo, sideBarColour, panelColour } = values
+  const { nightFrom, nightTo, sideBarColour, panelColour, digitGap } = values
   return (
     <>
       <TimeLine label="Night from" time={nightFrom} setTime={time => change({ nightFrom: time })} />
       <TimeLine label="Night to" time={nightTo} setTime={time => change({ nightTo: time })} />
+      <Slider
+        label="Cuts"
+        spoken="Cuts in the numbers"
+        value={digitGap}
+        shown={CUTS[digitGap / LIMITS.digitGap.step]}
+        limit={LIMITS.digitGap}
+        onChange={digitGap => change({ digitGap })}
+      />
       <div style={sheet.pairs}>
         <Switch label="Side bar in colour" on={sideBarColour} onChange={sideBarColour => change({ sideBarColour })} />
         <Switch label="Panels in colour" on={panelColour} onChange={panelColour => change({ panelColour })} />

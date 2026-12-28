@@ -40,6 +40,12 @@ test('the side bar and the panels in colour: off unless asked, and on or off', (
   assert.equal(parseSettings({ panelColour: 'on' }), null)
 })
 
+test('digitGap: Thin unless asked, and only a size that is on the rows', () => {
+  assert.equal(DEFAULT_SETTINGS.digitGap, 12)
+  for (const digitGap of [0, 12, 24, 36]) assert.deepEqual(parseSettings({ digitGap }), { digitGap })
+  for (const digitGap of [6, 48, -12, '12']) assert.equal(parseSettings({ digitGap }), null, String(digitGap))
+})
+
 test('every default is allowed', () => assert.deepEqual(parseSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS))
 
 test('stepped: moves by the step and stops at the ends', () => {

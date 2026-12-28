@@ -39,6 +39,8 @@ interface Props {
   nextAlarm: AlarmTime | null | undefined
   /** The side bar in the minute's colours; black and white if not. */
   sideBarColour: boolean
+  /** How thick the cuts in the numbers are, and the space between them. */
+  digitGap: number
   /** CLOCK_ENTITIES in config/ha.ts — weather and outdoor temp. */
   clockEntities: { config: ClockEntity; state: string }[]
   /** Plays, and arms the sleep timer. */
@@ -48,7 +50,7 @@ interface Props {
 }
 
 export default function ClockView({
-  night, still, asleep, panel, player, nextAlarm, sideBarColour, clockEntities,
+  night, still, asleep, panel, player, nextAlarm, sideBarColour, digitGap, clockEntities,
   onPlay, onPanel,
 }: Props) {
   const { currentEpisode, playing, elapsed, sleepTimer, stop, skip, seekTo, cancelSleepTimer } = player
@@ -90,7 +92,7 @@ export default function ClockView({
               {null}
             </Touchable>
           </div>
-          <Face now={now} still={still} open={open} inColour={sideBarColour}>
+          <Face now={now} still={still} open={open} inColour={sideBarColour} gap={digitGap}>
             <SideBarFace
               open={open}
               inColour={sideBarColour}
@@ -128,12 +130,14 @@ export default function ClockView({
  * same colours, or over them in black and white. Drawn again on every frame of a glide, so what it
  * is given to draw must be memo'd.
  */
-function Face({ now, still, open, inColour, children }: {
+function Face({ now, still, open, inColour, gap, children }: {
   now: Date
   still: boolean
   open: boolean
   /** The side bar is, too: drawn in both colour layers. */
   inColour: boolean
+  /** Between the numbers, and of the cuts in them. */
+  gap: number
   children: React.ReactNode
 }) {
   const minute = minuteOf(now)
@@ -142,11 +146,11 @@ function Face({ now, still, open, inColour, children }: {
   if (last.minute !== minute || last.open !== open)
     setLast({ minute, open, ms: last.open !== open ? SLIDE_MS : GLIDE_MS })
   const width = STAGE.width - (open ? STAGE.bar + (inColour ? 0 : BLACK_ROOM) : 0)
-  const boxes = useGlide(useMemo(() => boxesAt(minute, width), [minute, width]), last.ms)
+  const boxes = useGlide(useMemo(() => boxesAt(minute, width, gap), [minute, width, gap]), last.ms)
   const digitsMinute = useLate(minute, SWAP_MS)
   const digits = useMemo(() => digitsAt(digitsMinute), [digitsMinute])
   const { above, below, line } = fillAt(now, still)
-  const time = <SlabTime digits={digits} boxes={boxes} />
+  const time = <SlabTime digits={digits} boxes={boxes} gap={gap} />
 
   return (
     <div style={s.face} role="img" aria-label={timeOf(now)}>

@@ -24,7 +24,8 @@ The data in these pictures is made up.
 - **Night**: the clock dims from 21:00 to 07:00, and further when nobody is touching it
 - **Speech levelling**, so quiet voices stay audible at a low volume
 - **Settings**, the same on the clock and on your phone: night hours, sleep timer, the alarm's
-  volume, voice and snooze, and whether the side bar and the panels take the clock's colours
+  volume, voice and snooze, how thick the cuts in the numbers are, and whether the side bar and the
+  panels take the clock's colours
 
 Home Assistant is optional. Any browser on your network can open the clock too, at
 `http://<pi-ip>:3000`. There is no login, so keep it on a network you trust.
