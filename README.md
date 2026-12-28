@@ -35,67 +35,36 @@ Home Assistant is optional. Any browser on your network can open the clock too, 
 
 ## Setup
 
-You need a Raspberry Pi with a touchscreen, and a computer to deploy from.
+You need a Raspberry Pi with a touchscreen, running the 64-bit Raspberry Pi OS with the desktop (labwc).
 The screen this was built for is 720×1280, turned to landscape.
 
-`deploy.sh` signs in to the Pi as `florence`. If your user has another name, change it there.
+### 1. Install
 
-### 1. Prepare the Pi
-
-Install Raspberry Pi OS with the desktop (labwc), then:
-
-- [Audiobookshelf](https://www.audiobookshelf.org/), on port 13378, with a podcast library
-- Node.js 22, through [nvm](https://github.com/nvm-sh/nvm)
-
-### 2. Put the app on the Pi
-
-On the Pi:
+On the Pi, in a terminal:
 
 ```sh
 git clone https://github.com/florosta/piclock.git ~/piclock-app
-```
-
-Create `~/piclock-app/.env`:
-
-```sh
-# Audiobookshelf → Settings → Users → API Keys
-ABS_TOKEN=your_audiobookshelf_api_token
-
-# Optional: Home Assistant. Token: Profile → Security → Long-lived access tokens
-HA_URL=http://your-ha-host:8123
-HA_TOKEN=your_ha_long_lived_token
-# Optional: turned on when the alarm rings
-HA_SCENE=scene.alarm_wake_up
-
-# Optional: one fixed sound instead of a new piece each day
-# ALARM_SOUND=/path/to/custom.mp3
-
-# Optional: also delete episodes finished elsewhere, such as on your phone.
-# Without it, the server only logs what it would delete
-# SWEEP_DELETE=1
-```
-
-With Home Assistant, also check the entity names in `src/config/ha.ts` (`CLOCK_ENTITIES`, the
-two readings in the side bar) and `src/config/alarmSound.ts` (the weather the alarm uses).
-
-### 3. Install
-
-On the Pi:
-
-```sh
 ~/piclock-app/install.sh
 ```
 
-It is safe to run again. It installs:
+It asks for your password, and for a username and password for Audiobookshelf. Then restart the Pi
+once, and the clock comes up on its screen. Add podcasts at `http://<pi-ip>:13378`.
 
+It installs:
+
+- [Audiobookshelf](https://www.audiobookshelf.org/), in Docker, on port 13378, with a podcast library.
+  Its data and the episodes are in `~/audiobookshelf`. One you already have on that port is left alone:
+  you put its API key in `~/piclock-app/.env` yourself
+- Node.js 22, through [nvm](https://github.com/nvm-sh/nvm), then the app's own packages, and builds the app
 - `mpv`, which plays the alarm, `kanshi`, which rotates the screen, `swayidle`, which notices when
-  nobody is touching it, and the app's own packages
+  nobody is touching it, and Chromium, if it is missing
 - three systemd services: `piclock` is the server, `piclock-kiosk` is the browser on the Pi's screen,
   and `piclock-desktop` stands in for it while you use the desktop
 - a Clock button in the taskbar and on the desktop, which brings the clock back
 - `~/.config/kanshi/config` and `~/.config/labwc/autostart`, which rotate and scale the screen and
   start the browser, and `~/.config/wf-panel-pi/wf-panel-pi.ini`, which sets the taskbar's buttons.
   If you already have one of them, it is left alone, and you add the lines from `install.sh`
+- permission to shut the Pi down without a password, for Power off in Settings
 - the alarm's voice, Piper and Alba, about 260 MB. If that fails, the alarm plays music alone
 
 The screen is taken to be `DSI-2`. `wlr-randr` lists the name of yours; if it differs, change it in
@@ -103,29 +72,18 @@ The screen is taken to be `DSI-2`. `wlr-randr` lists the name of yours; if it di
 
 The Pi must log in to the desktop by itself, which Raspberry Pi OS does unless you turned it off.
 
-### 4. Deploy
-
-On your computer, with SSH access to the Pi:
+To update, or if something failed, run it again:
 
 ```sh
-git clone https://github.com/florosta/piclock.git
-cd piclock
-npm install
-npm run deploy -- <pi-ip>
+cd ~/piclock-app && git pull && ./install.sh
 ```
 
-This builds the app, copies it to the Pi, installs packages there if they have changed, then
-restarts the server and the browser. Repeat the last command for every update.
+### 2. Optional: Home Assistant
 
-Then restart the Pi once, and the clock comes up on its screen.
-
-### 5. Optional: power off from Settings
-
-The server needs to run `shutdown` without a password:
-
-```sh
-echo "$USER ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/piclock
-```
+Put its address and a token in `~/piclock-app/.env`, which describes every setting, then run
+`systemctl --user restart piclock`. Also check the entity names in `src/config/ha.ts` (`CLOCK_ENTITIES`,
+the two readings in the side bar) and `src/config/alarmSound.ts` (the weather the alarm uses). After
+changing those, run `install.sh` again.
 
 ### If something is wrong
 
@@ -200,4 +158,15 @@ npm run build    # typecheck and build
 
 The app is React and TypeScript (Vite); the server is Express. It needs a `.env` like the
 Pi's, and expects Audiobookshelf on `localhost:13378`.
+
+To try your working copy on the Pi without pushing it, once the Pi is installed and you can sign in
+to it with SSH:
+
+```sh
+npm run deploy -- <user>@<pi-ip>
+```
+
+It builds here, copies the folder over the Pi's, installs packages there if they have changed, and
+restarts the server and the browser. After that, `git pull` on the Pi will find changed files.
+
 [AGENTS.md](AGENTS.md) has the architecture, the design rules and the API.

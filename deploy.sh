@@ -3,16 +3,16 @@
 set -e
 
 if [ -z "$1" ]; then
-  echo "usage: deploy.sh <pi-ip>" >&2
+  echo "usage: deploy.sh <user>@<pi-ip>" >&2
   exit 1
 fi
-PI=florence@$1
+PI=$1
 
 npm run build
 rsync -a --exclude='node_modules' --exclude='.git' --exclude='.claude' --exclude='.env' --exclude='alarms.json*' --exclude='alarm-state.json*' --exclude='settings.json*' ./ "$PI:piclock-app/"
 
 if ! ssh "$PI" 'systemctl --user is-enabled --quiet piclock'; then
-  echo "copied, but not restarted: the Pi has no piclock service yet (README, step 3)" >&2
+  echo "copied, but not restarted: the Pi has no piclock service yet (README, step 2)" >&2
   exit 1
 fi
 

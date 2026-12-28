@@ -304,8 +304,7 @@ app.post('/api/ha/service', async (req, res) => {
   res.status(r?.status ?? 502).json({ ok: r?.ok ?? false })
 })
 
-// Requires passwordless sudo for shutdown:
-//   echo "florence ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/piclock
+// Needs passwordless sudo for shutdown, which install.sh sets up.
 app.post('/api/system/shutdown', (_req, res) => {
   res.json({ ok: true })
   setTimeout(() => {
