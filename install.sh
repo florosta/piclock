@@ -109,12 +109,14 @@ install_audiobookshelf() {
   save_token "$token"
 }
 
-sudo apt-get update
+# A source that no longer answers is no reason to stop: a package that is really missing stops the next step.
+sudo apt-get update || echo "some package sources did not answer: carrying on" >&2
 # What is there already is left as it is: Chromium may be showing the clock.
 sudo apt-get install -y --no-upgrade mpv kanshi swayidle chromium curl bzip2 python3-venv
 cd "$APP"
 install_node
-with_node npm install
+# --no-save: npm would otherwise rewrite package-lock.json, and the next git pull would refuse.
+with_node npm install --no-save
 # deploy.sh compares this with its own lock file, to tell when the packages are out of date.
 cp package-lock.json node_modules/.deployed-lock.json
 
