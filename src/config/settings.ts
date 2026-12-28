@@ -1,3 +1,4 @@
+import { STAGE } from './clock.ts'
 import { MAX_LEVEL, MIN_LEVEL } from './screen.ts'
 
 /** Everything chosen in Settings but the main volume, which belongs to the Pi's sound system. */
@@ -15,6 +16,8 @@ export interface Settings {
   sideBarColour: boolean
   /** The panels, too, apart from the side bar. */
   panelColour: boolean
+  /** How thick the cuts in the clock's numbers are, and the space between them, in the stage's units. */
+  digitGap: number
   /** Backlight levels. */
   dayBrightness: number
   nightBrightness: number
@@ -34,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speechLevelling: true,
   sideBarColour: false,
   panelColour: false,
+  digitGap: STAGE.gap,
   dayBrightness: 15,
   nightBrightness: 1,
 }
@@ -48,6 +52,8 @@ export const LIMITS = {
   // Never silent: turning an alarm off is what the Alarm sheet is for. The slider's scale is
   // steep: 60 is about 18 dB under the default, and 20 would be 75 dB under, too quiet to hear.
   alarmVolume: { min: 60, max: 100, step: 1 },
+  // On the face's rows, so that the rising colour never stops part of the way through a cut.
+  digitGap: { min: 0, max: 3 * STAGE.row, step: STAGE.row },
   dayBrightness: LEVEL,
   nightBrightness: LEVEL,
 } satisfies Partial<Record<keyof Settings, Limit>>

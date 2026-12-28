@@ -42,7 +42,7 @@ src/
     place.ts           — pure: where an episode starts (the clock's own last place or the
                          list's, whichever is newer), and which place to send (+ test)
     slab.ts            — pure: the ten numbers as SVG paths, the least size each reads at, and
-                         CORNER, the one radius (+ test)
+                         CORNER, the one radius. All are given the gap (+ test)
     stacks.ts          — pure: which arrangement a minute has, its boxes, and the glide between
                          two (+ test)
     colours.ts         — pure: a minute's pair, contrast, mix (+ test, which also reads the
@@ -161,7 +161,7 @@ src/
                          count, the selected episode's show first
     SettingsSheet.tsx  — first level: volume, brightness (day or night, whichever it is), and
                          a key for each page
-    SettingsPages.tsx  — the pages: Display (night hours, side bar in colour, panels in colour),
+    SettingsPages.tsx  — the pages: Display (night hours, Cuts, side bar and panels in colour),
                          Podcasts (sleep timer, Speech levelling), Alarm (volume, voice,
                          snooze), System (Desktop, on the Pi's own screen only; power off)
     AlarmManager.tsx   — the alarms, New alarm beneath them, and the form for one
@@ -244,9 +244,12 @@ deploy.sh              — build → rsync → npm ci on the Pi if package-lock.
 - The face is 60 rows of 12, and one fills each second. So every straight edge across a number, its holes
   too, is on a row (`slabPath`): the colour then never stops part of the way through a hole
 - A number is a block with small pieces cut out. The cuts stay one size however big the number is
+- **Cuts** (`digitGap` in Settings) is how thick the slits and holes are, and the space between digits: 0, 12, 24 or
+  36, always whole rows. `STAGE.gap` is only its default: it rules the side bar and panels, which never change.
+  A size can change which stack a minute gets
 - **Stacks**: nine arrangements (`STACKS`), a different one each minute, the same each day for a given minute. No line
   across the screen meets more than two digits, read in rows the digits come in order, and no digit is smaller or
-  flatter than it reads at. Only the tests, which try all 1,440 minutes, show that every minute still has a
+  flatter than it reads at. Only the tests, which try all 1,440 minutes at each size of cut, show that every minute still has a
   stack: run them after changing a stack or a digit's limits
 - **Colours**: 24 pairs, chosen in OKLCH. Black and white numbers take turns, and each colour is far from
   the last two, as they meet at the line. So the order matters. 24 and 6 divide the day, so the loops run

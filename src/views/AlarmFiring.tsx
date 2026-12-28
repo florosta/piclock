@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { STAGE } from '../config/clock'
 import { KEY_STEP } from '../config/colours'
 import { useNewContentShield } from '../hooks/useNewContentShield'
@@ -17,23 +17,31 @@ const { width, height, edge, gap } = STAGE
 const KEY = { y: edge, w: 280, h: height - 2 * edge }
 const SNOOZE = { ...KEY, x: edge }
 const DISMISS = { ...KEY, x: width - edge - KEY.w }
-const APART = 2 * gap  // so that Dismiss, as solid as the numbers, is not read as one
-const TIME_X = SNOOZE.x + KEY.w + APART
-const BOXES = twoByTwo({ x: TIME_X, y: edge, w: DISMISS.x - APART - TIME_X, h: KEY.h })
+
+/** The numbers' boxes, further from the keys than from one another: Dismiss is as solid as they are. */
+function timeBoxes(digitGap: number) {
+  const apart = 2 * Math.max(gap, digitGap)
+  const x = SNOOZE.x + KEY.w + apart
+  return twoByTwo({ x, y: edge, w: DISMISS.x - apart - x, h: KEY.h }, digitGap)
+}
+
 const MARK = 72  // the moon and the cross
 
 interface Props {
   snoozeMinutes: number
+  /** How thick the cuts in the numbers are, and the space between them. */
+  digitGap: number
   onDismiss: () => void
   onSnooze: () => void
 }
 
-export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Props) {
+export default function AlarmFiring({ snoozeMinutes, digitGap, onDismiss, onSnooze }: Props) {
   // The time now, not the time it was set for: after a snooze, or ringing
   // late, the set time would be read as the time.
   const now = useNow()
   const minute = minuteOf(now)
   const digits = digitsAt(minute)
+  const boxes = useMemo(() => timeBoxes(digitGap), [digitGap])
   // The colours about to rise on the clock, the darker one behind so as not to flood the room.
   const pair = darkBehind(pairAt(minute + 1))
 
@@ -45,7 +53,7 @@ export default function AlarmFiring({ snoozeMinutes, onDismiss, onSnooze }: Prop
     <div ref={screen} style={{ ...s.root, ...inPair(pair) }}>
       <div style={s.stage}>
         <div role="img" aria-label={timeOf(now)} style={s.time}>
-          <SlabTime digits={digits} boxes={BOXES} />
+          <SlabTime digits={digits} boxes={boxes} gap={digitGap} />
         </div>
         {/* Half awake, in the dark: two targets, far apart, impossible to
             confuse — snooze on the left, dismiss lit on the right. */}

@@ -36,24 +36,24 @@ export function digitsAt(minute: number): number[] {
 }
 
 /** The least width or height a stack can be drawn in. */
-function least(stack: Stack, digits: number[], across: boolean): number {
-  if (typeof stack === 'number') return leastSize(digits[stack])[across ? 'w' : 'h']
-  const parts = stack.of.map(part => least(part, digits, across))
+function least(stack: Stack, digits: number[], across: boolean, gap: number): number {
+  if (typeof stack === 'number') return leastSize(digits[stack], gap)[across ? 'w' : 'h']
+  const parts = stack.of.map(part => least(part, digits, across, gap))
   return stack.across === across
-    ? parts.reduce((a, b) => a + b) + STAGE.gap * (parts.length - 1)
+    ? parts.reduce((a, b) => a + b) + gap * (parts.length - 1)
     : Math.max(...parts)
 }
 
 /** The four boxes, in the digits' order: the stack laid out with its room shared one way. */
-function place(minute: number, stack: Stack, width: number, way: number): Box[] {
+function place(minute: number, stack: Stack, width: number, way: number, gap: number): Box[] {
   const digits = digitsAt(minute)
   const next = random((minute + 7 + way * DAY) * 2654435761)
   const boxes: Box[] = []
   const lay = (part: Stack, { x, y, w, h }: Box) => {
     if (typeof part === 'number') { boxes[part] = { x, y, w, h }; return }
     const { across, of, even } = part
-    const mins = of.map(child => least(child, digits, across))
-    const spare = (across ? w : h) - mins.reduce((a, b) => a + b) - STAGE.gap * (of.length - 1)
+    const mins = of.map(child => least(child, digits, across, gap))
+    const spare = (across ? w : h) - mins.reduce((a, b) => a + b) - gap * (of.length - 1)
     // Squared, so that one digit often takes nearly all the spare room.
     const shares = of.map(child =>
       (even ? 0.7 + next() * 0.6 : 0.06 + next() ** 2) * (across && typeof child === 'number' && digits[child] === 1 ? 0.25 : 1))
@@ -62,11 +62,11 @@ function place(minute: number, stack: Stack, width: number, way: number): Box[] 
     let at = start, run = 0
     of.forEach((child, i) => {
       run += mins[i] + spare * shares[i] / total
-      const stop = start + run + STAGE.gap * i
+      const stop = start + run + gap * i
       // Every stop downwards is snapped, the last too: the sum of the shares can miss by a hair.
       const size = (across ? stop : Math.round(stop / STAGE.row) * STAGE.row) - at
       lay(child, across ? { x: at, y, w: size, h } : { x, y: at, w, h: size })
-      at += size + STAGE.gap
+      at += size + gap
     })
   }
   const { edge, height } = STAGE
@@ -75,68 +75,84 @@ function place(minute: number, stack: Stack, width: number, way: number): Box[] 
 }
 
 // The first way of sharing out the room that leaves no digit too flat, with the bar open or
-// closed; undefined if the stack has none, or cannot hold these digits at all.
+// closed; undefined if the stack has none, or cannot hold these digits at all. Kept for every gap
+// asked for: going back to one is then free.
 const ways = new Map<number, number | undefined>()
-function wayFor(minute: number, k: number): number | undefined {
-  const key = minute * STACK_COUNT + k
+function wayFor(minute: number, k: number, gap: number): number | undefined {
+  const key = (gap * DAY + minute) * STACK_COUNT + k
   if (ways.has(key)) return ways.get(key)
   const digits = digitsAt(minute)
   const stack = STACKS[k]
-  const fits = least(stack, digits, true) <= Math.min(...WIDTHS) - 2 * STAGE.edge
-    && least(stack, digits, false) <= STAGE.height - 2 * STAGE.edge
+  const fits = least(stack, digits, true, gap) <= Math.min(...WIDTHS) - 2 * STAGE.edge
+    && least(stack, digits, false, gap) <= STAGE.height - 2 * STAGE.edge
   const reads = (way: number) => WIDTHS.every(width =>
-    place(minute, stack, width, way).every((box, i) => flatness(digits[i], box) <= 1))
+    place(minute, stack, width, way, gap).every((box, i) => flatness(digits[i], box) <= 1))
   const way = fits ? Array.from({ length: TRIES }, (_, n) => n).find(reads) : undefined
   ways.set(key, way)
   return way
 }
 
 /** The first stacks that suit a minute, in the order it is due to try them. */
-function suited(minute: number, count: number): number[] {
+function suited(minute: number, count: number, gap: number): number[] {
   const from = minute * 5 + Math.floor(minute / 14) * 3
   const found: number[] = []
   for (let i = 0; i < STACK_COUNT && found.length < count; i++) {
     const k = (from + i) % STACK_COUNT
-    if (wayFor(minute, k) !== undefined) found.push(k)
+    if (wayFor(minute, k, gap) !== undefined) found.push(k)
   }
   return found
 }
 
-// The two stacks a minute may end up with. It leaves alone what a later minute cannot do without:
-// the next one's stack if that has only one, and, for the last minute of the day, the first's.
-function options(minute: number): number[] {
-  const next = suited((minute + 1) % DAY, 2)
-  const taken = next.length === 1 ? next : []
-  if (minute === DAY - 1) taken.push(stackAt(0))
-  return suited(minute, 2 + taken.length).filter(k => !taken.includes(k)).slice(0, 2)
+// The stacks a minute leaves alone, as a later one cannot do without them: the next one's, if it is
+// down to that, and, for the last minute of the day, the first's.
+function taken(minute: number, gap: number): number[] {
+  const next = lone((minute + 1) % DAY, gap)
+  return [...(next === undefined ? [] : [next]), ...(minute === DAY - 1 ? [stackAt(0, gap)] : [])]
+}
+
+// The one stack a minute can have, if it is down to one: it suits no other, or suits two and has to
+// leave one alone. Thick cuts make runs of these. Only a minute with two looks on to the next.
+function lone(minute: number, gap: number): number | undefined {
+  const found = suited(minute, 3, gap)
+  if (found.length > 2) return undefined
+  const not = found.length === 2 ? taken(minute, gap) : []
+  const left = found.filter(k => !not.includes(k))
+  return left.length === 1 ? left[0] : undefined
+}
+
+// The two stacks a minute may end up with.
+function options(minute: number, gap: number): number[] {
+  const not = taken(minute, gap)
+  return suited(minute, 2 + not.length, gap).filter(k => !not.includes(k)).slice(0, 2)
 }
 
 const stacks = new Map<number, number>()
 /**
  * Which stack a minute has, 0–8: the first it may, but never the one just shown. Nothing here
- * makes sure a minute has one: only the tests over all 1,440 do, so run them after any change to
- * the stacks or the digits' limits.
+ * makes sure a minute has one: only the tests over all 1,440 do, at each gap Settings allows, so run
+ * them after any change to the stacks, the gaps or the digits' limits.
  */
-export function stackAt(minute: number): number {
-  let k = stacks.get(minute)
+export function stackAt(minute: number, gap: number): number {
+  const key = gap * DAY + minute
+  let k = stacks.get(key)
   if (k !== undefined) return k
-  const [first, second] = options(minute)
+  const [first, second] = options(minute, gap)
   // The minute before matters only if it could have the same one, so the walk back is short.
-  const clash = minute > 0 && options(minute - 1).includes(first) && stackAt(minute - 1) === first
+  const clash = minute > 0 && options(minute - 1, gap).includes(first) && stackAt(minute - 1, gap) === first
   k = clash ? second : first
-  stacks.set(minute, k)
+  stacks.set(key, k)
   return k
 }
 
-/** The digits' boxes at a minute, on a face this wide: the stage's width, less the bar's if open. */
-export function boxesAt(minute: number, width: number): Box[] {
-  const k = stackAt(minute)
-  return place(minute, STACKS[k], width, wayFor(minute, k)!)
+/** The digits' boxes at a minute, a gap apart, on a face this wide: the stage's width, less the bar's if open. */
+export function boxesAt(minute: number, width: number, gap: number): Box[] {
+  const k = stackAt(minute, gap)
+  return place(minute, STACKS[k], width, wayFor(minute, k, gap)!, gap)
 }
 
 /** Two above two, on the rows and a gap apart: a row that cannot be shared goes to the lower two. */
-export function twoByTwo({ x, y, w, h }: Box): Box[] {
-  const { gap, row } = STAGE
+export function twoByTwo({ x, y, w, h }: Box, gap: number): Box[] {
+  const { row } = STAGE
   const width = (w - gap) / 2
   const upper = Math.floor((h - gap) / 2 / row) * row
   return [{ y, h: upper }, { y: y + upper + gap, h: h - gap - upper }]
