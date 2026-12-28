@@ -206,11 +206,14 @@ alarm-state.json       — what is ringing or snoozed (likewise)
 settings.json          — what was changed in Settings (likewise)
 sounds/morning-*.mp3   — the bundled piece, for when the day's own is missing (from render.ts)
 docs/screens/*.png      — the README's pictures, 1280×720, with invented data
-install.sh             — run on the Pi, safe to repeat: packages, services, screen and autostart
-                         files (if missing), Piper and Alba into ~/piclock-voice
+server/setupAudiobookshelf.ts — a new Audiobookshelf's account, podcast library and API key,
+                         for install.sh (+ test)
+install.sh             — run on the Pi, safe to repeat, and how others update: packages, Node,
+                         Audiobookshelf (only if there is none), .env, build, services, screen and
+                         autostart files (if missing), Piper and Alba into ~/piclock-voice
 systemd/               — the Pi's user services: piclock (the server, always started again),
                          piclock-kiosk (Chromium) and piclock-desktop (see Desktop mode)
-deploy.sh              — build → rsync → npm ci on the Pi if package-lock.json changed
+deploy.sh              — for development, the working copy as it is: build → rsync → npm ci on the Pi if package-lock.json changed
                          (to one side, then swapped in) → restart both services
 ```
 
@@ -296,8 +299,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 
 ## Pi
 
-- **Host**: `florence@<pi-ip>`: the address varies, so it is not written down here;
-  pass it to `npm run deploy -- <pi-ip>`
+- **Host**: the address varies, so it is not written down here; pass it, with the user, to
+  `npm run deploy -- <user>@<pi-ip>`
 - **OS**: Raspberry Pi OS (Debian Trixie), labwc Wayland compositor
 - **Display**: DSI-2 touchscreen, 720×1280 physical, rotated 270° → 1280×720 landscape via kanshi,
   at scale 1.5, so the page is 853×480 CSS px. The scale is for the desktop: the clock fits any size.
@@ -309,7 +312,7 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   transparent theme in `~/.local/share/icons/blank`. A mouse plugged into the Pi is invisible too
 - **Backlight**: `/sys/class/backlight/panel_backlight@1/brightness` (max 31)
 - **Node**: 22 via nvm at `~/.nvm`
-- **App**: `/home/florence/piclock-app/`
+- **App**: `~/piclock-app/`
 - **Server**: `piclock.service`, a systemd user service linked from `systemd/` in the app
   folder, so a deploy updates it. Logs: `journalctl --user-unit piclock`
 - **Kiosk**: `piclock-kiosk.service`, Chromium at `http://localhost:3000`, with its own profile in
@@ -322,6 +325,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 ## Audiobookshelf (ABS)
 
 - Running at `http://localhost:13378` on Pi
+- `install.sh` runs it in Docker (its Debian packages are Intel only) as the desktop user, with its data
+  in `~/audiobookshelf`. With an `ABS_TOKEN` in `.env`, or anything on that port, it installs none
 - Podcast library ID: `ac0b67d5-4c39-432f-a9cd-4cca1e65c071`
 - Audio streamed via `/api/stream/:itemId/:ino` — backend proxies with auth + range headers
 
@@ -502,5 +507,5 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
 npm test         # unit tests (node:test via tsx): src/lib and server
-npm run deploy -- <pi-ip>  # build → rsync → packages if changed → restart the Pi's services
+npm run deploy -- <user>@<pi-ip>  # build → rsync → packages if changed → restart the Pi's services
 ```

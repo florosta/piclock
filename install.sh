@@ -5,6 +5,10 @@ APP="$HOME/piclock-app"
 VOICE_DIR="$HOME/piclock-voice"
 VOICE=vits-piper-en_GB-alba-medium
 MODEL=en_GB-alba-medium.onnx
+ABS_DIR="$HOME/audiobookshelf"
+ABS_IMAGE=ghcr.io/advplyr/audiobookshelf:3.0.1
+ABS_URL=http://localhost:13378
+NVM_VERSION=v0.42.0
 
 # Your own version of a file is never overwritten.
 write_if_missing() {
@@ -32,9 +36,94 @@ install_voice() {
   rm -r "$VOICE_DIR/voice.tar.bz2" "${VOICE_DIR:?}/$VOICE"
 }
 
-sudo apt-get install -y mpv kanshi swayidle
+# The app's Node, the one systemd/piclock.service runs.
+with_node() {
+  NODE_VERSION=22 "$HOME/.nvm/nvm-exec" "$@"
+}
+
+install_node() {
+  if [ ! -x "$HOME/.nvm/nvm-exec" ]; then
+    mkdir -p "$HOME/.nvm"
+    curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | PROFILE=/dev/null NVM_DIR="$HOME/.nvm" bash
+  fi
+  with_node node --version > /dev/null 2>&1 || bash -c '. "$HOME/.nvm/nvm.sh" && nvm install 22'
+}
+
+has_token() {
+  grep -q '^ABS_TOKEN=.' "$APP/.env"
+}
+
+abs_answers() {
+  curl -s -o /dev/null "$ABS_URL"
+}
+
+# Audiobookshelf's own packages for Debian are Intel only, so it runs in Docker.
+# Without the recommended extras, one of which asks about restarting services on every later apt install.
+start_audiobookshelf() {
+  { command -v docker > /dev/null || sudo apt-get install -y --no-install-recommends docker.io docker-cli; } &&
+  if sudo docker container inspect audiobookshelf > /dev/null 2>&1; then
+    sudo docker start audiobookshelf > /dev/null
+  else
+    mkdir -p "$ABS_DIR/config" "$ABS_DIR/metadata" "$ABS_DIR/podcasts" &&
+    sudo docker run -d --name audiobookshelf --restart unless-stopped \
+      --user "$(id -u):$(id -g)" -p 13378:80 \
+      -v "$ABS_DIR/config:/config" -v "$ABS_DIR/metadata:/metadata" -v "$ABS_DIR/podcasts:/podcasts" \
+      "$ABS_IMAGE" > /dev/null
+  fi &&
+  curl -sf -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$ABS_URL/status"
+}
+
+ask_password() {
+  trap 'stty echo; exit 1' INT TERM
+  stty -echo
+  while
+    printf 'Password: '; read -r ABS_PASSWORD; echo
+    printf 'Again: '; read -r again; echo
+    [ -z "$ABS_PASSWORD" ] || [ "$ABS_PASSWORD" != "$again" ]
+  do echo "Empty, or not the same twice. Once more."; done
+  stty echo
+  trap - INT TERM
+}
+
+save_token() {
+  { grep -v '^ABS_TOKEN=' "$APP/.env"; echo "ABS_TOKEN=$1"; } > "$APP/.env.new" &&
+  chmod 600 "$APP/.env.new" &&
+  mv "$APP/.env.new" "$APP/.env"
+}
+
+# An Audiobookshelf you already have is never touched: one with a token in .env, or anything on its port.
+install_audiobookshelf() {
+  if has_token; then return 0; fi
+  abs_answers || start_audiobookshelf || return 1
+  if ! curl -s "$ABS_URL/status" | grep -q '"isInit":false'; then
+    echo "Audiobookshelf already has an account: give it a podcast library, make an API key" >&2
+    echo "(Settings → Users → API Keys), and put it in $APP/.env as ABS_TOKEN" >&2
+    return 1
+  fi
+  if [ ! -t 0 ]; then echo "run this in a terminal, to choose an Audiobookshelf account" >&2; return 1; fi
+  echo "Choose the account for Audiobookshelf, where you add podcasts."
+  printf 'Username [%s]: ' "$(id -un)"; read -r ABS_USER
+  ask_password
+  token=$(ABS_USER="${ABS_USER:-$(id -un)}" ABS_PASSWORD="$ABS_PASSWORD" \
+    with_node node --import tsx server/setupAudiobookshelf.ts) &&
+  save_token "$token"
+}
+
+sudo apt-get update
+# What is there already is left as it is: Chromium may be showing the clock.
+sudo apt-get install -y --no-upgrade mpv kanshi swayidle chromium curl bzip2 python3-venv
 cd "$APP"
-npm install
+install_node
+with_node npm install
+# deploy.sh compares this with its own lock file, to tell when the packages are out of date.
+cp package-lock.json node_modules/.deployed-lock.json
+
+if [ ! -e .env ]; then cp .env.example .env; fi
+chmod 600 .env
+# Allowed to fail, like the voice: the clock and its alarms work without podcasts.
+install_audiobookshelf || no_podcasts=1
+
+with_node npm run build
 
 # The scale is for the desktop, which is too small to touch without it. The clock looks the same at
 # any scale, but not every one fills the screen: 1.6 leaves a row of pixels empty.
@@ -71,12 +160,19 @@ Icon=$APP/dist/clock.svg
 URL=/usr/local/share/applications/piclock.desktop
 END
 
-systemctl --user enable --now "$APP/systemd/piclock.service"
+# Power off, in Settings.
+echo "$(id -un) ALL=(ALL) NOPASSWD: /sbin/shutdown" | sudo tee /etc/sudoers.d/piclock > /dev/null
+sudo chmod 440 /etc/sudoers.d/piclock
+
+systemctl --user enable "$APP/systemd/piclock.service"
 systemctl --user link "$APP/systemd/piclock-kiosk.service" "$APP/systemd/piclock-desktop.service"
+systemctl --user daemon-reload
+systemctl --user restart piclock
+systemctl --user try-restart piclock-kiosk
 
 # Last, and allowed to fail: the alarm rings without it.
-if voice_works || { install_voice && voice_works; }; then
-  echo "✓ installed"
-else
-  echo "✓ installed, but without the alarm's voice: run this again to retry" >&2
-fi
+voice_works || { install_voice && voice_works; } || no_voice=1
+
+echo "✓ installed"
+if [ -n "$no_podcasts" ]; then echo "but without podcasts, for the reason above: run this again to retry" >&2; fi
+if [ -n "$no_voice" ]; then echo "but without the alarm's voice: run this again to retry" >&2; fi
