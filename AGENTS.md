@@ -213,7 +213,7 @@ install.sh             — run on the Pi, safe to repeat, and how others update:
                          autostart files (if missing), Piper and Alba into ~/piclock-voice
 systemd/               — the Pi's user services: piclock (the server, always started again),
                          piclock-kiosk (Chromium) and piclock-desktop (see Desktop mode)
-deploy.sh              — for development, the working copy as it is: build → rsync → npm ci on the Pi if package-lock.json changed
+deploy.sh              — for development, the working copy as it is: build → Node on the Pi if missing → rsync → npm ci on the Pi if package-lock.json changed
                          (to one side, then swapped in) → restart both services
 ```
 
@@ -311,7 +311,8 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   the page's CSS cannot hide. So `~/.config/labwc/environment` sets `XCURSOR_THEME=blank`, a
   transparent theme in `~/.local/share/icons/blank`. A mouse plugged into the Pi is invisible too
 - **Backlight**: `/sys/class/backlight/panel_backlight@1/brightness` (max 31)
-- **Node**: 22 via nvm at `~/.nvm`
+- **Node**: 24 via nvm at `~/.nvm`. The version is written in `install.sh`, `deploy.sh` and
+  `systemd/piclock.service`: change them together
 - **App**: `~/piclock-app/`
 - **Server**: `piclock.service`, a systemd user service linked from `systemd/` in the app
   folder, so a deploy updates it. Logs: `journalctl --user-unit piclock`
@@ -512,5 +513,5 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
 ```sh
 npm run dev     # Vite :5173 + Express :3000, HMR
 npm test         # unit tests (node:test via tsx): src/lib and server
-npm run deploy -- <user>@<pi-ip>  # build → rsync → packages if changed → restart the Pi's services
+npm run deploy -- <user>@<pi-ip>  # build → Node if missing → rsync → packages if changed → restart the Pi's services
 ```

@@ -57,7 +57,7 @@ It installs:
   you put its API key in `~/piclock-app/.env` yourself. When a new version of the clock comes with a newer
   Audiobookshelf, `install.sh` updates the one it made, and keeps the old database in
   `~/audiobookshelf/config-backup`
-- Node.js 22, through [nvm](https://github.com/nvm-sh/nvm), then the app's own packages, and builds the app
+- Node.js 24, through [nvm](https://github.com/nvm-sh/nvm), then the app's own packages, and builds the app
 - `mpv`, which plays the alarm, `kanshi`, which rotates the screen, `swayidle`, which notices when
   nobody is touching it, and Chromium, if it is missing
 - three systemd services: `piclock` is the server, `piclock-kiosk` is the browser on the Pi's screen,
@@ -169,7 +169,7 @@ npm run deploy -- <user>@<pi-ip>
 ```
 
 It builds here, makes the Pi's folder the same as yours (files that are only there are deleted, except
-`.env`, the alarms and the settings), installs packages there if they have changed, and
+`.env`, the alarms and the settings), installs Node.js and packages there if they have changed, and
 restarts the server and the browser. After that, `git pull` on the Pi will find changed files.
 
 [AGENTS.md](AGENTS.md) has the architecture, the design rules and the API.

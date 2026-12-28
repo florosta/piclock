@@ -38,7 +38,7 @@ install_voice() {
 
 # The app's Node, the one systemd/piclock.service runs.
 with_node() {
-  NODE_VERSION=22 "$HOME/.nvm/nvm-exec" "$@"
+  NODE_VERSION=24 "$HOME/.nvm/nvm-exec" "$@"
 }
 
 install_node() {
@@ -46,7 +46,7 @@ install_node() {
     mkdir -p "$HOME/.nvm"
     curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | PROFILE=/dev/null NVM_DIR="$HOME/.nvm" bash
   fi
-  with_node node --version > /dev/null 2>&1 || bash -c '. "$HOME/.nvm/nvm.sh" && nvm install 22'
+  with_node node --version > /dev/null 2>&1 || bash -c '. "$HOME/.nvm/nvm.sh" && nvm install 24'
 }
 
 has_token() {
