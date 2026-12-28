@@ -166,7 +166,8 @@ to it with SSH:
 npm run deploy -- <user>@<pi-ip>
 ```
 
-It builds here, copies the folder over the Pi's, installs packages there if they have changed, and
+It builds here, makes the Pi's folder the same as yours (files that are only there are deleted, except
+`.env`, the alarms and the settings), installs packages there if they have changed, and
 restarts the server and the browser. After that, `git pull` on the Pi will find changed files.
 
 [AGENTS.md](AGENTS.md) has the architecture, the design rules and the API.
