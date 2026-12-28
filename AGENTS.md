@@ -329,6 +329,9 @@ line in `systemd/piclock-kiosk.service` is the underlying fix.
   in `~/audiobookshelf`. With an `ABS_TOKEN` in `.env`, or anything on that port, it installs none
 - To update it for everyone, change `ABS_IMAGE` in `install.sh`: it replaces only a container it made (label
   `piclock`), after copying the database to `config-backup`
+- The Pi this was built on is older than that: its container was made by hand, unlabelled, with its data in
+  `/opt/audiobookshelf`. Update it by hand, and never give it the label: `install.sh` would start an empty
+  one from `~/audiobookshelf`
 - Podcast library ID: `ac0b67d5-4c39-432f-a9cd-4cca1e65c071`
 - Audio streamed via `/api/stream/:itemId/:ino` — backend proxies with auth + range headers
 
