@@ -54,7 +54,9 @@ It installs:
 
 - [Audiobookshelf](https://www.audiobookshelf.org/), in Docker, on port 13378, with a podcast library.
   Its data and the episodes are in `~/audiobookshelf`. One you already have on that port is left alone:
-  you put its API key in `~/piclock-app/.env` yourself
+  you put its API key in `~/piclock-app/.env` yourself. When a new version of the clock comes with a newer
+  Audiobookshelf, `install.sh` updates the one it made, and keeps the old database in
+  `~/audiobookshelf/config-backup`
 - Node.js 22, through [nvm](https://github.com/nvm-sh/nvm), then the app's own packages, and builds the app
 - `mpv`, which plays the alarm, `kanshi`, which rotates the screen, `swayidle`, which notices when
   nobody is touching it, and Chromium, if it is missing

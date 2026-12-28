@@ -57,6 +57,35 @@ abs_answers() {
   curl -s -o /dev/null "$ABS_URL"
 }
 
+# The label marks it as ours, to be updated here. The desktop user owns the data.
+run_audiobookshelf() {
+  mkdir -p "$ABS_DIR/config" "$ABS_DIR/metadata" "$ABS_DIR/podcasts" &&
+  sudo docker run -d --name audiobookshelf --label piclock --restart unless-stopped \
+    --user "$(id -u):$(id -g)" -p 13378:80 \
+    -v "$ABS_DIR/config:/config" -v "$ABS_DIR/metadata:/metadata" -v "$ABS_DIR/podcasts:/podcasts" \
+    "$ABS_IMAGE" > /dev/null
+}
+
+wait_for_audiobookshelf() {
+  curl -sf -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$ABS_URL/status"
+}
+
+# Only one that install.sh made, and only when ABS_IMAGE has changed. A new version may change the
+# database for good, so the old one is kept in config-backup.
+update_audiobookshelf() {
+  ours=$(sudo docker ps -aq --filter name='^audiobookshelf$' --filter label=piclock 2> /dev/null)
+  if [ -z "$ours" ]; then return 0; fi
+  if [ "$(sudo docker inspect -f '{{.Config.Image}}' audiobookshelf)" = "$ABS_IMAGE" ]; then return 0; fi
+  echo "updating Audiobookshelf"
+  sudo docker pull -q "$ABS_IMAGE" > /dev/null &&
+  sudo docker stop audiobookshelf > /dev/null &&
+  rm -rf "$ABS_DIR/config-backup" &&
+  cp -a "$ABS_DIR/config" "$ABS_DIR/config-backup" &&
+  sudo docker rm audiobookshelf > /dev/null &&
+  run_audiobookshelf &&
+  wait_for_audiobookshelf
+}
+
 # Audiobookshelf's own packages for Debian are Intel only, so it runs in Docker.
 # Without the recommended extras, one of which asks about restarting services on every later apt install.
 start_audiobookshelf() {
@@ -64,13 +93,9 @@ start_audiobookshelf() {
   if sudo docker container inspect audiobookshelf > /dev/null 2>&1; then
     sudo docker start audiobookshelf > /dev/null
   else
-    mkdir -p "$ABS_DIR/config" "$ABS_DIR/metadata" "$ABS_DIR/podcasts" &&
-    sudo docker run -d --name audiobookshelf --restart unless-stopped \
-      --user "$(id -u):$(id -g)" -p 13378:80 \
-      -v "$ABS_DIR/config:/config" -v "$ABS_DIR/metadata:/metadata" -v "$ABS_DIR/podcasts:/podcasts" \
-      "$ABS_IMAGE" > /dev/null
+    run_audiobookshelf
   fi &&
-  curl -sf -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$ABS_URL/status"
+  wait_for_audiobookshelf
 }
 
 ask_password() {
@@ -91,9 +116,10 @@ save_token() {
   mv "$APP/.env.new" "$APP/.env"
 }
 
-# An Audiobookshelf you already have is never touched: one with a token in .env, or anything on its port.
+# An Audiobookshelf you already have is never touched: one that install.sh did not make, or anything on
+# its port.
 install_audiobookshelf() {
-  if has_token; then return 0; fi
+  if has_token; then update_audiobookshelf; return; fi
   abs_answers || start_audiobookshelf || return 1
   if ! curl -s "$ABS_URL/status" | grep -q '"isInit":false'; then
     echo "Audiobookshelf already has an account: give it a podcast library, make an API key" >&2
