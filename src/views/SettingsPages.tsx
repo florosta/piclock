@@ -27,10 +27,8 @@ export function DisplayPage({ settings: { values, change } }: PageProps) {
         limit={LIMITS.digitGap}
         onChange={digitGap => change({ digitGap })}
       />
-      <div style={sheet.pairs}>
-        <Switch label="Side bar in colour" on={sideBarColour} onChange={sideBarColour => change({ sideBarColour })} />
-        <Switch label="Panels in colour" on={panelColour} onChange={panelColour => change({ panelColour })} />
-      </div>
+      <Switch label="Side bar in colour" on={sideBarColour} onChange={sideBarColour => change({ sideBarColour })} />
+      <Switch label="Panels in colour" on={panelColour} onChange={panelColour => change({ panelColour })} />
       {nightFrom === nightTo && <div style={s.nightOff}>Night off</div>}
     </>
   )

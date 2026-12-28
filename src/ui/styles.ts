@@ -44,7 +44,7 @@ export const s: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: u(28),
     fontSize: u(36),
   },
-  // Two by two, or side by side.
+  // Two by two.
   pairs: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: u(STAGE.gap) },
   lineValue: { marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' },
 }
